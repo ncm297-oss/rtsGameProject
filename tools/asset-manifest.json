@@ -1,5 +1,5 @@
 {
-  "about": "Art import manifest (docs/04 'Import process'). tools/import-assets.ps1 rebuilds every model and the animation library from these entries with Blender (tools/art/build_unit.py). Paths: 'source' relative to sourceRoot, 'destination' relative to the repo root. A model's 'clips' maps docs/04's state names to library clip names; 'library.clips' maps each library name to its source clip. Since M6-V24 a model is one surface drawing one atlas: 'textureSize' is the size of each role's tile in it (docs/04 'Unit models, as built'). Since M6-V26 'buildings' lists the static building models (tools/art/build_building.py): one source glTF each, its faces no camera above the ground sees dropped, the 'decimate' materials cut to their triangle counts, every source material one flat 'colours' tile (sRGB as on screen) or, for the 'team' materials, the team grey; one surface, one 'team' material, one atlas whose alpha is the team mask, as the units' (docs/04 'Building models, as built'). Since M6-VH9 a model may carry 'oneShot' (state name -> the clip's release point as a share of its length): that state's clip plays once per attack, its release on the shot leaving (docs/04 'Unit models, as built'). Since M6-V30 a building may carry 'teamFaces' (a list of rules, each {materials, minUp, above}): the faces of those source materials whose normal points up by at least 'minUp' and whose centre stands at least 'above' of the model's height over its lowest point take the team colour too (a timber roof drawn in the walls' material; docs/04 'Building models, as built (M6-V30)').",
+  "about": "Art import manifest (docs/04 'Import process'). tools/import-assets.ps1 rebuilds every model and the animation library from these entries with Blender (tools/art/build_unit.py). Paths: 'source' relative to sourceRoot, 'destination' relative to the repo root. A model's 'clips' maps docs/04's state names to library clip names; 'library.clips' maps each library name to its source clip. Since M6-V24 a model is one surface drawing one atlas: 'textureSize' is the size of each role's tile in it (docs/04 'Unit models, as built'). Since M6-V26 'buildings' lists the static building models (tools/art/build_building.py): one source glTF each, its faces no camera above the ground sees dropped, the 'decimate' materials cut to their triangle counts, every source material one flat 'colours' tile (sRGB as on screen) or, for the 'team' materials, the team grey; one surface, one 'team' material, one atlas whose alpha is the team mask, as the units' (docs/04 'Building models, as built'). Since M6-VH9 a model may carry 'oneShot' (state name -> the clip's release point as a share of its length): that state's clip plays once per attack, its release on the shot leaving (docs/04 'Unit models, as built'). Since M6-V30 a building may carry 'teamFaces' (a list of rules, each {materials, minUp, above}): the faces of those source materials whose normal points up by at least 'minUp' and whose centre stands at least 'above' of the model's height over its lowest point take the team colour too (a timber roof drawn in the walls' material; docs/04 'Building models, as built (M6-V30)'). Since M6-V33 'rigidModels' lists the unit models made wholly from 'kit' parts (the siege machines; tools/art/build_building.py --unit): a building entry's kit, colours and team without a source or a footprint, drawn in meters as kitted, its front toward -Z as a figure faces, origin on the ground under the centre; the file is a building's (one surface, one 'team' material, the atlas layout in the extras, no skeleton, no clip map), and the view draws it rigid (docs/04 'Unit models, as built (M6-V33)').",
   "sourceRoot": "asset-sources",
   "licences": [
     "Universal Base Characters[Standard]/Universal Base Characters[Standard]/License_Standard.txt",
@@ -1298,6 +1298,51 @@
         { "shape": "box", "size": [0.26, 0.08, 0.16], "at": [0.42, 0, 0.7], "role": "boulder" },
         { "shape": "pole", "size": [0.04, 0.55, 0.04], "at": [0.33, 0.08, 0.7], "rotate": [0, 0, -22], "role": "maul" },
         { "shape": "box", "size": [0.22, 0.13, 0.13], "at": [0.5, 0.53, 0.7], "rotate": [0, 0, -22], "role": "iron" }
+      ]
+    }
+  ],
+  "rigidModels": [
+    {
+      "id": "malazan_catapult",
+      "destination": "game/assets/models/malazan/malazan_catapult/malazan_catapult.glb",
+      "maxTriangles": 3000,
+      "tileSize": 32,
+      "viewElevationDegrees": 15,
+      "team": ["cloth"],
+      "teamShade": 0.8,
+      "colours": { "timber": "#8a6d4a", "wheel": "#6b5238", "rope": "#a08850", "bronze": "#7a6440", "bucket": "#7a6440", "stone": "#6e7176" },
+      "kit": [
+        { "shape": "box", "size": [0.12, 0.12, 1.8], "at": [-0.4, 0.27, 0], "role": "timber" },
+        { "shape": "box", "size": [0.12, 0.12, 1.8], "at": [0.4, 0.27, 0], "role": "timber" },
+        { "shape": "box", "size": [0.92, 0.1, 0.12], "at": [0, 0.28, -0.84], "role": "timber" },
+        { "shape": "box", "size": [0.92, 0.1, 0.12], "at": [0, 0.28, 0.84], "role": "timber" },
+        { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.1, 0.6, 0.6], "at": [-0.53, 0, -0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.1, 0.6, 0.6], "at": [0.53, 0, -0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.1, 0.6, 0.6], "at": [-0.53, 0, 0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.1, 0.6, 0.6], "at": [0.53, 0, 0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 6, "size": [1.16, 0.07, 0.07], "at": [0, 0.265, -0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 6, "size": [1.16, 0.07, 0.07], "at": [0, 0.265, 0.58], "role": "wheel" },
+        { "shape": "cylinder", "axis": "x", "sides": 8, "size": [0.05, 0.16, 0.16], "at": [-0.605, 0.22, -0.58], "role": "bronze" },
+        { "shape": "cylinder", "axis": "x", "sides": 8, "size": [0.05, 0.16, 0.16], "at": [0.605, 0.22, -0.58], "role": "bronze" },
+        { "shape": "cylinder", "axis": "x", "sides": 8, "size": [0.05, 0.16, 0.16], "at": [-0.605, 0.22, 0.58], "role": "bronze" },
+        { "shape": "cylinder", "axis": "x", "sides": 8, "size": [0.05, 0.16, 0.16], "at": [0.605, 0.22, 0.58], "role": "bronze" },
+        { "shape": "box", "size": [0.14, 0.1, 1.3], "at": [-0.4, 0.39, 0.05], "role": "cloth" },
+        { "shape": "box", "size": [0.14, 0.1, 1.3], "at": [0.4, 0.39, 0.05], "role": "cloth" },
+        { "shape": "box", "size": [0.9, 0.36, 0.05], "at": [0, 0.3, -0.92], "role": "cloth" },
+        { "shape": "box", "size": [0.12, 1.0, 0.12], "at": [-0.34, 0.39, -0.28], "role": "timber" },
+        { "shape": "box", "size": [0.12, 1.0, 0.12], "at": [0.34, 0.39, -0.28], "role": "timber" },
+        { "shape": "box", "size": [0.8, 0.12, 0.14], "at": [0, 1.27, -0.28], "role": "timber" },
+        { "shape": "box", "size": [0.56, 0.2, 0.16], "at": [0, 1.2, -0.13], "role": "cloth" },
+        { "shape": "pole", "size": [0.08, 1.07, 0.08], "at": [-0.34, 0.37, -0.84], "rotate": [31.6, 0, 0], "role": "timber" },
+        { "shape": "pole", "size": [0.08, 1.07, 0.08], "at": [0.34, 0.37, -0.84], "rotate": [31.6, 0, 0], "role": "timber" },
+        { "shape": "box", "size": [0.1, 0.36, 0.14], "at": [-0.37, 0.33, 0.12], "role": "timber" },
+        { "shape": "box", "size": [0.1, 0.36, 0.14], "at": [0.37, 0.33, 0.12], "role": "timber" },
+        { "shape": "cylinder", "axis": "x", "sides": 10, "size": [0.66, 0.22, 0.22], "at": [0, 0.28, 0.12], "role": "rope" },
+        { "shape": "box", "size": [0.11, 1.15, 0.11], "at": [0, 0.39, 0.12], "rotate": [50, 0, 0], "role": "timber" },
+        { "shape": "cone", "sides": 8, "top": 1.5, "size": [0.22, 0.14, 0.22], "at": [0, 1.08, 1.0], "role": "bucket" },
+        { "shape": "cone", "sides": 6, "top": 0.6, "size": [0.14, 0.1, 0.13], "at": [0, 1.18, 1.0], "rotate": [0, 25, 0], "role": "stone" },
+        { "shape": "pole", "size": [0.03, 0.5, 0.03], "at": [0.34, 1.39, -0.28], "role": "timber" },
+        { "shape": "box", "size": [0.02, 0.3, 0.42], "at": [0.34, 1.56, -0.07], "role": "cloth" }
       ]
     }
   ]

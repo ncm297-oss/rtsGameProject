@@ -17,6 +17,13 @@
 # is a material: one of the entry's `team` (cloth, drawn in the player colour) or `colours` (frames, poles, props). The
 # parts then go through the same hidden-face pass, atlas and export as a pack source's faces. A `keep` box crops a source
 # to the faces inside it (one market stall of the pack's four). An entry with neither runs no new line.
+#
+# M6-V33: `--unit <id>` instead of `--building <id>` builds a rigid unit model (a siege machine) from an entry of the
+# manifest's `rigidModels`: kit parts alone (no `source`, no `keep`), checked by the same check_kit with no footprint (a
+# unit is drawn in meters as kitted, never fitted), through the same hidden-face pass, atlas and export, so the file is a
+# building's file: one mesh, one `team` surface, the atlas layout in the extras, no skeleton, no clip map. The origin is the
+# centre of the ground plan at its lowest point (as a building's); the kit is written with its front toward -Z, the way a
+# unit figure faces (docs/04 "Scale and dimensions"), so no yaw is applied.
 import bmesh
 import bpy
 import json
@@ -77,9 +84,12 @@ def parse_args():
     out = {"preview": None}
     for i in range(0, len(argv) - 1, 2):
         out[argv[i][2:].replace("-", "_")] = argv[i + 1]
-    for need in ("manifest", "source_root", "repo", "work", "building"):
+    for need in ("manifest", "source_root", "repo", "work"):
         if need not in out:
             fail(f"missing --{need.replace('_', '-')}")
+    # M6-V33: a building, or a rigid unit model.
+    if ("building" in out) == ("unit" in out):
+        fail("give one of --building <id> or --unit <id>")
     return out
 
 
@@ -383,20 +393,28 @@ def decimate_material(obj, material_name, target):
     return have, triangles(obj)
 
 
-def build_building(manifest, b, src_root, repo, work):
+def build_building(manifest, b, src_root, repo, work, unit=False):
     reset()
     kit = b.get("kit")
+    if unit:
+        # M6-V33: a rigid unit model is kit parts alone; check_kit below runs with no footprint (drawn as kitted).
+        for key in ("source", "keep"):
+            if key in b:
+                fail(f"{b['id']}: a unit model is made from kit parts alone; it takes no \"{key}\"")
+        if kit is None:
+            fail(f"{b['id']}: a unit model needs a kit")
     if not b.get("source") and kit is None:
         fail(f"{b['id']}: neither a source nor a kit")
     if b.get("keep") and not b.get("source"):
         fail(f"{b['id']}: a keep box crops a source, and there is none")
     if not isinstance(b.get("colours"), dict):
         # BUG-1911: was a bare KeyError.
-        fail(f"{b['id']}: the entry has no \"colours\" map; every building entry needs one (its non-team materials and kit "
+        fail(f"{b['id']}: the entry has no \"colours\" map; every building and unit kit entry needs one (its non-team materials and kit "
              f"roles to their colours, {{}} when every part is a team part)")
     if kit is not None:
-        # M6-V31: a kit with no source is drawn in meters, so it is checked against the building's footprint.
-        check_kit(b, None if b.get("source") else footprint_of(b, repo))
+        # M6-V31: a kit with no source is drawn in meters, so it is checked against the building's footprint (M6-V33: a
+        # unit has none).
+        check_kit(b, None if b.get("source") or unit else footprint_of(b, repo))
     if b.get("source"):
         objs = import_gltf(os.path.join(src_root, b["source"]))
         meshes = [o for o in objs if o.type == 'MESH']
@@ -528,6 +546,9 @@ def build_building(manifest, b, src_root, repo, work):
         # M6-V31: the kit's parts and the triangles they added before the hidden-face pass.
         result["kitParts"] = len(kit)
         result["kitTriangles"] = kit_triangles
+    if unit:
+        # M6-V33: the import script prints a unit's line (meters as kitted, no fit).
+        result["kind"] = "unit"
     return result
 
 
@@ -640,10 +661,17 @@ def main():
     with open(args["manifest"], encoding="utf-8") as f:
         manifest = json.load(f)
     os.makedirs(args["work"], exist_ok=True)
-    b = next((m for m in manifest.get("buildings", []) if m["id"] == args["building"]), None)
-    if b is None:
-        fail(f"no building {args['building']} in the manifest")
-    result = build_building(manifest, b, args["source_root"], args["repo"], args["work"])
+    unit = "unit" in args
+    if unit:
+        # M6-V33: a rigid unit model (rigidModels), built by the same code as a building.
+        b = next((m for m in manifest.get("rigidModels", []) if m["id"] == args["unit"]), None)
+        if b is None:
+            fail(f"no rigid unit model {args['unit']} in the manifest")
+    else:
+        b = next((m for m in manifest.get("buildings", []) if m["id"] == args["building"]), None)
+        if b is None:
+            fail(f"no building {args['building']} in the manifest")
+    result = build_building(manifest, b, args["source_root"], args["repo"], args["work"], unit)
     if args.get("preview"):
         render_preview(args["preview"])
     print("RESULT " + json.dumps(result, sort_keys=True))

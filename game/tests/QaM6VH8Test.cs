@@ -352,6 +352,12 @@ public partial class QaM6VH8Test : Node
         {
             if (!units.DrawsModel(t)) continue;
             UnitDef def = _data.Units[t];
+            if (models.IsRigid(t))
+            {
+                // M6-V33: a rigid model (no skeleton, no clips): its line is its drawn mesh's top (RigidModelTest's rows).
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"(O) {def.Key}: rigid, no bone; mesh top {models.MeshTop(t) * def.Scale:F3} m, line {units.OverlayLine(t):F3} m"));
+                continue;
+            }
             bool worker = def.Slot == UnitSlot.Worker;
             var played = new List<UnitModels.Clip> { UnitModels.Clip.Idle, UnitModels.Clip.Walk, UnitModels.Clip.Attack };
             if (worker) played.AddRange(new[] { UnitModels.Clip.GatherGold, UnitModels.Clip.GatherWood, UnitModels.Clip.Build });

@@ -457,6 +457,7 @@ internal sealed class AbilityEffectJson
     public string? Unit { get; set; }
     public double? Count { get; set; }
     public double? Lifetime { get; set; }
+    public List<string?>? ExceptSlots { get; set; } // M8-5: a teleport's slots left behind
 }
 
 internal sealed class ZoneStatusJson

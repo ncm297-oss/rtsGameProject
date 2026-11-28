@@ -24,6 +24,11 @@ namespace Rts.Game;
 /// state names (no copy), so a player always plays <c>idle</c>, <c>walk</c>, <c>attack</c>, ... and the map decides which
 /// motion that is: the Heavy Infantry's <c>attack</c> is the library's <c>attack_melee</c>. A state the map doesn't name
 /// plays the library clip of that name (the pre-V21 rule); one the library lacks is left out, and the view plays idle.
+/// Rigid models (M6-V33): a model file with no <see cref="Skeleton3D"/> (a siege machine built from kit parts, docs/04
+/// "Unit models, as built (M6-V33)") is drawn as one rigid mesh: it gets no animation library and its instance no
+/// <see cref="AnimationPlayer"/> (the humanoid clips' tracks resolve to nothing on it, and Godot warned of every one each
+/// frame), and its overlays sit over the drawn mesh's top (<see cref="MeshTop"/>) instead of a bone. The rule is the file's
+/// content, never a unit id.
 /// </remarks>
 public sealed class UnitModels
 {
@@ -67,6 +72,9 @@ public sealed class UnitModels
     private readonly Atlas?[] _atlas;
     // M6-VH9 (BUG-1601): per type and Clip, the one-shot release share from the file's extras (0: the clip loops as before).
     private readonly float[][] _oneShot;
+    // M6-V33: per type, whether its model has no skeleton (drawn rigid, no clips), and its mesh's top at scale 1 (m).
+    private readonly bool[] _rigid;
+    private readonly float[] _meshTop;
 
     /// <summary>Types with a model.</summary>
     public int ModelTypes { get; }
@@ -87,6 +95,9 @@ public sealed class UnitModels
         _lengths = new float[n][];
         _atlas = new Atlas?[n];
         _oneShot = new float[n][];
+        _rigid = new bool[n];
+        _meshTop = new float[n];
+        Array.Fill(_meshTop, float.NaN);
         Shader shader = _teamShader ??= GD.Load<Shader>(TeamShaderPath);
         var missing = new List<string>();
         for (int t = 0; t < n; t++)
@@ -95,8 +106,11 @@ public sealed class UnitModels
             _oneShot[t] = new float[ClipNames.Length];
             string path = PathFor(data.Units[t].Model);
             PackedScene? scene = Load(path, missing);
-            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t])) continue;
+            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out float meshTop)) continue;
             _scenes[t] = scene;
+            _rigid[t] = rigid;
+            _meshTop[t] = meshTop;
+            if (!rigid) SkinnedTypes++;
             _clipMap[t] = clipMap;
             _meshPath[t] = meshPath;
             _teamSurface[t] = surface;
@@ -117,12 +131,13 @@ public sealed class UnitModels
         }
         if (missing.Count > 0)
             GD.PushWarning($"Unit models: {missing.Count} file(s) missing ({missing[0]}{(missing.Count > 1 ? ", ..." : "")}): those types draw the placeholder capsule.");
-        if (ModelTypes > 0) LoadLibrary();
+        // M6-V33: only a skinned model plays clips; a match whose models are all rigid never loads the library.
+        if (SkinnedTypes > 0) LoadLibrary();
         // Each model type's library: the shared clips its map names, under the state names (made per Bind from the library
-        // as it is now, so a test that swaps the library sees the swap).
+        // as it is now, so a test that swaps the library sees the swap). M6-V33: a rigid type has none.
         for (int t = 0; t < n && _library != null; t++)
         {
-            if (_scenes[t] == null) continue;
+            if (_scenes[t] == null || _rigid[t]) continue;
             var lib = new AnimationLibrary();
             var lengths = new float[ClipNames.Length];
             for (int c = 0; c < ClipNames.Length; c++)
@@ -153,7 +168,7 @@ public sealed class UnitModels
             if (_scenes[t] == null) continue;
             string path = PathFor(data.Units[t].Model);
             Rig? rig = RigOf(_scenes[t]!, path);
-            if (rig == null) continue; // no skeleton: NaN, and the view keeps the capsule's top
+            if (rig == null) continue; // no skeleton: NaN (M6-V33: a rigid model; the view takes its MeshTop)
             Props props = PropsOf(_scenes[t]!, path, rig, _atlas[t]);
             (float top, string bone, string clip) = (float.MinValue, "", "");
             (float propTop, string propClip) = (float.NaN, "");
@@ -182,6 +197,18 @@ public sealed class UnitModels
         }
         TopBoneMs += sampling.Elapsed.TotalMilliseconds;
     }
+
+    /// <summary>Types with a skinned model (a skeleton: the figures), the ones that play clips (M6-V33).</summary>
+    public int SkinnedTypes { get; }
+
+    /// <summary>True when type <paramref name="type"/> is drawn as a rigid model (M6-V33): its file has no skeleton, so it plays no clip.</summary>
+    public bool IsRigid(int type) => Has(type) && _rigid[type];
+
+    /// <summary>
+    /// The top of type <paramref name="type"/>'s drawn mesh in meters above its origin (its ground) at scale 1, from the mesh's
+    /// bounds in the model (M6-V33: a rigid model's overlays sit over it); NaN for a capsule type.
+    /// </summary>
+    public float MeshTop(int type) => Has(type) ? _meshTop[type] : float.NaN;
 
     /// <summary>Milliseconds spent finding the types' highest bones since the program started (a test counter: the first Bind of a run samples, later ones read the cache).</summary>
     public static double TopBoneMs { get; private set; }
@@ -494,13 +521,20 @@ public sealed class UnitModels
     /// <summary>Type <paramref name="type"/>'s atlas layout (M6-V24, read from its file's extras), or null for a capsule type or a file from before M6-V24.</summary>
     public Atlas? AtlasOf(int type) => Has(type) ? _atlas[type] : null;
 
-    /// <summary>A new instance of type <paramref name="type"/>'s model with an <see cref="AnimationPlayer"/> on the shared library.</summary>
-    public Node3D Instantiate(int type, out MeshInstance3D mesh, out AnimationPlayer player)
+    /// <summary>A new instance of type <paramref name="type"/>'s model with no animation player (M6-V33: how a rigid model is drawn).</summary>
+    public Node3D Instantiate(int type, out MeshInstance3D mesh)
     {
         var root = _scenes[type]!.Instantiate<Node3D>();
         root.Name = "Model";
         mesh = root.GetNode<MeshInstance3D>(_meshPath[type]!);
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        return root;
+    }
+
+    /// <summary>A new instance of type <paramref name="type"/>'s model with an <see cref="AnimationPlayer"/> on the shared library (M6-V33: a rigid type's player has no library, so it plays nothing; <see cref="UnitViews"/> gives a rigid model none).</summary>
+    public Node3D Instantiate(int type, out MeshInstance3D mesh, out AnimationPlayer player)
+    {
+        Node3D root = Instantiate(type, out mesh);
         // Manual: UnitViews' crowd schedule advances it (M6-VH7, CrowdAnimator), never Godot's own process step.
         player = new AnimationPlayer { Name = "AnimationPlayer", PlaybackDefaultBlendTime = 0.15, CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual };
         root.AddChild(player);
@@ -546,13 +580,16 @@ public sealed class UnitModels
     }
 
     // The model's first mesh with a "team" surface: its path from the root, the surface, and the texture the team shader
-    // shades; and its clip map (M6-V21): per Clip, the library clip its extras name, else the state's own name.
-    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot)
+    // shades; and its clip map (M6-V21): per Clip, the library clip its extras name, else the state's own name. M6-V33:
+    // whether the scene has no skeleton (rigid), and that mesh's top in the model (its bounds through its parents' transforms).
+    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out float meshTop)
     {
         meshPath = new NodePath();
         surface = -1;
         texture = null;
+        meshTop = float.NaN;
         Node probe = scene.Instantiate();
+        rigid = probe.FindChildren("*", "Skeleton3D", true, false).Count == 0;
         Godot.Collections.Dictionary? extras = ReadExtras(probe);
         clipMap = ReadClipMap(extras);
         atlas = ReadAtlas(extras);
@@ -566,6 +603,10 @@ public sealed class UnitModels
                 meshPath = probe.GetPathTo(n);
                 surface = s;
                 texture = m.AlbedoTexture;
+                Transform3D toRoot = Transform3D.Identity;
+                for (Node? x = n; x != null && x != probe; x = x.GetParent())
+                    if (x is Node3D n3) toRoot = n3.Transform * toRoot;
+                meshTop = (toRoot * mesh.GetAabb()).End.Y;
                 break;
             }
             if (surface >= 0) break;

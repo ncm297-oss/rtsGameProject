@@ -115,9 +115,14 @@ public class AbilityLoaderTests
     public void UnknownKind_IsAnError_AndAPlannedKindIsNotSupportedYet()
     {
         AssertErrorAt(LoadWith(a => a["kind"] = "fireball"), Abilities, "abilities[0].kind", "unknown");
-        // M4-4b-3b: summon and spawn are supported; targetUnit, teleport and autocast stay deferred.
+        // M4-4b-3b: summon and spawn are supported; targetUnit and autocast stay deferred.
         AssertErrorAt(LoadWith(a => a["kind"] = "targetUnit"), Abilities, "abilities[0].kind", "not supported yet");
-        AssertErrorAt(LoadWith(a => a["effects"]![0]!["kind"] = "teleport"), Abilities, "abilities[0].effects[0].kind", "not supported yet");
+        // M8-5: teleport is supported now (TeleportLoaderTests): on Telas Fire as it ships (enemy_units, a status's fields) it
+        // is refused for its affects and those fields, no longer as a planned kind.
+        DataLoadResult teleport = LoadWith(a => a["effects"]![0]!["kind"] = "teleport");
+        AssertErrorAt(teleport, Abilities, "abilities[0].affects", "affects must be 'own_units'");
+        AssertErrorAt(teleport, Abilities, "abilities[0].effects[0].status", "a 'teleport' effect has no such field");
+        Assert.DoesNotContain(teleport.Errors, e => e.Message.Contains("not supported yet"));
         AssertErrorAt(LoadWith(a => a["effects"]![0]!["kind"] = "heal"), Abilities, "abilities[0].effects[0].kind", "unknown");
         AssertErrorAt(LoadWith(a => a["autocast"] = true), Abilities, "abilities[0].autocast", "not supported yet");
         AssertErrorAt(LoadWith(a => a["affects"] = "enemy_buildings"), Abilities, "abilities[0].affects", "unknown");

@@ -225,7 +225,10 @@ Each ability is data: `kind, range, radius, castTime, cooldown, duration, effect
 small fixed vocabulary: `damage`, `applyStatus`, `createZone`, `teleport`, `spawn`. New abilities
 combine these; a new effect type is a code change and needs a design reason. A `damage` effect
 says per effect whether it also reaches enemy buildings and what fraction of it the caster's own
-units take (friendly fire; never own buildings), e.g. the Cusser.
+units take (friendly fire; never own buildings), e.g. the Cusser. A `teleport` effect moves the
+caster and its owner's units within the radius of it to the target point in an instant, keeping
+their formation (named slots, e.g. siege, can stay behind; a unit whose spot is blocked takes the
+nearest free cell); it is an ability's only effect, e.g. Shadow-step.
 
 Casting: the player selects the ability (hotkey or button), then clicks a target. If several
 casters are selected, only the one nearest the target casts. Abilities flagged `autocast` can be

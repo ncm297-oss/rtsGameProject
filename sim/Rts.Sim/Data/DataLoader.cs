@@ -701,17 +701,29 @@ public static partial class DataLoader
         if (j.Delay is double d && d > DataLimits.MaxForestStealthDelay)
             c.Error(p + ".delay", $"{d} s is above the maximum {DataLimits.MaxForestStealthDelay} s");
         else delayTicks = c.Ticks(j.Delay, p + ".delay", 1);
-        if (j.ExceptSlots == null) return;
-        for (int i = 0; i < j.ExceptSlots.Count; i++)
+        exceptMask = SlotMask(c, j.ExceptSlots, p + ".exceptSlots");
+    }
+
+    /// <summary>
+    /// A list of unit slot names (<see cref="DataLimits.SlotIds"/>) at <paramref name="path"/> as a bit per <see cref="UnitSlot"/>:
+    /// M8-1's <c>forestStealth.exceptSlots</c>, M8-5's teleport <c>exceptSlots</c>. One error per bad entry at
+    /// <c>path[i]</c> (null, unknown, or listed twice); 0 for an absent list.
+    /// </summary>
+    private static int SlotMask(Checker c, List<string?>? list, string path)
+    {
+        int mask = 0;
+        if (list == null) return mask;
+        for (int i = 0; i < list.Count; i++)
         {
-            string at = $"{p}.exceptSlots[{i}]";
-            string? key = j.ExceptSlots[i];
+            string at = $"{path}[{i}]";
+            string? key = list[i];
             int slot = key == null ? -1 : DataLimits.SlotIds.IndexOf(key);
             if (key == null) c.Error(at, "missing required field");
             else if (slot < 0) c.Error(at, $"unknown slot '{key}' (expected one of {string.Join(", ", DataLimits.SlotIds)})");
-            else if ((exceptMask & (1 << slot)) != 0) c.Error(at, $"slot '{key}' is listed twice");
-            else exceptMask |= 1 << slot;
+            else if ((mask & (1 << slot)) != 0) c.Error(at, $"slot '{key}' is listed twice");
+            else mask |= 1 << slot;
         }
+        return mask;
     }
 
     /// <summary>

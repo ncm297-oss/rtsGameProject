@@ -23,6 +23,8 @@ namespace Rts.Game.Tests;
 /// (3) slot reuse fuzz over every unit type (model and capsule), two owners, fog on: after every Sync each live slot draws
 ///     exactly its type (a model with that type's own animation library and one "Model" child, or the type's capsule), in its
 ///     owner's colour when shown, its player active iff shown; units are killed and respawned in sight and in the fog;
+///     M6-V33: a rigid model type (the manifest's rigidModels) draws its one "Model" child with no player and no clip, and
+///     rows (1) and (4) run over the skinned figure types;
 /// (4) per-type clip maps: each model type's library names only its map's clips (the Heavy Infantry's and Raider's attack is
 ///     the library's attack_melee, everyone else's the library's attack); a Camp Follower's three worker clips exist.
 /// M7-V5 (the developer, with the Teblor figures): row (1) wants one model type per manifest entry (read from the file, 11),
@@ -71,10 +73,12 @@ public partial class QaM6V21Test : Node
         return "(no manifest entry)";
     }
 
+    // The types drawn as skinned figures (M6-V33: a rigid model, the manifest's rigidModels, has no player or clip map; the
+    // speed and clip-map rows are the figures').
     private int[] ModelTypes(UnitViews views)
     {
         var list = new List<int>();
-        for (int t = 0; t < _data.Units.Length; t++) if (views.DrawsModel(t)) list.Add(t);
+        for (int t = 0; t < _data.Units.Length; t++) if (views.DrawsModel(t) && !views.Models!.IsRigid(t)) list.Add(t);
         return list.ToArray();
     }
 
@@ -296,7 +300,17 @@ public partial class QaM6V21Test : Node
         AnimationPlayer? anim = views.AnimatorOf(i);
         int modelChildren = 0;
         foreach (Node c in view.GetChildren()) if (c.Name.ToString().StartsWith("Model", StringComparison.Ordinal) && !c.IsQueuedForDeletion()) modelChildren++;
-        if (views.DrawsModel(type))
+        if (views.DrawsModel(type) && views.Models!.IsRigid(type))
+        {
+            // M6-V33: a rigid model (no skeleton): its model, no player, no clip; the team surface in its owner's colour.
+            if (model == null || views.ModelMeshOf(i) == null) return "a rigid model type without its model";
+            if (anim != null || model.FindChildren("*", "AnimationPlayer", true, false).Count != 0) return "a rigid model with an animation player";
+            if (view.Mesh != null) return "a rigid model slot still draws a capsule mesh";
+            if (modelChildren != 1 || model.Name != "Model") return $"{modelChildren} model children, the slot's named {model.Name}";
+            if (views.ShownClip(i) != -1) return $"a rigid model shows clip {views.ShownClip(i)}";
+            if (shown && views.ModelMeshOf(i)!.GetSurfaceOverrideMaterial(views.Models.TeamSurface(type)) != views.Models.TeamMaterial(type, u.Owner[i])) return "rigid team surface not in its owner's colour";
+        }
+        else if (views.DrawsModel(type))
         {
             if (model == null || anim == null || views.ModelMeshOf(i) == null) return "a model type without its model";
             if (view.Mesh != null) return "a model slot still draws a capsule mesh";

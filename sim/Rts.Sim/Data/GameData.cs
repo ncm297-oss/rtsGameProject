@@ -407,6 +407,8 @@ public sealed class GameData
                     h.Add(e.Count);
                     h.Add(e.LifetimeTicks);
                 }
+                // M8-5: a teleport's excepted slots, only on that kind (no shipped ability has one, so the shipped hash holds).
+                if (e.Kind == AbilityEffectKind.Teleport) h.Add(e.ExceptSlots);
             }
         }
         AddAi(ref h);

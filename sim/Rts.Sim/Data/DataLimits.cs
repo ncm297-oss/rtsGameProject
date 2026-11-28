@@ -158,11 +158,14 @@ public static class DataLimits
     /// </summary>
     public static readonly ImmutableArray<string> PlannedAbilityKindIds = ImmutableArray.Create("targetUnit");
 
-    /// <summary>JSON spelling of each supported <see cref="AbilityEffectKind"/>, indexed by the enum value (M4-4a; createZone M4-4b-2; spawn M4-4b-3b).</summary>
-    public static readonly ImmutableArray<string> AbilityEffectKindIds = ImmutableArray.Create("damage", "applyStatus", "createZone", "spawn");
+    /// <summary>JSON spelling of each supported <see cref="AbilityEffectKind"/>, indexed by the enum value (M4-4a; createZone M4-4b-2; spawn M4-4b-3b; teleport M8-5).</summary>
+    public static readonly ImmutableArray<string> AbilityEffectKindIds = ImmutableArray.Create("damage", "applyStatus", "createZone", "spawn", "teleport");
 
-    /// <summary>Effect kinds of docs/02 the format knows but the sim doesn't run yet: refused as "not supported yet".</summary>
-    public static readonly ImmutableArray<string> PlannedAbilityEffectKindIds = ImmutableArray.Create("teleport");
+    /// <summary>
+    /// Effect kinds of docs/02 the format knows but the sim doesn't run yet: refused as "not supported yet". Empty since M8-5
+    /// (<c>teleport</c> is supported); kept so a future planned kind has its place.
+    /// </summary>
+    public static readonly ImmutableArray<string> PlannedAbilityEffectKindIds = ImmutableArray<string>.Empty;
 
     /// <summary>
     /// Most units one <c>spawn</c> effect may summon (M4-4b-3b): each is placed by a ring search round the caster, so a count

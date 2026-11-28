@@ -200,7 +200,7 @@ in the licensing log.
 | --- | --- | --- |
 | Human infantry, mages, workers | Quaternius Universal Base Characters + Modular Outfits + recolor | MPFB2 bodies; KayKit Adventurers (cartoonish, last resort) |
 | Horses (Lancer, Horse Raider, Rider) | Quaternius animal pack horse + Universal Base Character rider | AI-generated |
-| Catapult | Kenney Castle Kit | Kit-bash in Blender |
+| Catapult | Kenney Castle Kit | Kit-bash in Blender. **As built (M6-V33):** a studio-made kit model built by the import tooling (`rigidModels`, `tools/art/build_building.py --unit`; no pack read), drawn rigid ("Unit models, as built") |
 | Battering Ram / Edur Ram | Kit-bash (Medieval Village pieces + wheels) | AI-generated |
 | Teblor | Universal Base Character (male) at 1.5× + outfits. **As built (M7-V5):** Gatherer, Warrior, Javelin Thrower, Shaman and Breaker (the two outfits on disk recoloured, the pack's `Hair_Long`, props as boxes; "Unit models, as built"). The Destrier Rider and the War-dog stay capsules until a horse / dog source is chosen | MPFB2 giant body; AI-generated |
 | War-dogs | Quaternius dog/wolf if present | **AI-generated** |
@@ -408,7 +408,8 @@ tools/
   Malazan and Whirlwind palettes, built straight into the M6-V24 atlas (one surface, one `team` material, a 3 x 2 grid:
   team, outfit, skin / head, props, one unused tile), props as boxes with `propColourSpace: "srgb"` (their hex is the
   colour on screen). After it the capsules are the six types with no source on disk: the Wickan Lancer, the Horse Raider,
-  the Destrier Rider, the War-dog, the Catapult and the Battering Ram (the owner's packs).
+  the Destrier Rider, the War-dog, the Catapult and the Battering Ram (the owner's packs). Since M6-V33 the Catapult is a
+  kit model (the fifth slice below), so five.
 
   | Type | Outfit parts (team parts in bold) | Outfit tint | Props (sRGB) | Triangles |
   | --- | --- | --- | --- | --- |
@@ -463,8 +464,59 @@ tools/
   - **Sapper** (`malazan.md`: "leather aprons with munition satchels and a crouched stance"): the satchels are built; no
     apron (an apron box hides the legs' stride) and the idle stance is the library's upright one (no crouched idle clip).
   - The Cadre Mage matches its notes ("hooded robes, no armor").
+- **Fifth slice (M6-V33): the Malazan Catapult, a rigid kit model** (sixteen model types). No pack is on disk (the Kenney
+  Castle Kit is not downloaded), so the Catapult is the coverage plan's fallback, made by the import tooling from kit parts
+  (Producer decision 2026-11-28 (b), docs/01). After it the capsules are the five types with no source: the Wickan Lancer,
+  the Horse Raider, the Destrier Rider, the War-dog and the Battering Ram (the next kit machine).
+  - **The manifest:** a new section, `rigidModels`, one entry per machine, shaped as a kit building's entry: `id`,
+    `destination` (`game/assets/models/<data model>/<id>.glb`), `maxTriangles` (3,000, the unit budget), `tileSize`,
+    `viewElevationDegrees`, `team` (the kit roles drawn in the player colour), `teamShade` (0.8), `colours` (every other role ->
+    its flat colour, sRGB) and `kit` (the M6-V31 parts: boxes, poles, cylinders, cones...). No `source`, no `keep`, no
+    footprint, no clip map. The kit is written in meters with its **front toward -Z** (the way a figure faces, "Scale and
+    dimensions"), so no yaw.
+  - **The builder:** `tools/art/build_building.py --unit <id>` (`tools/import-assets.ps1` runs it for every `rigidModels`
+    entry after the buildings; `-Only <id>` builds one). The building path's own code: `check_kit` with no footprint (a unit is
+    never fitted; it refuses a `source` or `keep` and an entry with no kit), the same hidden-face pass (every azimuth, so it
+    holds for a unit that turns), the same flat-colour atlas, the same export. **The file is a building's file:** one mesh,
+    one surface, one `team` material, the atlas layout in the extras, no skeleton, no clip map; the origin is the centre of
+    the ground plan at its lowest point; its size is the kit's in meters (drawn at the data `scale`, which the Catapult does
+    not set). The run prints its triangles, kit parts and size as kitted. `powershell -File tools/art/test-unit-kit-errors.ps1`
+    proves the refusals hold for a unit kit (a non-finite number, an unknown key, a missing `colours` map, a `source`, no kit,
+    a part under the ground, an id not in the section) and that a good one and one with a part 3 m out (no footprint) build.
+  - **The Catapult as built** (developer's pick, owner may revisit; the look of the Engineers' Yard's half-built catapult,
+    finished): 31 parts. Two side rails and two cross beams of fresh-cut timber, four 12-sided wheels (0.6 m) on two axles
+    with bronze hubs, two uprights joined by a stop beam with a padded cloth on its arm side, two braces down to the front
+    beam, a rope torsion bundle between two short posts, a 1.15 m throwing arm leaning back 50 degrees to a bronze bucket with
+    a stone in it, at the back; a pennant on the right upright. **Team parts** (`cloth`): the painted planks along both rails'
+    tops, a mantlet board across the front, the stop beam's pad and the pennant (48 triangles). Colours (the Malazan palette's
+    timber and dull bronze): `timber` `#8a6d4a`, `wheel` `#6b5238`, `rope` `#a08850`, `bronze` and `bucket` `#7a6440`,
+    `stone` `#6e7176`. **Size:** 1.26 m wide, 2.11 m long, 1.89 m tall (the pennant's top; the bucket's rim about 1.3 m);
+    data `radius` 0.9 (its selection ring 1.22 m), no `scale`. **500 triangles** (628 made, 128 dropped as never seen; the
+    largest figure has 2,802); one 128 x 128 atlas (a 4 x 4 grid of 32-texel tiles: team and six colours). Its front is the
+    mantlet and the stop beam; the arm and bucket are at the back, so it throws forward over the beam.
+  - **The view** (docs/03 "Implementation (M6-V33)"): a model file with no skeleton is drawn rigid: no animation library, no
+    `AnimationPlayer`, no clip in any state; it stands, drives and turns as one shape with its slot's node (a figure's
+    interpolated position and facing); its overlays sit over the drawn mesh's top times the data scale. Nothing on it moves
+    yet (questions below).
+  - **Sizes (Git LFS):** `malazan_catapult.glb` 34,760 bytes and `malazan_catapult_atlas.png` 961 (35,721); the art pass's
+    generated binaries **42,015,505 bytes (40.07 MB)**, was 41,979,784. A full run leaves every earlier model, atlas, library
+    and `.import` file byte-identical (203 files, SHA-256), and two `-Only malazan_catapult` runs give the same four files.
+  - **Questions for the Producer (rule 67), each with a recommendation:**
+    1. **The arm on attack.** The machine stands still while it shoots: the stone leaves from its place with no motion.
+       Recommendation: the next slice splits the arm (with its bucket and stone) into a second mesh node in the same file,
+       pivoting at the torsion bundle, and the view swings it forward to the stop beam over the windup and back over the
+       cooldown, timed from the sim's `WindupTicks` / `CooldownTicks` as the Sapper's one-shot throw is (no clip library, no
+       skeleton: a rotation the view sets from the state). One file, one extra node, no new system.
+    2. **Wheels.** They stand still while it drives. Recommendation: the same split for the wheels (one node per axle), turned
+       by the distance the slot moved each frame over the wheel's radius (read from the file); two transforms a shown machine
+       a frame. Leave it until the arm is in, and only if the owner sees the sliding at zoom 20; at zoom 40 a wheel is about
+       10 px.
+    3. **What a dying machine shows.** Today it vanishes on its death event and leaves a figure's corpse marker.
+       Recommendation: a wreck marker (the machine's own mesh, darkened by the remembered-building shade and tipped 15-20
+       degrees, its arm hidden once it is a node) for the corpse's time, drawn by `CombatViews`' marker pool from the type's
+       model; the Battering Ram takes the same. A collapse animation is not worth it at 20-60 m.
 - The view: `UnitViews` draws a type whose file loads as its model, any other type as its capsule (docs/03 "Implementation
-  (M6-V20)").
+  (M6-V20)"); since M6-V33 a model with no skeleton rigid.
 
 **Building models, as built (M6-V26).** The first two buildings, the Malazan Garrison Keep and Barracks, are models from
 the Ultimate Fantasy RTS pack (CC0, already on disk); every other building type is still its box.
@@ -1050,6 +1102,7 @@ Every third-party asset in the repo gets a row, added in the same commit that im
 | Quaternius – Modular Character Outfits – Fantasy (Standard) | Quaternius | <https://quaternius.com/packs/modularcharacteroutfitsfantasy.html> | CC0 1.0 (pack's `License_Standard.txt`, read at each import by `tools/import-assets.ps1`) | Standard (free) edition, no version number; downloaded 2026-10-08 | M6-V20: from `asset-sources/Modular Character Outfits - Fantasy[Standard]/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/`: `Male_Peasant.gltf` (body, arms, legs, feet) in `game/assets/models/malazan/malazan_laborer/malazan_laborer.glb`; `Male_Ranger.gltf` (body, hood, pauldron, arms, legs, boots; not the bracers or belts) in `.../malazan_crossbowman/malazan_crossbowman.glb`; **M6-V21:** from the same two files (no new source file), `Male_Ranger.gltf` (body, pauldron, arms, **bracers**, legs, boots) in `.../malazan_heavy_infantry/malazan_heavy_infantry.glb`, (body, hood, arms, legs, boots) in `game/assets/models/whirlwind/whirlwind_raider/whirlwind_raider.glb`, (body, hood, pauldron, arms, legs, boots) in `.../whirlwind_desert_archer/whirlwind_desert_archer.glb`, and `Male_Peasant.gltf` (body, arms, legs, feet) in `.../whirlwind_camp_follower/whirlwind_camp_follower.glb`; **M7-V5:** from the same two files (no new source file), `Male_Peasant.gltf` (body, arms, legs, feet) in `game/assets/models/teblor/teblor_gatherer/` and `.../teblor_shaman/`, `Male_Ranger.gltf` (body, pauldron, arms, legs, boots) in `.../teblor_warrior/`, (body, arms, legs, boots) in `.../teblor_javelin_thrower/`, (body, pauldron, arms, bracers, legs, boots) in `.../teblor_breaker/`; decimated, textures (`T_Peasant_BaseColor`, `T_Ranger_BaseColor`, `T_Regular_Male_Dark_BaseColor`) cut from 4096² / 2048² to 512², tinted, and a grey team copy; the extracted `<id>_<role>.png` beside each model |
 | Quaternius – Ultimate Fantasy RTS | Quaternius | <https://quaternius.com/packs/ultimatefantasyrts.html> | CC0 1.0 (pack's `License.txt`; its header says "Ultimate Platformer Pack", a slip in the pack) | Aug 2022 (folder `quaternius-ultimate-fantasy-rts-2022-08`) | Look test (M6-V10): `Barracks_FirstAge_Level1.fbx`, from `asset-sources/quaternius-ultimate-fantasy-rts-2022-08/Ultimate Fantasy RTS - Aug 2022/FBX/`. **M6-V26:** from `asset-sources/quaternius-ultimate-fantasy-rts-2022-08/Ultimate Fantasy RTS - Aug 2022/glTF/`, `Barracks_SecondAge_Level3.gltf` in `game/assets/models/malazan/malazan_garrison_keep/malazan_garrison_keep.glb` and `Barracks_SecondAge_Level1.gltf` in `game/assets/models/malazan/malazan_barracks/malazan_barracks.glb` (hidden faces dropped, the Keep's roof decimated, the pack's flat colours replaced by the Malazan palette and a team grey in one 128² atlas, `<id>_atlas.png` beside each; `tools/asset-manifest.json` `buildings`); the pack's `License.txt` is read at each import (`licences`). **M6-V28:** from the same `glTF/` folder, `Houses_SecondAge_1_Level1.gltf` in `game/assets/models/malazan/malazan_billet/malazan_billet.glb`, `Storage_SecondAge_Level2.gltf` in `.../malazan_depot/malazan_depot.glb` (its roof decimated), `Archery_SecondAge_Level1.gltf` in `.../malazan_crossbow_range/malazan_crossbow_range.glb` and `WatchTower_SecondAge_Level1.gltf` in `.../malazan_watchtower/malazan_watchtower.glb`, built the same way (`<id>_atlas.png` beside each) **M6-V30** (logged by M6-V31; the M6-V30 commit missed this row): from the same folder, `Houses_FirstAge_2_Level3.gltf`, `Houses_FirstAge_1_Level1.gltf`, `Storage_FirstAge_Level1.gltf`, `Barracks_FirstAge_Level2.gltf`, `Archery_FirstAge_Level1.gltf`, `WatchTower_FirstAge_Level1.gltf`, `Market_FirstAge_Level1.gltf` and `Temple_FirstAge_Level1.gltf` in `game/assets/models/teblor/<id>/<id>.glb` (the Longhouse, Hut, Woodcutters' Lodge, War Lodge, Javelin Ground, Stone Cairn, Bloodwood Carver, Shaman's Circle), built the same way. **M6-V31:** from the same folder, `Market_FirstAge_Level2.gltf` cropped to one stall in `game/assets/models/whirlwind/whirlwind_supply_cache/whirlwind_supply_cache.glb` and `WatchTower_FirstAge_Level3.gltf` with a studio-made cloth canopy in `.../whirlwind_lookout_tower/whirlwind_lookout_tower.glb`, built the same way. **M6-V32:** from the same folder, each with studio-made kit parts (row below), built the same way (`<id>_atlas.png` beside each): `Farm_SecondAge_Level3.gltf` (its furrows cropped away by `keep`) in `game/assets/models/malazan/malazan_wickan_corral/malazan_wickan_corral.glb`, `TowerHouse_SecondAge.gltf` in `.../malazan_armory/malazan_armory.glb`, `Temple_SecondAge_Level1.gltf` in `.../malazan_cadre_tower/malazan_cadre_tower.glb`, `Houses_SecondAge_2_Level1.gltf` in `.../malazan_engineers_yard/malazan_engineers_yard.glb`, `Houses_FirstAge_3_Level1.gltf` in `game/assets/models/teblor/teblor_stables/teblor_stables.glb`, `TowerHouse_FirstAge.gltf` in `.../teblor_breakers_hall/teblor_breakers_hall.glb` and `Resource_Rock_1.gltf` in `.../teblor_stone_cairn/teblor_stone_cairn.glb` (replacing `WatchTower_FirstAge_Level1.gltf`, no longer used by any model) |
 | Studio-made kit models (M6-V31) | this project (made by `tools/art/build_building.py` from the `kit` parts in `tools/asset-manifest.json`) | — | the project's own; no third-party file | 2026-11-27 | The Whirlwind's Holy Camp, Tent, Raider Camp, Archer Camp, Horse Lines, Ram Yard, Smithy and Shrine of the Whirlwind: `game/assets/models/whirlwind/<id>/<id>.glb` and `<id>_atlas.png`, every face made by the builder from boxes, ridge prisms, pyramids, cones, cylinders, poles and awnings (no pack file is read for them). The Supply Cache and Lookout Tower take their pack files from the Ultimate Fantasy RTS row above. **M6-V32:** the kit parts of the Wickan Corral, Armory, Cadre Tower, Engineers' Yard, Stables & Kennels, Breaker's Hall and Stone Cairn (fences, racks, shields, banners, a timber frame, logs, a half-built catapult, kennels, boulders, a maul, the Cairn's stacked stones and cloth) are studio-made the same way; each of the seven also reads one pack file (row above), so none is kit-only |
+| Studio-made kit unit models (M6-V33) | this project (made by `tools/art/build_building.py --unit` from the `kit` parts of `rigidModels` in `tools/asset-manifest.json`) | — | the project's own; no third-party file | 2026-11-28 | The Malazan Catapult: `game/assets/models/malazan/malazan_catapult/malazan_catapult.glb` and `malazan_catapult_atlas.png`, every face made by the builder from boxes, poles, cylinders and cones (no pack file is read for it) |
 | Epic Stock Media – Board Game: Sound Set Kit for Tabletop and Digital Games (Sonniss GDC 2026) | Epic Stock Media | <https://sonniss.com/gameaudiogdc> | Sonniss GDC Game Audio Bundle licence: royalty-free, commercial use, no attribution; raw files not redistributed or resold (bundle's `License - GDC Game Audio.pdf`, `Readme.txt`) | GDC 2026 bundle, downloaded 2026-10-08 (`asset-sources/sonniss-gdc-2026/`) | SFX (M6-V12): `ui/select_1.wav` from `UIClick_UI Button Analog Vintage Double Click Neutral Dry Press 11_ESM_BG.wav`; `building/building_done_1.wav` from `GAMEBoard_Event Board Reset Organic Multiple Pieces Wood Small 02_ESM_BG.wav` |
 | Cinematic Sound Design – UI Interaction Elements (Sonniss GDC 2026) | Cinematic Sound Design | <https://sonniss.com/gameaudiogdc> | Sonniss GDC Game Audio Bundle licence: royalty-free, commercial use, no attribution; raw files not redistributed or resold (bundle's `License - GDC Game Audio.pdf`, `Readme.txt`) | GDC 2026 bundle, downloaded 2026-10-08 (`asset-sources/sonniss-gdc-2026/`) | SFX (M6-V12): `ui/command_1.wav` from `Accept Boing Crunch.wav`; `ui/refused_1.wav` from `Deny Muted.wav`; `ui/ready_2.wav` from `Ting Coins.wav` |
 | CB_Sounddesign – Applicable Sounds: Organic UI and Building Games SFX (Sonniss GDC 2026) | CB_Sounddesign | <https://sonniss.com/gameaudiogdc> | Sonniss GDC Game Audio Bundle licence: royalty-free, commercial use, no attribution; raw files not redistributed or resold (bundle's `License - GDC Game Audio.pdf`, `Readme.txt`) | GDC 2026 bundle, downloaded 2026-10-08 (`asset-sources/sonniss-gdc-2026/`) | SFX (M6-V12): `ui/ready_1.wav` from `UIMisc_Kalimba 3 Up_CB Sounddesign_APPlicable Sounds.wav` |
