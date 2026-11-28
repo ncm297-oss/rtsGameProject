@@ -6477,6 +6477,165 @@ limited meets the case, and it goes with BUG-1731's decision in the sim's clean-
 1,000. (4) The refusal text stays the short "Limit reached"; the view draws the count ("5 / 7") beside the unit's button
 when the Shadow roster lands.
 
+### Implementation (M8-5)
+
+Request 56 G5 (docs/factions/shadow.md "Abilities", Shadow-step; "Schema gaps" G5; docs/01 2026-11-28 (b) (2)) as a generic
+ability effect, built and tested on test data only: no shipped ability carries it, so no shipped match, data hash, pin,
+golden, save format (11) or replay format moved (a shipped-data save is the base 6db9701e's byte for byte, SHA-256 compared
+in session on a 300-tick brawl and a 3,000-tick computer-player match; the kept differential rows are
+`Abilities/TeleportSaveBytesTests`). Code: `Abilities/TeleportSystem.cs` (new), its call in `AbilitySystem.Run`,
+`CombatSystem.RestartChase`, the guard in `Ai/AbilityManager`; data in `AbilityEffectKind.Teleport`,
+`AbilityEffect.ExceptSlots`, `AbilityEffectJson.ExceptSlots`, `DataLoader.BuildTeleport` / `BuildAbility`, the shared
+`DataLoader.SlotMask` (M8-1's `forestStealth.exceptSlots` loop, moved, unchanged), `GameData.ContentHash`.
+
+- **Schema.** `teleport` left `DataLimits.PlannedAbilityEffectKindIds` (now empty) and is `AbilityEffectKind.Teleport` = 4.
+  Shape: `{ "kind": "teleport", "exceptSlots": [<unit slot>, ...] }` on a `targetGround` ability with `affects`
+  `own_units`; the ability's `radius` is the gather radius, its `range` the farthest cast point, as for every target-ground
+  ability. `exceptSlots` is optional (nothing excepted) and checked as `forestStealth.exceptSlots` is: each entry a
+  `DataLimits.SlotIds` name, once; an unknown, repeated or `null` name is an error at `effects[j].exceptSlots[k]`. Refused,
+  each with the file and the field: a teleport on a `selfAura` or `summon` ability (at `effects[j].kind`); `affects` other
+  than `own_units` (at `abilities[i].affects`); any other effect field on a teleport (`type`, `amount`, `buildings`,
+  `friendlyFire`, `status`, `magnitude`, `duration`, `blocksVision`, `statuses`, `unit`, `count`, `lifetime`, at its path);
+  a teleport together with any other effect, a second teleport included, on one ability ("not supported yet", at
+  `abilities[i].effects`: the Producer's one-rule slice); `exceptSlots` on any other effect kind. `GameData.ContentHash`
+  adds `ExceptSlots` only on a teleport effect (the kind word was already hashed), so the shipped hash did not move.
+- **Who goes** (at the resolve, phase 6, in place of the usual effect pass). The caster, whatever its slot, and every live
+  unit of the caster's **owner** (an ally's never) whose centre is within `radius` of the caster's position at the resolve
+  (the spatial hash queried with the other resolves' 0.5 m slack, then the exact test) and whose slot is not excepted:
+  workers and summoned units included, buildings never (they are not units).
+- **Where.** The caster wants the cast point; every other carried unit the cast point plus its offset from the caster
+  (formation kept; facing untouched). A wanted point on the map on a **standable** cell (`NavGrid.IsPassable`: no cliff,
+  building, resource node, pocket or border) is landed on exactly. Otherwise the unit **snaps**: the centre of the nearest
+  standable cell, ring by ring round the wanted cell (which may lie off the map) out to `TeleportSystem.SearchRings` (3,
+  a mechanic bound beside `SummonSystem.SearchRings`), on any height level (the spell crosses cliffs: a point on a cliff
+  rim may land on the plateau above), never a cell this cast already gave a snapped unit. **Tie order:** the nearest ring
+  first; in a ring the cell whose centre is nearest the wanted point; equal distances to the lower cell index
+  (`y * width + x`), the ring being read in index order (rows top to bottom, x ascending). So a point on a tree's centre
+  takes the first free of its orthogonal neighbours (x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1). With no such cell the
+  unit stays where it is.
+- **Order.** The caster first, then the others by ascending unit slot (the hash's list is sorted). If the caster cannot be
+  placed nothing moves; the cast still resolved (its event, its cooldown, the stealth hooks below). Done once: the spatial
+  hash is rebuilt, so a later resolve of the same phase 6 (another teleport, a summon, a damage cast) sees the units where
+  they stand.
+- **Standable, per size.** Standing is decided per cell by the unit's centre for every radius class (walkers are held to
+  the same: `MovementSystem.CanStep` checks by centre; only a shove keeps a disk off a wall). So radius 0.4, 0.75 and 0.9
+  land on the same cells (`TeleportTests.Snap_*`, three rows a case); a 0.9 unit set beside a wall may overlap it as a
+  walker may.
+- **After the move (the reset list).** For every unit moved: `Position` and `PrevPosition` both hold the new point (the
+  view's interpolation draws no slide; no view change); and the per-unit caches that measure a continuous walk start again:
+  1. `StuckTicks` 0 and `BestRemaining` infinity (the progress mark: a walker carried farther from its goal would
+     otherwise count stuck ticks and give up);
+  2. `Flank` 0 (the memory of rounding a planted line where it was);
+  3. for a unit not `Moving`: `GoalCell` -1 (the arrived-blob anchor at its old goal) and a pending walk-back made
+     `WalkBackUsed` (it would walk back to its old place);
+  4. a chase's marks (`CombatSystem.RestartChase`, as when a target is taken): `ChaseStall` 0, `ChaseSwitches` 0,
+     `ChaseChainBest` 0, `ChaseBest` the gap now, for a unit with a live target;
+  5. a `Retaliate` or `Returning` unit's `AnchorPosition` moves by its own displacement (the leash is measured from the
+     place it now stands for; else it would be past its leash at once and walk home across the map).
+
+  Nothing else changes: a `Moving` unit keeps `Goal`, `GoalCell`, `OrderTick` and its walk-back state; `Velocity` and
+  facing are kept; the queue, `Hold`, the target and mode, the swing and cooldown, `GatherNode` / `GatherSite` / cargo,
+  `BuildTarget`, surround claims, statuses and every stealth store are untouched.
+- **Orders kept.** A marching unit walks on to its goal from the new place (the flow field serves any cell); an attacker
+  keeps its target (out of reach, an `Attacking` unit stands down in phase 10 and chases from the next phase 7, as after
+  any shove); a gatherer's loop walks it back to its node and drop-off; a builder likewise. A unit carried onto ground its
+  goal can't be reached from gives up by the ordinary stuck rule.
+- **A unit carried while it is itself casting** goes on casting: `Casting`, its timer and `CastPoint` are kept (the
+  standing rule's "something other than an order moved it off its cast" reads the state, which a teleport does not
+  change), and a ground cast resolves at its point when the timer ends even from out of range (range is checked when a
+  cast starts, not at its resolve; a `selfAura` or summon resolves round where the caster now stands). A unit still
+  walking into range keeps walking from the new place. A teleport resolving earlier in the same phase 6 moves a later
+  caster before its own step (slot order). (`TeleportTests.AUnitCarriedMidCast_GoesOnCasting_AndResolvesAtItsPoint`.)
+- **Stealth.** The caster's cast counts as any resolve does (M4-5's reveal, M8-1's and M8-2's attack tick), before the
+  move. For the carried units a teleport is a position change and nothing else: the stand-still rule sees it at the next
+  phase 5 (the move dated the resolve's tick R), lets a held unit go and holds it again from tick R + delay (60 ticks for
+  3 s); the forest rule reads the new cells at the next phase 5, so a unit carried from one forest edge to another stays
+  hidden every tick; neither notes an attack or damage. Between the resolve (phase 6) and that phase 5 a held unit is
+  still held, as a walker is until the next pass. A unit set down exactly where it stood has not moved. Statuses travel
+  with the unit; zones and auras act by position, as for a walker. The fog sees the new place at its next update (every 4
+  ticks), as for any unit.
+- **The computer player.** `AbilityManager` skips an ability whose effect is a teleport (`TeleportSystem.IsTeleport`)
+  until its own cast rule exists (Request 56 G12). Unreachable on shipped data. Without the guard today's ground rule does
+  cast it: `Ai/TeleportAiTests` sends 3 casts in 2,400 ticks without it, 0 with it (Normal and Hard).
+- **State, hash, save, replay.** Nothing new is stored: the move writes existing unit fields. No save part, no tag, no
+  format step (11); the replay format is unchanged. Scratch: the carried list borrows `World.Neighbors` (free in phase 6),
+  the given cells the flow-field builder's idle per-cell scratch (`FlowFieldCache.BuildScratch`, as a summon), cleared
+  over the box the snaps can read (the gather radius plus the rings, round the cast point) only when a snap happens.
+- **Cost.** No allocation at the resolve (`TeleportPerfTests.ATeleportResolve_Of40Units_SomeSnapping_AllocatesNothing`:
+  41 units, 15 snapping off the map's edge, 0 bytes). Measured (Debug, 2026-11-28, `ATeleportOf200Units_Cost_Reported`,
+  200 repetitions after 20 warm-ups, the unit restore unmeasured): a 201-unit teleport to open ground median 47.6 us
+  (worst 85 us); into the map's corner, 149 of 201 moving, many snapping, median 124.4 us (worst 177 us). It costs the
+  hash query, a sort of the carried slots, a cell test per unit, at most 48 cells read per snapping unit, and one spatial
+  hash rebuild. A match without a teleport ability pays nothing new (the resolve tests one effect kind).
+- **Known limits.** (1) Only cells given to **snapped** units are reserved: a unit landing exactly may share a cell (or
+  overlap) with a snapped unit or with units already standing there; local movement parts them as after any crowded
+  arrival. (2) With the caster snapped, the others still aim at the cast point plus their offsets (the ruling's wording),
+  not at where the caster landed. (3) An aimed shot in flight at a carried unit is re-led by `ProjectileSystem.Track` to
+  the unit's new place and crosses the gap in its remaining ticks (Question 4; BUG-1936). (4) The gather reads the spatial hash as
+  every resolve does: a unit moved earlier in the tick by a building's placement push (phases 1-4) more than the 0.5 m
+  slack beyond where the hash holds it can be missed (M8-2 Known limits (1)'s family).
+- **Tests.** `Data/TeleportLoaderTests` (criterion 1: the shape, every refusal by path), the re-stated
+  `Data/AbilityLoaderTests.UnknownKind_IsAnError_AndAPlannedKindIsNotSupportedYet` (teleport on Telas Fire as shipped is
+  refused for its `affects` and fields, no longer as planned), `DataContentHashTests.TheTeleportKind_AndItsExceptSlots_ChangeTheHash`,
+  `Abilities/TeleportTests` (criteria 2-7: the formation for 0, 1, 12, 40 carried, who goes, the excepted caster, the snap
+  on a cliff, a Billet, a tree and off the map for three radius classes, two units toward one cell, no cell within the
+  rings, the caster unplaceable, the state straight after eight teleports with the hash compared to a rebuild, the reset
+  list, a marcher, an attacker, a gatherer, a caster mid-cast, both stealth rules), `Ai/TeleportAiTests` (criterion 8),
+  `Abilities/TeleportMatchTests` (criterion 9: two seeds, 2,000 ticks, 154-158 teleports a seed, twins, a save mid-cast
+  and one after a resolve each continued to the end, the replay), `Abilities/TeleportPerfTests` (criterion 10),
+  `Abilities/TeleportSaveBytesTests` (criterion 11), `TeamArchitectureTests` (the carried units' owner compare listed as
+  same-player, with its row in "Implementation (M6-S4)"'s table). Test data: `Abilities/TeleportScenes` (Shadow-step's numbers as
+  `zz_test_teleport` and variants on the Cadre Mage, the Catapult and the Teblor Shaman; ids looked up, lists appended).
+
+**For the data track (M8-5).** Shadow-step in `factions/shadow/abilities.json`, when the Shadow roster lands:
+
+```json
+{
+  "id": "shadow_step",
+  "displayName": "Shadow-step",
+  "description": "Moves the caster and own soldiers within 4 m to a point up to 12 m away in an instant, keeping their formation. Siege stays behind.",
+  "kind": "targetGround",
+  "range": 12,
+  "radius": 4,
+  "castTime": 1.0,
+  "cooldown": 40,
+  "affects": "own_units",
+  "autocast": false,
+  "effects": [ { "kind": "teleport", "exceptSlots": ["siege"] } ]
+}
+```
+
+and `"shadow_step"` in the K'risnan Sorcerer's `abilities` list (`shadow_krisnan_sorcerer`).
+
+| Rule | What it means for the file |
+| --- | --- |
+| Kind | `targetGround` only; `affects` must be `own_units` |
+| Radius | The gather radius: own units whose centre is within it of the caster go (4 = the page's "within 4 m") |
+| `exceptSlots` | Optional slot names, each once (`siege` for the Edur Ram). The caster always goes, whatever its slot |
+| Alone | The teleport is the ability's only effect; anything beside it is a load error ("not supported yet") |
+| Not fields | The kept formation and the snap to free cells are the rule; there is nothing to write for them. No `duration` is read |
+| Computer player | Never casts it (until G12's cast rule) |
+| Hash | The ability moves the data hash once; land it with the Shadow roster |
+
+**Questions for the Producer (M8-5, rule 67), each with the developer's recommendation.**
+
+1. The snap looks 3 rings out (6 m each way), the summon's bound. A larger bound carries more of a squad into a wood or
+   onto a crowded rim, a smaller one leaves more behind. Recommendation: keep 3.
+2. With the caster snapped, the others aim at the cast point plus their offsets (Known limits (2)), so the group may land
+   a cell or two away from its caster. Recommendation: keep (the ruling's wording; the caster snaps only when the player
+   aims at blocked ground).
+3. Exactly landing units reserve no cell (Known limits (1)). Recommendation: keep; reserving them would move units off a
+   point the player can stand on, and separation parts overlaps within a few ticks.
+4. An aimed shot already flying at a carried unit follows it to the new place in its remaining ticks (Known limits (3)),
+   so the step does not dodge it. Recommendation: make a carried victim's shots keep their course (they land where aimed),
+   a small change in `ProjectileSystem.Track` with its own test, in the task that ships the roster; it changes no shipped
+   match until a teleport exists.
+5. A unit carried mid-cast resolves its ground cast from where it now stands, even out of range. Recommendation: keep
+   (range is a start rule everywhere; a shove mid-cast behaves the same).
+6. A retaliating unit's leash anchor moves with it. Recommendation: keep (else it walks home across the map at once).
+7. "Walkable for its radius class" (the brief) has no extra meaning in today's sim: standing is per cell by centre for
+   every size. Recommendation: keep; a clearance rule for big units would be a movement change of its own.
+
 ## Data format
 
 All definitions are JSON under `game/data/`, loaded by both the game and the tests (tests find the
@@ -6599,7 +6758,7 @@ consumes it.
 | `projectiles.json` | `{ "projectiles": [ ... ] }`, each `{id, kind, speed, hitTolerance?, leadSpeed?}`: `kind` `aimed` or `lob`, `speed` m/s (at least 1), `hitTolerance` m (aimed only, 0-2, default 0.3; an error on a lob), `leadSpeed` m/s (aimed only, not negative, default 0 = never leads; an error on a lob). Ids unique; every unit's `attack.projectile` must name one (M4-2b, see "Implementation (M4-2b)") |
 | `units.json` | `{ "units": [ ... ] }`, entries as in the example. `attack` also takes optional `minRange`, `splash` (m), and `friendlyFire` (docs/02 "Combat / Stats"); they default to 0 / false. Melee range is written as `0.5` (edge to edge). `abilities` (M4-4a, optional): ability ids of the unit's own faction, at most 4 (`DataLimits.MaxUnitAbilities`), no repeats; resolved to `UnitDef.Abilities`; shipped on the Cadre Mage (`telas_fire`), the Sapper (`cusser`) and the Priest of the Whirlwind (`sandstorm`). `passives` (M4-4b-3a, optional): at most 2 (`DataLimits.MaxUnitPassives`), one per `trigger` (`DataLimits.PassiveTriggerIds`): `{trigger: whenBelowHp, hpFraction, status, magnitude}` or `{trigger: onDeath, status, magnitude, duration, radius, units}` (see "Implementation (M4-4b-3a)"); resolved to `UnitDef.Passives`; shipped on the Zealot only. `detector` (M4-5, optional): meters, above 0, at most 64 (`UnitDef.Detector`; see "Implementation (M4-5)"). `scale` (M7-1, optional, default 1): the view's model size, 0.5-3.0 (`DataLimits.MinUnitScale` / `MaxUnitScale`), to `UnitDef.Scale`; presentation only, collision stays `radius` (docs/02 "Combat / Stats"); shipped on six Teblor units (1.5). `spawnCount` (M7-2, optional, default 1): units one queue item spawns, a whole number 1-8 (`DataLimits.MaxSpawnCount`), to `UnitDef.SpawnCount`; `cost` and `trainTime` are the item's, `pop` each unit's (see "Implementation (M7-2)"); shipped on the War-dogs (3). `passives` also takes (M7-2) `{trigger: onHit, status, magnitude, duration}`, so at most 3, still one per trigger. `carry` (M7-7, Request 48, optional, a worker only): resources the worker carries a trip, a whole number 1 to 1,000,000, to `UnitDef.Carry`; absent = `rules.json` `workerCarry` (`GameData.CarryOf`; see "Implementation (M7-7)"); shipped on the Teblor Gatherer (15, D31). `stillStealth` (M8-2, optional; JSON `null` = absent) `{status, delay}`, both required when the object is there: `status` a status of kind `stealthed`, to `UnitDef.StillStealthStatus` (-1 absent); `delay` seconds, at least one tick once converted, at most 60 (the forest's bound, `DataLimits.MaxForestStealthDelay`), to `UnitDef.StillStealthDelayTicks` (3 → 60); one error per bad field at `units[i].stillStealth.<field>`, naming the unit; an unknown key is an error. No shipped unit has it yet (the Shadow Archer: the data track). See "Implementation (M8-2)". `attack.fromStealthBonus` (M8-3, optional; JSON `null` = absent): above 0, at most 4 (`DataLimits.MaxFromStealthBonus`), to `AttackDef.FromStealthBonus` (0 absent); one error at `units[i].attack.fromStealthBonus`, naming the unit; on a building's attack any value is one error at `buildings[i].attack.fromStealthBonus`. `passives` also takes (M8-3) `{trigger: nearbyOwn, units, radius, damageBonus, maxStacks}` (`units` and `radius` as `onDeath`'s; `damageBonus` above 0, at most 1, `DataLimits.MaxPassiveDamageBonus`; `maxStacks` a whole number 1-8, `DataLimits.MaxPassiveStacks`; `status`, `magnitude`, `duration` and `hpFraction` are errors on it, `damageBonus` and `maxStacks` errors on the other three triggers), so at most 4, still one per trigger; to `UnitDef.NearbyPassive`. Neither ships yet (the Shadow Archer and the Hound: the data track). See "Implementation (M8-3)" |
 | `statuses.json` | `{ "statuses": [ ... ] }` (M4-4a), each `{id, displayName, description, kind, damageType?, sight?, reach?, damageBonus?, onEnd?}`: `kind` `damageOverTime`, `slow`, (M4-4b-2) `blind`, (M4-4b-3a) `frenzied`, (M4-5) `stealthed` / `revealed` (at most one `revealed`), or (M7-1) `regenerating` (`DataLimits.StatusKindIds`; its magnitude is HP per second, above 0, at most 100 and at least 0.05); `damageType` (a damage table type) required on `damageOverTime`, an error on any other kind; `sight` and `reach` (m, above 0, at most 64) required on `blind`, errors on any other kind; (M7-4) `damageBonus` (above 0, at most 4) on `frenzied` only, and `onEnd {status, magnitude, duration}` on any row (see "Implementation (M7-4)"). The magnitude and duration come from the effect applying it (a blind, stealthed or revealed status takes no magnitude). Ids unique; shipped `burning` (magic damage over time), `slowed`, `blinded` (2 / 3, M4-4b-2) and `frenzied` (M4-4b-3a; its magnitude, the attack-speed increase, any fraction above 0, is the applying effect's or passive's), `stealthed` and `revealed` (M4-5, "Implementation (M4-5)"), `regenerating` (M7-1: nothing applies it in shipped data yet; the hook M9's Darkness zone and later abilities use) |
-| `abilities.json` | `{ "abilities": [ ... ] }` (M4-4a, per faction, optional), each `{id, displayName, description, kind, range, radius, castTime, cooldown, duration?, affects, autocast?, effects}`: `kind` `targetGround` or (M4-4b-3a) `selfAura` (`targetUnit`, `summon`: "not supported yet"); `range` m above 0 and at most `DataLimits.MaxSight` (64), required on `targetGround` and an error on `selfAura` (0 included); `radius` m above 0 and at most `DataLimits.MaxAbilityRadius` (16); `castTime` s, 0 or more, to ticks; `cooldown` s above 0, to ticks (at least 1); `duration` s, optional (0), to ticks (required with a `createZone` effect, M4-4b-2); `affects` `enemy_units`, `own_units` or `all_units`; `autocast` only `false` ("not supported yet"); `effects` at least one, each `{kind: damage, type, amount, buildings?, friendlyFire?}` (a whole amount, at least 1; M4-4b-1: `buildings` true also hits other players' buildings as structure, not with `own_units`; `friendlyFire` 0-1, the fraction own units take, above 0 only with `enemy_units`) or `{kind: applyStatus, status, magnitude, duration}` (a `statuses.json` id; magnitude whole and at least 1 for damage over time, above 0 and below 1 for a slow; duration s, at least a tick, and for damage over time a whole number of seconds, at least 1, M4-4b-1); M4-4b-2: `{kind: createZone, blocksVision?, statuses: [{status, magnitude, duration}]}` (at least one status, each by the `applyStatus` rules, a blind status without a magnitude; the ability's `duration`, at least a tick, is then required: the zone's lifetime; at most one per ability); `teleport`, `spawn`: "not supported yet"; a field the effect kind doesn't use is an error. Ids unique across factions, numbered faction by faction in `common/factions.json` order, ordinal within a faction (M7-3b), so a new faction's abilities move no shipped id. Shipped: Malazan `telas_fire`, `cusser` (M4-4b-1); Whirlwind `sandstorm` (M4-4b-2) |
+| `abilities.json` | `{ "abilities": [ ... ] }` (M4-4a, per faction, optional), each `{id, displayName, description, kind, range, radius, castTime, cooldown, duration?, affects, autocast?, effects}`: `kind` `targetGround`, (M4-4b-3a) `selfAura` or (M4-4b-3b) `summon` (`targetUnit`: "not supported yet"); `range` m above 0 and at most `DataLimits.MaxSight` (64), required on `targetGround` and an error on `selfAura` (0 included); `radius` m above 0 and at most `DataLimits.MaxAbilityRadius` (16); `castTime` s, 0 or more, to ticks; `cooldown` s above 0, to ticks (at least 1); `duration` s, optional (0), to ticks (required with a `createZone` effect, M4-4b-2); `affects` `enemy_units`, `own_units` or `all_units`; `autocast` only `false` ("not supported yet"); `effects` at least one, each `{kind: damage, type, amount, buildings?, friendlyFire?}` (a whole amount, at least 1; M4-4b-1: `buildings` true also hits other players' buildings as structure, not with `own_units`; `friendlyFire` 0-1, the fraction own units take, above 0 only with `enemy_units`) or `{kind: applyStatus, status, magnitude, duration}` (a `statuses.json` id; magnitude whole and at least 1 for damage over time, above 0 and below 1 for a slow; duration s, at least a tick, and for damage over time a whole number of seconds, at least 1, M4-4b-1); M4-4b-2: `{kind: createZone, blocksVision?, statuses: [{status, magnitude, duration}]}` (at least one status, each by the `applyStatus` rules, a blind status without a magnitude; the ability's `duration`, at least a tick, is then required: the zone's lifetime; at most one per ability); M4-4b-3b: `{kind: spawn, unit, count, lifetime}` on a `summon` ability; M8-5: `{kind: teleport, exceptSlots?}` on a `targetGround` ability with `affects` `own_units`, as its only effect ("Implementation (M8-5)"); a field the effect kind doesn't use is an error. Ids unique across factions, numbered faction by faction in `common/factions.json` order, ordinal within a faction (M7-3b), so a new faction's abilities move no shipped id. Shipped: Malazan `telas_fire`, `cusser` (M4-4b-1); Whirlwind `sandstorm` (M4-4b-2) |
 | `maps/<file>.json` | (M6-S7, optional folder, one file a hand-made map, loaded in the files' names' ordinal order into `GameData.Maps`) `{id, displayName, description, players, size, terrain, ramps?, starts, mines, forests}`: see "Implementation (M6-S7)" for every field and check |
 | `ai.json` | (M5-1, per faction, required) `{difficulties {easy, normal, hard}, openings, retreat}` (M5-8a: each opening `{id, displayName, description?, buildOrder, buildOrders?, compositions, attack}`): the shape and every refusal in "AI architecture", "For the data track (M5-1)", "Implementation (M5-8a)". M7-9: `buildOrders` (optional) `{easy?, normal?, hard?}`, each a step list under `buildOrder`'s rules, at least one key and at most two; a seat of a difficulty with an entry plays it, every other seat `buildOrder` ("Implementation (M7-9)"). In `ContentHash` since M5-3 (`buildOrders` only when present) |
 
@@ -13602,6 +13761,7 @@ site means the very same player: ownership, queues, groupmates).
 | `Combat/SurroundRule.cs` | `HoldsSpot`, `Occupied` | own spot holders / own blockers | untouched |
 | `Combat/TowerSystem.cs` | `OthersThan`, `Pick` (via `QueryEnemies`) | tower targets | allied-as-own |
 | `Combat/HitFactor.cs` | `PackCount` (M8-3: `u.Owner[j] != owner`) | the attacker's own pack | untouched (same player: docs/01 "2026-11-18 (b)" (c), an ally's units do not count) |
+| `Abilities/TeleportSystem.cs` | `Teleport`, the carried units (M8-5: `u.Owner[j] != owner`) | the caster's own units | untouched (same player: docs/01 "2026-11-28 (b)" (2) (a), an ally's units are not carried) |
 | `Combat/ProjectileSystem.cs` | `Splash` units / buildings | friendly fire | allied-as-own: an ally's unit takes the 50 % share, an ally's building nothing |
 | `Abilities/AbilitySystem.cs` | `Resolve` units (`affects`, friendly fire) and buildings | ability targets | allied-as-own |
 | `Abilities/ZoneSystem.cs` | `Apply` | zone statuses (`affects`) | allied-as-own |

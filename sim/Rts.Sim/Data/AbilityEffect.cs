@@ -31,4 +31,6 @@ public readonly record struct AbilityEffect
     public int Count { get; init; }
     /// <summary>Spawn (M4-4b-3b): ticks from the resolve until the summoned units are taken away (at least 1); 0 otherwise.</summary>
     public int LifetimeTicks { get; init; }
+    /// <summary>Teleport (M8-5): the unit slots the teleport leaves behind (<c>exceptSlots</c>; never the caster), bit <c>1 &lt;&lt; (int)</c><see cref="UnitSlot"/> each; 0 otherwise.</summary>
+    public int ExceptSlots { get; init; }
 }
