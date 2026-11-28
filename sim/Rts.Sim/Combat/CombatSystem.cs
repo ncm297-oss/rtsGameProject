@@ -455,6 +455,21 @@ public static class CombatSystem
     }
 
     /// <summary>
+    /// M8-5: unit <paramref name="i"/> was set down elsewhere by a teleport, so its chase's progress marks (measured along a
+    /// walk) start again from where it stands, as when it takes a target: no stall, no switches, the best gap the gap now.
+    /// The target, the mode, the swing, the give-up memory and the previous target are kept. Nothing with no live target.
+    /// </summary>
+    internal static void RestartChase(World world, int i)
+    {
+        UnitStore u = world.Units;
+        if (u.Target[i].Generation == 0 || !TargetAlive(world, i)) return;
+        u.ChaseStall[i] = 0;
+        u.ChaseSwitches[i] = 0;
+        u.ChaseChainBest[i] = 0f;
+        u.ChaseBest[i] = Gap(world, i);
+    }
+
+    /// <summary>
     /// An unqueued Attack on the target unit <paramref name="i"/> already has (BUG-0152): the swing in progress, the cooldown,
     /// the state and (under <see cref="CombatMode.Ordered"/> already) the chase memory stay, so re-issuing the order never
     /// cancels a swing. A unit that took the target by itself (scan, retaliation, attack-move) now holds it as ordered:

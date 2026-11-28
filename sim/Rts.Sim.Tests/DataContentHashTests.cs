@@ -370,8 +370,9 @@ public class DataContentHashTests
             Assert.True(With(d, ability: copy, abilitySlot: ability.Id).ContentHash() != baseline, $"AbilityEffect.{field} is not in GameData.ContentHash");
         }
         // A new field must be added above and to ContentHash. M4-4b-3b's three spawn fields (Unit, Count, LifetimeTicks) are
-        // hashed only on a spawn effect, so they are varied on one: EverySpawnField_AndTheSummonKind_ChangeTheHash.
-        Assert.Equal(13, typeof(AbilityEffect).GetProperties().Length);
+        // hashed only on a spawn effect, so they are varied on one: EverySpawnField_AndTheSummonKind_ChangeTheHash. M8-5's
+        // ExceptSlots only on a teleport: TheTeleportKind_AndItsExceptSlots_ChangeTheHash.
+        Assert.Equal(14, typeof(AbilityEffect).GetProperties().Length);
         AbilityDef more = Clone(ability);
         typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(more, ability.Effects.Add(e));
         Assert.NotEqual(baseline, With(d, ability: more, abilitySlot: ability.Id).ContentHash());
@@ -425,6 +426,32 @@ public class DataContentHashTests
         AbilityEffect status = ability.Effects[0];
         AbilityDef odd = Clone(ability);
         typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(odd, ImmutableArray.Create(status with { Count = 5 }));
+        Assert.Equal(baseline, With(d, ability: odd, abilitySlot: ability.Id).ContentHash());
+    }
+
+    /// <summary>
+    /// M8-5 criterion 1: the teleport kind and its <see cref="AbilityEffect.ExceptSlots"/> move the hash, for an in-memory
+    /// effect; the slots are hashed only on that kind (always 0 elsewhere), so the shipped data's hash is untouched.
+    /// </summary>
+    [Fact]
+    public void TheTeleportKind_AndItsExceptSlots_ChangeTheHash()
+    {
+        GameData d = TestSim.Data;
+        ulong baseline = d.ContentHash();
+        AbilityDef ability = d.Abilities[d.FindAbility("telas_fire")];
+        var teleport = new AbilityEffect { Kind = AbilityEffectKind.Teleport, DamageType = -1, Status = -1, ZoneStatuses = ImmutableArray<ZoneStatus>.Empty, Unit = -1 };
+        AbilityDef with = Clone(ability);
+        typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(with, ImmutableArray.Create(teleport));
+        ulong teleported = With(d, ability: with, abilitySlot: ability.Id).ContentHash();
+        Assert.NotEqual(baseline, teleported);
+        AbilityDef excepting = Clone(ability);
+        typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(excepting, ImmutableArray.Create(teleport with { ExceptSlots = 1 << (int)UnitSlot.Siege }));
+        ulong siege = With(d, ability: excepting, abilitySlot: ability.Id).ContentHash();
+        Assert.NotEqual(teleported, siege);
+        typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(excepting, ImmutableArray.Create(teleport with { ExceptSlots = 1 << (int)UnitSlot.Worker }));
+        Assert.NotEqual(siege, With(d, ability: excepting, abilitySlot: ability.Id).ContentHash());
+        AbilityDef odd = Clone(ability);
+        typeof(AbilityDef).GetProperty(nameof(AbilityDef.Effects))!.SetValue(odd, ImmutableArray.Create(ability.Effects[0] with { ExceptSlots = 3 }));
         Assert.Equal(baseline, With(d, ability: odd, abilitySlot: ability.Id).ContentHash());
     }
 

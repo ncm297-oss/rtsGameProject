@@ -209,7 +209,7 @@ public static partial class DataLoader
         if (list != null && list.Count == 0) c.Error(p + ".effects", $"ability '{a.Id}' has no effects");
         var effects = ImmutableArray.CreateBuilder<AbilityEffect>(list?.Count ?? 0);
         bool hitsBuildings = false, spawns = false, landsOnUnits = false;
-        int zoneEffect = -1;
+        int zoneEffect = -1, teleport = -1;
         for (int e = 0; list != null && e < list.Count; e++)
         {
             string q = $"{p}.effects[{e}]";
@@ -219,6 +219,7 @@ public static partial class DataLoader
             hitsBuildings |= fx.Buildings;
             if (fx.Kind == AbilityEffectKind.Spawn) spawns = true;
             else landsOnUnits = true;
+            if (fx.Kind == AbilityEffectKind.Teleport && teleport < 0) teleport = e;
             if (fx.Kind == AbilityEffectKind.CreateZone)
             {
                 // M4-4b-2: one zone per cast (its lifetime is the ability's one duration).
@@ -237,6 +238,15 @@ public static partial class DataLoader
             // BUG-0452: the spawns are placed round the caster's cell whatever the radius, so one on a spawn-only summon misleads.
             if (spawns && !landsOnUnits && a.Radius != null)
                 c.Error(p + ".radius", $"ability '{a.Id}': a summon with spawn effects only has no radius (its units appear beside the caster)");
+        }
+        // M8-5: a teleport moves the caster owner's own units and is the ability's only effect (Producer decision: one rule
+        // per slice; a teleport beside another effect is "not supported yet").
+        if (teleport >= 0)
+        {
+            if (affects >= 0 && affects != (int)AbilityAffects.OwnUnits)
+                c.Error(p + ".affects", $"ability '{a.Id}' has a 'teleport' effect (effects[{teleport}]), which moves only the caster's own units: affects must be 'own_units', not '{DataLimits.AbilityAffectsIds[affects]}'");
+            if (list!.Count > 1)
+                c.Error(p + ".effects", $"ability '{a.Id}': a 'teleport' effect (effects[{teleport}]) with any other effect on one ability is not supported yet (a teleport is an ability's only effect)");
         }
         // M4-4b-2: the zone lasts the ability's duration, so a zone ability must give one (at least a tick).
         int durationTicks;
@@ -281,7 +291,10 @@ public static partial class DataLoader
         int kind = KindOf(c, x.Kind, q + ".kind", DataLimits.AbilityEffectKindIds, DataLimits.PlannedAbilityEffectKindIds);
         if (kind < 0) return new AbilityEffect { Kind = AbilityEffectKind.Damage, DamageType = -1, Status = -1, ZoneStatuses = ImmutableArray<ZoneStatus>.Empty, Unit = -1 };
         string name = DataLimits.AbilityEffectKindIds[kind];
+        // M8-5: exceptSlots belongs to a teleport effect only.
+        if (kind != (int)AbilityEffectKind.Teleport && x.ExceptSlots != null) Unused(c, q + ".exceptSlots", name);
         if (kind == (int)AbilityEffectKind.Spawn) return BuildSpawn(c, x, q, name, ability, abilityKind, faction, unitRefs);
+        if (kind == (int)AbilityEffectKind.Teleport) return BuildTeleport(c, x, q, name, ability, abilityKind);
         // M4-4b-3b: the spawn fields belong to a spawn effect only.
         if (x.Unit != null) Unused(c, q + ".unit", name);
         if (x.Count != null) Unused(c, q + ".count", name);
@@ -423,6 +436,39 @@ public static partial class DataLoader
             Unit = unit,
             Count = count,
             LifetimeTicks = c.Ticks(x.Lifetime, q + ".lifetime", 1),
+        };
+    }
+
+    /// <summary>
+    /// A <c>teleport</c> effect (M8-5), on a <c>targetGround</c> ability only (an error at its <c>kind</c> elsewhere; the
+    /// ability's <c>affects</c> and its other effects are checked in <see cref="BuildAbility"/>): <c>exceptSlots</c> optional,
+    /// unit slot names each once (<see cref="SlotMask"/>, as <c>forestStealth.exceptSlots</c>). Every other effect field is
+    /// an error on it. The gather radius is the ability's <c>radius</c>; the kept formation and the snap are the rule, not fields.
+    /// </summary>
+    private static AbilityEffect BuildTeleport(Checker c, AbilityEffectJson x, string q, string name, string? ability, int abilityKind)
+    {
+        if (abilityKind >= 0 && abilityKind != (int)AbilityKind.TargetGround)
+            c.Error(q + ".kind", $"ability '{ability}' is a {DataLimits.AbilityKindIds[abilityKind]} ability; a 'teleport' effect belongs on a targetGround ability");
+        if (x.Type != null) Unused(c, q + ".type", name);
+        if (x.Amount != null) Unused(c, q + ".amount", name);
+        if (x.Buildings != null) Unused(c, q + ".buildings", name);
+        if (x.FriendlyFire != null) Unused(c, q + ".friendlyFire", name);
+        if (x.Status != null) Unused(c, q + ".status", name);
+        if (x.Magnitude != null) Unused(c, q + ".magnitude", name);
+        if (x.Duration != null) Unused(c, q + ".duration", name);
+        if (x.BlocksVision != null) Unused(c, q + ".blocksVision", name);
+        if (x.Statuses != null) Unused(c, q + ".statuses", name);
+        if (x.Unit != null) Unused(c, q + ".unit", name);
+        if (x.Count != null) Unused(c, q + ".count", name);
+        if (x.Lifetime != null) Unused(c, q + ".lifetime", name);
+        return new AbilityEffect
+        {
+            Kind = AbilityEffectKind.Teleport,
+            DamageType = -1,
+            Status = -1,
+            ZoneStatuses = ImmutableArray<ZoneStatus>.Empty,
+            Unit = -1,
+            ExceptSlots = SlotMask(c, x.ExceptSlots, q + ".exceptSlots"),
         };
     }
 

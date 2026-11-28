@@ -25,7 +25,8 @@ namespace Rts.Sim.Ai;
 /// <item><b>Judging.</b> A cast is judged at a later think by the ability's ready tick: moved, it landed. One that didn't is
 /// sent again, at most <see cref="MaxTries"/> times at the same point (within a cell), then left alone until the point moves.</item>
 /// </list>
-/// A full queue ends the pass; the rest go next think.
+/// A full queue ends the pass; the rest go next think. M8-5: an ability whose effect is a teleport is never cast (until its
+/// own rule, Request 56 G12).
 /// </summary>
 internal static class AbilityManager
 {
@@ -71,6 +72,9 @@ internal static class AbilityManager
                 if (!ai.View.TryGetAbilityReady(slot, a, out int ready) || ready > ai.Stamp) continue;
                 if (board.SeenEnemyCount < 0) SeeEnemies(ai);
                 AbilityDef ability = ai.Data.Abilities[def.Abilities[a]];
+                // M8-5 (docs/01 2026-11-28 (b) (f)): no teleport until its own cast rule exists (Request 56 G12); the ground
+                // rule below would aim it at a clump of enemies and carry the caster's own units into them.
+                if (Abilities.TeleportSystem.IsTeleport(ability)) continue;
                 if (!Target(ai, u.Position, ability, out Vector2 point)) continue;
                 bool same = mine && board.CastIndex[slot] == a
                     && Vector2.DistanceSquared(point, board.CastAt[slot]) <= Map.MapConstants.CellSize * Map.MapConstants.CellSize;

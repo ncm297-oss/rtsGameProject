@@ -21,7 +21,9 @@ namespace Rts.Sim.Abilities;
 /// damage effect that says so), the cooldown starts (with the owner's <c>abilityCooldown</c> techs), and the caster stands Idle.
 /// M4-4b-3a: a <see cref="AbilityKind.SelfAura"/> ability ignores the command's point, never walks, and resolves around the
 /// caster's position at the resolve. M4-4b-3b: a <see cref="AbilityKind.Summon"/> ability is cast the same way, and at the
-/// resolve its spawn effects put units beside the caster (<see cref="SummonSystem.Summon"/>).
+/// resolve its spawn effects put units beside the caster (<see cref="SummonSystem.Summon"/>). M8-5: a target-ground ability
+/// whose only effect is a teleport moves the caster and its owner's units round it to the point instead
+/// (<see cref="TeleportSystem.Teleport"/>).
 /// </remarks>
 public static class AbilitySystem
 {
@@ -111,7 +113,9 @@ public static class AbilitySystem
             StealthSystem.OnAttackOrCast(world, i);
             if (world.AnyForestStealth) ForestStealthSystem.OnAttackOrCast(world, i); // M8-1: the forest's wait starts again
             if (world.StillStealthInData) StillStealthSystem.OnAttackOrCast(world, i); // M8-2: and the stand-still stealth's
-            Resolve(world, caster, u.Owner[i], a, point);
+            // M8-5: a teleport is an ability's only effect, so its resolve is the move alone (TeleportSystem).
+            if (TeleportSystem.IsTeleport(a)) TeleportSystem.Teleport(world, i, a, point);
+            else Resolve(world, caster, u.Owner[i], a, point);
         }
     }
 
