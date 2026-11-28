@@ -5408,6 +5408,72 @@ and the Cairn's shot height take them as they are.
      for it). Recommendation: QA or a later hardening task checks that every `.import` the script wrote has Godot's
      `[deps]` section before `PASS`.
 
+### Implementation (M6-V33)
+
+The Malazan Catapult is drawn as a **rigid model**: a wheeled timber frame with a throwing arm, built by the import tooling from
+kit parts (docs/04 "Unit models, as built", fifth slice: the manifest, the builder, the model, the questions). The first slice
+of two systems: the tooling builds a unit model wholly from `kit` parts, and the model loader draws a model with no skeleton
+as one rigid shape. No sim, `ViewApi`, data, save or replay format changed.
+
+- **Tooling.** `tools/asset-manifest.json` gains `rigidModels` (entries shaped as a kit building's, no source, no footprint);
+  `tools/art/build_building.py --unit <id>` builds one through the building path's own code (`check_kit` with no footprint,
+  the hidden-face pass, the atlas, the export), so the file is a building's file; `tools/import-assets.ps1` runs it for each
+  entry after the buildings and prints a unit's size in meters as kitted. `tools/art/test-unit-kit-errors.ps1` (10 rows, PASS)
+  holds `check_kit`'s refusals for a unit kit. The building path is unchanged: a full import leaves every earlier output
+  byte-identical (SHA-256 of all 203 files).
+- **The loader (`UnitModels`).** A model file with no `Skeleton3D` is rigid (`IsRigid`): the rule is the file's content, no
+  unit id and no manifest mark in C#, so the Battering Ram is data. A rigid type gets no animation library (the shared library
+  is loaded only when a skinned type exists), and `Instantiate(type, out mesh)` gives its instance no `AnimationPlayer`.
+  Before, a model without a skeleton got the humanoid library and a player, and every clip's bone tracks failed to resolve
+  on it: Godot printed `couldn't resolve track` WARNING lines without end (236,240 log lines in `ModelViewTest` in the
+  Producer's rehearsal). `MeshTop(type)` is the drawn mesh's top (its bounds through its parents' transforms, scale 1).
+- **The view (`UnitViews`).** The one branch: a rigid type's slot gets the model without a player (`AnimatorOf` null), so no
+  clip is played in any state and the crowd schedule (`CrowdAnimator`, unchanged) never counts it; it stands, moves and turns
+  with the slot's node, the same interpolated position and `Yaw(BlendFacing(...))` a figure has. Its overlay line is
+  `RigidOverlayLine`: the mesh top times the data `scale` (the hp bar `BarGap` over it as over a figure's line; the cargo
+  marker, cast bar and marks read the same line). Team material, hit flash, fog, stealth, death and slot reuse are a figure's
+  code, unchanged. The selection ring and picking keep the sim radius.
+- **Tests.** New `game/tests/RigidModelTest` (headless, in the loop; the types are the manifest's `rigidModels`, no id
+  literal): (W) rigid, no library, no clip; (S) 1.26 x 2.11 m on the ground, 1.89 m tall, 500 triangles (the largest figure
+  2,802), origin on the ground under the centre; (C) idle, moving and attacking (real sim states) with no player and no clip;
+  (F) ordered east then north, its front 0.00 degrees from the sim facing at rest and its bucket 0.89 m behind its centre, and
+  130 turning ticks drawn by the figures' interpolation at alphas 0 / 0.5 / 1 (0 off); (T) the team texel in each of the eight
+  setup colours' hue, two players' machines in their own colours; (B) the hp bar at the mesh top x scale + `BarGap` at scale 1
+  (1.89 m line) and a forged 1.5 (2.835 m), the model scaled uniformly with its feet on the ground, the ring the sim radius;
+  (V) hidden out of sight and shown in sight as the figure beside it, hidden when stealthed (a forged `stillStealth`) as the
+  figure, hidden on the sync after its death event, slot reuse rigid -> skinned -> capsule -> rigid with no stale mesh,
+  material, model or player; (X) models off, the file missing and an LFS pointer give its capsule. Windowed with `-- --shots
+  <dir>` it saves the pictures (four colours at zoom 20 and 40 beside a Heavy Infantry and the Engineers' Yard, and one
+  attacking toward the camera).
+- **Scenes re-stated, no row deleted.** `ModelViewTest`: the model types are the manifest's `models` and `rigidModels` (16);
+  the capsules are the types neither lists (five), read from the manifest instead of a list; the 1.8 m figure, 65 bones and
+  clip-map rows stay the skinned entries'; the speed rows run over the skinned types (a rigid model has no player), the
+  steady row over all 16. `AtlasModelTest` (5): an LFS pointer for every unit model file of both sections. `OverlayLineTest`
+  (1): the bone rows are the skinned types', a rigid type's line is its mesh top x scale. `QaM6V21Test`: its speed and
+  clip-map rows run over the skinned types, and its reuse fuzz wants a rigid slot to hold its one `Model` child with no player
+  and no clip. `QaM6VH8Test` (O) and `ViewHardenVh9Test` (B): a rigid type prints its line (mesh top x scale, checked) instead
+  of measuring bones. The first scene loop after the change found exactly these five red (and `ModelViewTest` /
+  `RigidModelTest`); no `couldn't resolve track` line in any of its 138 logs.
+  `ModelShots` gains `--bench-rigid N` (N rigid units in the crowd), and its crowd is the skinned types only, so the 400-figure
+  row keeps the base's mix.
+- **Cost** (rules 61 / 77): 1600 x 900, `ModelShots --bench 30 --vsync off`, one Godot at a time, the developer's scene
+  loop, sim loop and imports ended first. **Quiet window, 12:40-12:44** (no Godot, `testhost` or Blender running before any
+  run, checked by the runner). Full-crowd figures (while 90 %+ alive), ms:
+
+  | Row | Base (`bb17bf3b`) | This change |
+  | --- | --- | --- |
+  | 400 figures + 60 building models, zoom 60 (ABBA: base, head, head, base) | 6.45, 6.56 (mean 6.51) | 6.47, 6.49 (mean 6.48) |
+  | 400 capsules (`--placeholder-art`) | | 0.82 |
+  | 400 figures (no buildings) | | 6.45 |
+  | 400 figures with 40 Catapults among them (`--bench-rigid 40`) | | 5.92 (765 draw calls against 959) |
+  | 1,000 figures (`--per-side 500`) | | 16.60 |
+
+  The pass / fail row is 0.03 ms under the base (within 0.3): the crowd is the same fifteen figure types (`ModelShots` now
+  leaves the rigid type out of the mix). A Catapult costs less than the figure it replaces (no skinning, no player, 500
+  triangles, one surface): 40 of them in the 400 took the frame 0.53 ms down. The 1,000-figure row is 16.60 ms, under the
+  16.7 ms line (`main` 16.42 at M6-V32). An earlier pass in a busy window (05:00-05:05, two to four other tracks' `testhost`s)
+  read the same order: base 12.85, head 12.19, capsules 1.72, 400 figures 11.94, with 40 Catapults 11.13, 1,000 figures 28.90.
+
 ## Vision, detection, fog
 
 Fog of war and the high-ground rule are in since M4-3a (`sim/Rts.Sim/Vision/`); the last-known building ghosts, buildings

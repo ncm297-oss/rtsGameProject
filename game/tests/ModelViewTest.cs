@@ -41,6 +41,11 @@ namespace Rts.Game.Tests;
 /// M6-V25: fifteen model types (the Cadre Mage, Sapper, Priest and Zealot join), still one per manifest entry; the capsules
 /// are exactly the six types without a source on disk (the Wickan Lancer, Horse Raider, Destrier Rider, War-dog, Catapult
 /// and Battering Ram); FootModelTest checks the four new figures' clips and cast gesture.
+/// M6-V33: sixteen model types: the manifest's <c>models</c> (the fifteen skinned figures) and <c>rigidModels</c> (the Catapult,
+/// built from kit parts, drawn rigid: RigidModelTest checks it). The capsules are exactly the data's unit types neither section
+/// lists (five: the two cavalry, the Destrier Rider, the War-dog and the Battering Ram), read from the manifest, not a list
+/// here; the per-model rows (1.8 m figure, 65 bones, clip map) are the skinned entries'; the speed rows run over the skinned
+/// types (a rigid model has no player), the steady row over every model type.
 /// </remarks>
 public partial class ModelViewTest : Node
 {
@@ -96,10 +101,12 @@ public partial class ModelViewTest : Node
     }
 
     // Criterion 3 (a): exactly the manifest's types draw a model, at the path their data names; every other type a capsule.
+    // M6-V33: the manifest's models (skinned) and rigidModels (kit-built machines) alike.
     private void WhichTypes(GameData data, UnitViews views, JsonNode manifest)
     {
         var expected = new Dictionary<string, string>();
-        foreach (JsonNode? m in manifest["models"]!.AsArray()) expected[(string)m!["id"]!] = "res://" + ((string)m["destination"]!)["game/".Length..];
+        foreach (string section in ModelSections)
+            foreach (JsonNode? m in manifest[section]?.AsArray() ?? new JsonArray()) expected[(string)m!["id"]!] = "res://" + ((string)m["destination"]!)["game/".Length..];
         int models = 0;
         for (int t = 0; t < data.Units.Length; t++)
         {
@@ -112,21 +119,22 @@ public partial class ModelViewTest : Node
         }
         GD.Print($"types: {models} models, {data.Units.Length - models} capsules");
         // M7-V5: one model type per manifest entry (11: the six of M6-V21 and five Teblor); every other type, the Teblor
-        // Destrier Rider and War-dog among them, a capsule (checked per type above).
+        // Destrier Rider and War-dog among them, a capsule (checked per type above). M6-V33: 16, the models and rigidModels.
         Check(models == expected.Count, $"{models} types draw a model, the manifest has {expected.Count} entries");
         // M6-V25: every foot unit is a figure; the capsules left are exactly the horses, the dog and the machines (no source
-        // on disk: the owner's packs).
+        // on disk: the owner's packs). M6-V33: the Catapult is a kit model, so the capsules are the data's unit types the
+        // manifest lists in neither section (five), read from it.
         var capsules = new SortedSet<string>(StringComparer.Ordinal);
         for (int t = 0; t < data.Units.Length; t++) if (!views.DrawsModel(t)) capsules.Add(data.Units[t].Key);
-        GD.Print($"capsules: [{string.Join(' ', capsules)}]");
-        Check(capsules.SetEquals(CapsuleTypes), $"capsules [{string.Join(' ', capsules)}], want exactly [{string.Join(' ', CapsuleTypes)}]");
+        var unlisted = new SortedSet<string>(StringComparer.Ordinal);
+        for (int t = 0; t < data.Units.Length; t++) if (!expected.ContainsKey(data.Units[t].Key)) unlisted.Add(data.Units[t].Key);
+        GD.Print($"capsules: {capsules.Count} [{string.Join(' ', capsules)}]; the manifest lists {expected.Count} model types");
+        Check(capsules.SetEquals(unlisted), $"capsules [{string.Join(' ', capsules)}], want exactly the types the manifest lists in neither section [{string.Join(' ', unlisted)}]");
+        Check(capsules.Count == data.Units.Length - expected.Count, $"{capsules.Count} capsule types, want {data.Units.Length - expected.Count}");
     }
 
-    // M6-V25: the unit types still drawn as capsules: the two cavalry, the Destrier Rider, the War-dog, the catapult and the ram.
-    private static readonly string[] CapsuleTypes =
-    {
-        "malazan_catapult", "malazan_wickan_lancer", "teblor_destrier_rider", "teblor_war_dog", "whirlwind_battering_ram", "whirlwind_horse_raider",
-    };
+    // M6-V33: the manifest sections whose entries are unit models (skinned figures, then kit-built rigid machines).
+    private static readonly string[] ModelSections = { "models", "rigidModels" };
 
     // Criterion 3 (b): triangles, textures, height, feet, facing, rig and the team material, read from the imported model.
     private void ModelRows(GameData data, UnitViews views, JsonNode m)
@@ -487,12 +495,12 @@ public partial class ModelViewTest : Node
         views.QueueFree();
     }
 
-    // M6-V21: every type drawn as a model on the shipped data, in type order.
-    private static int[] ModelTypes(GameData data)
+    // M6-V21: every type drawn as a model on the shipped data, in type order (M6-V33: only the skinned figures when asked).
+    private static int[] ModelTypes(GameData data, bool skinnedOnly = false)
     {
         var probe = new UnitModels(data, new uint[] { 0xC03030 });
         var list = new List<int>();
-        for (int t = 0; t < data.Units.Length; t++) if (probe.Has(t)) list.Add(t);
+        for (int t = 0; t < data.Units.Length; t++) if (probe.Has(t) && !(skinnedOnly && probe.IsRigid(t))) list.Add(t);
         return list.ToArray();
     }
 
@@ -610,7 +618,8 @@ public partial class ModelViewTest : Node
         var sim = new Simulation(new SimConfig(5, 2, 2 * perSide, 4096) { Data = data, Combat = false });
         World w = sim.World;
         UnitStore u = w.Units;
-        int[] types = ModelTypes(data);
+        // M6-V33: the figures only (a rigid model has no player to advance).
+        int[] types = ModelTypes(data, skinnedOnly: true);
         NVector2[] west = StartLayout.Block(w.NavGrid, perSide, true, 1f), east = StartLayout.Block(w.NavGrid, perSide, false, 1f);
         for (int i = 0; i < perSide; i++)
         {

@@ -40,6 +40,10 @@ namespace Rts.Game;
 /// <see cref="FogView.UnitShown"/>) is hidden like a dead one, and its cargo marker and flash with it. A unit that comes
 /// into sight is placed at its interpolated position before it is shown, in the same frame, so it never pops in at a
 /// stale spot; its flash timer kept running while it was hidden.
+/// Rigid models (M6-V33): a type whose model has no skeleton (<see cref="UnitModels.IsRigid"/>, a siege machine) is drawn
+/// as that model with no <see cref="AnimationPlayer"/>: it stands, moves and turns with the slot's node (the same
+/// interpolated position and facing as a figure) and plays no clip in any state; its overlay line is the drawn mesh's top
+/// (<see cref="RigidOverlayLine"/>). Everything else (team material, flash, fog, death, slot reuse) is a figure's.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -278,8 +282,17 @@ public partial class UnitViews : Node3D
         _shotRelease = new float[unitCapacity];
         _overlayLine = new float[data.Units.Length];
         for (int t = 0; t < _overlayLine.Length; t++)
-            _overlayLine[t] = OverlayLineOf(_models?.TopBone(t) ?? float.NaN, _models == null ? float.NaN : PlayedPropTop(_models, data, t), data.Units[t]);
+            _overlayLine[t] = _models?.IsRigid(t) == true
+                ? RigidOverlayLine(_models.MeshTop(t), data.Units[t])
+                : OverlayLineOf(_models?.TopBone(t) ?? float.NaN, _models == null ? float.NaN : PlayedPropTop(_models, data, t), data.Units[t]);
     }
+
+    /// <summary>
+    /// A rigid model type's overlay line (M6-V33): its drawn mesh's top <paramref name="meshTop"/> (scale 1) times the data
+    /// <c>scale</c>, so its hp bar sits <see cref="CombatViews.BarGap"/> over the machine as a figure's sits over its line;
+    /// <see cref="DrawnHeight"/> when the top is unknown (NaN).
+    /// </summary>
+    public static float RigidOverlayLine(float meshTop, UnitDef def) => float.IsFinite(meshTop) ? meshTop * def.Scale : DrawnHeight(def);
 
     /// <summary>
     /// Type <paramref name="type"/>'s highest prop point (scale 1; NaN without props) over the clips its data has it play
@@ -677,7 +690,10 @@ public partial class UnitViews : Node3D
         view.Mesh = null;
         if (_model[slot] == null)
         {
-            Node3D root = _models!.Instantiate(type, out MeshInstance3D mesh, out AnimationPlayer anim);
+            // M6-V33: a rigid model gets no player (nothing on it is animated; the humanoid clips resolve to nothing on it).
+            AnimationPlayer? anim = null;
+            MeshInstance3D mesh;
+            Node3D root = _models!.IsRigid(type) ? _models.Instantiate(type, out mesh) : _models.Instantiate(type, out mesh, out anim);
             view.AddChild(root);
             _model[slot] = root;
             _modelMesh[slot] = mesh;

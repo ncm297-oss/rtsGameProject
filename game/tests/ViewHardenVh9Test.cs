@@ -597,6 +597,13 @@ public partial class ViewHardenVh9Test : Node
         {
             if (!models.Has(t)) continue;
             UnitDef def = _data.Units[t];
+            if (models.IsRigid(t))
+            {
+                // M6-V33: a rigid model has no bone or prop: its line is its drawn mesh's top x scale (RigidModelTest's rows).
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"  (B) {def.Key}: rigid, line {units.OverlayLine(t):F3} m (its mesh top x scale)"));
+                Check(Math.Abs(units.OverlayLine(t) - models.MeshTop(t) * def.Scale) < 1e-5f, $"(B) {def.Key}: rigid line {units.OverlayLine(t):F3}, mesh top x scale {models.MeshTop(t) * def.Scale:F3}");
+                continue;
+            }
             float before = (models.TopBone(t) + UnitViews.ModelHeadRoom) * def.Scale, after = units.OverlayLine(t);
             float prop = UnitViews.PlayedPropTop(models, _data, t) * def.Scale, any = models.PropTop(t) * def.Scale;
             GD.Print(string.Create(CultureInfo.InvariantCulture,

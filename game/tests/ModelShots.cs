@@ -44,6 +44,9 @@ namespace Rts.Game.Tests;
 /// comparison; the figures stay models); <c>--bench-zoom Z</c> sets the camera distance (default 40 m). The run prints how
 /// many of the buildings are on screen (at the start and the end); <c>--bench-shot &lt;png&gt;</c> saves the first measured frame.
 /// M6-V30: <c>--bench-building-types &lt;id,id&gt;</c> keeps only the named building types (one type's models against its boxes).
+/// M6-V33: the bench's crowd is the skinned figure types only (a model file with a skeleton), so its mix is the one before
+/// the rigid Catapult; <c>--bench-rigid N</c> puts N rigid model units (the types whose file has no skeleton, in turn) among
+/// the crowd in place of figures, spread evenly over both sides.
 /// </remarks>
 public partial class ModelShots : Node
 {
@@ -148,6 +151,11 @@ public partial class ModelShots : Node
     {
         // M6-V21: mixed evenly over every type with a model file (the same types as capsules with --placeholder-art).
         int[] types = ModelFileTypes(data);
+        // M6-V33: the crowd is the figures; --bench-rigid N swaps N of them for the rigid models (the Catapult).
+        var probe = new UnitModels(data, new uint[] { 0xC03030 });
+        int[] rigid = Array.FindAll(types, t => probe.IsRigid(t));
+        types = Array.FindAll(types, t => !probe.IsRigid(t));
+        int rigidCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-rigid") ?? "0", CultureInfo.InvariantCulture);
         // M7-V5: --bench-without <faction id> leaves that faction's model types out (M6-V21's six types against all eleven
         // in one window: the base against the head).
         string? without = Arg(OS.GetCmdlineUserArgs(), "--bench-without");
@@ -157,12 +165,16 @@ public partial class ModelShots : Node
         // --per-side N (M6-VH7): 500 gives BUG-1321's 1,000-unit run.
         int perSide = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--per-side") ?? "200", CultureInfo.InvariantCulture);
         const int columns = 20;
+        int every = rigidCount > 0 && rigid.Length > 0 ? Math.Max(1, 2 * perSide / rigidCount) : 0, rigidPlaced = 0;
         for (int p = 0; p < 2; p++)
             for (int k = 0; k < perSide; k++)
             {
                 float side = p == 0 ? -1f : 1f;
-                Spawn(p, types[(k + p * (types.Length / 2)) % types.Length], c + new NVector2(side * (14f + (k / columns) * 1.3f), (k % columns - columns / 2) * 1.3f));
+                int type = types[(k + p * (types.Length / 2)) % types.Length];
+                if (every > 0 && rigidPlaced < rigidCount && (p * perSide + k) % every == every / 2) type = rigid[rigidPlaced++ % rigid.Length];
+                Spawn(p, type, c + new NVector2(side * (14f + (k / columns) * 1.3f), (k % columns - columns / 2) * 1.3f));
             }
+        if (rigidCount > 0) GD.Print($"bench: {rigidPlaced} rigid model units ({string.Join(' ', Array.ConvertAll(rigid, t => data.Units[t].Key))}) among the {2 * perSide}");
         // M6-V26: the bench's buildings round the crowds, on the ground the bench camera shows.
         int buildings = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-buildings") ?? "0", CultureInfo.InvariantCulture);
         float benchZoom = float.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-zoom") ?? CameraLimits.DefaultZoom.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);

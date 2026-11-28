@@ -8,8 +8,11 @@
 # (roof faces to the team tile) are the builder's; this script only prints how many faces they moved. M6-V31: so are an
 # entry's "kit" (parts the builder makes, with or without a pack "source") and "keep" (a crop of the source); it prints the
 # kit's part and triangle counts.
+# M6-V33: and every rigid unit model in the manifest's "rigidModels" (a siege machine made wholly from kit parts:
+# tools/art/build_building.py --unit), imported like a building model (no animations, its atlas extracted beside it); the
+# summary prints its size in meters as kitted (a unit is never fitted).
 #
-# Usage: powershell -File tools/import-assets.ps1 [-SourceRoot <dir>] [-Blender <blender.exe>] [-Only <model or building id>|library] [-NoGodot]
+# Usage: powershell -File tools/import-assets.ps1 [-SourceRoot <dir>] [-Blender <blender.exe>] [-Only <model, building or rigid model id>|library] [-NoGodot]
 #   Blender: -Blender, else $env:BLENDER (process, then user), else C:\Program Files\Blender Foundation\Blender 5.2\blender.exe.
 #   Sources: -SourceRoot, else <repo>/asset-sources, else (in a git worktree) the main checkout's asset-sources.
 #   Godot import: $env:GODOT (process, then user); without it the Blender outputs are written and the import is left to you.
@@ -142,6 +145,14 @@ foreach ($b in @($m.buildings)) {
     $buildingResults += $r
     Set-ModelImport $r
 }
+# M6-V33: the rigid unit models (kit parts alone, by the building builder; their files are a building's).
+foreach ($u in @($m.rigidModels)) {
+    if (-not $u -or ($Only -and $Only -ne $u.id)) { continue }
+    Write-Host "building $($u.id) (rigid unit model) ..."
+    $r = Invoke-Build $u.id @('--unit', $u.id) $buildingBuilder
+    $buildingResults += $r
+    Set-ModelImport $r
+}
 $library = $null
 if (-not $Only -or $Only -eq 'library') {
     Write-Host "building the animation library ..."
@@ -212,7 +223,11 @@ if ($NoGodot -or -not $godot -or -not (Test-Path -LiteralPath $godot)) {
 # Summary: every generated file with its size, the triangles and textures of each model, the library's clips.
 $total = 0
 foreach ($r in @($results) + @($buildingResults)) {
-    if ($r.sourceTriangles) {
+    if ($r.kind -eq 'unit') {
+        # M6-V33: a rigid unit model: its kit's triangles through the hidden faces, its size in meters as kitted (width x
+        # depth x height; drawn at the data scale, never fitted).
+        Write-Host ("{0}: {1} triangles (kit {2} parts, {3} triangles; {4} after the hidden faces), {5} x {6} x {7} m as kitted, materials [{8}]" -f $r.id, $r.triangles, $r.kitParts, $r.kitTriangles, $r.afterHiddenFaces, $r.size[0], $r.size[1], $r.size[2], ($r.materials -join ' '))
+    } elseif ($r.sourceTriangles) {
         # M6-V26: a building: its triangles from the source's through the hidden faces and the decimation, its size as
         # built (width x depth x height in the pack's units; the view fits it to the footprint).
         Write-Host ("{0}: {1} triangles (source {2}, {3} after the hidden faces), {4} x {5} x {6} as built, materials [{7}]" -f $r.id, $r.triangles, $r.sourceTriangles, $r.afterHiddenFaces, $r.size[0], $r.size[1], $r.size[2], ($r.materials -join ' '))

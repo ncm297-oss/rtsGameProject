@@ -29,6 +29,8 @@ namespace Rts.Game.Tests;
 ///     over it (the gap is printed per type), above the head's crown in every pose (the head bone's highest point plus its rest distance to
 ///     the rest-pose top), and the hp bar's lower edge clears the figure's rest-pose top (its body without the props);
 /// (2) every capsule type's line is its capsule's top, <see cref="UnitViews.DrawnHeight"/>, exactly (unchanged);
+/// M6-V33: (1) is the skinned figures' row (the manifest's <c>models</c>); a rigid model type (<c>rigidModels</c>, no skeleton)
+///     has its line at its drawn mesh's top x scale (<see cref="UnitViews.RigidOverlayLine"/>; RigidModelTest checks its bars);
 /// (3) in a real match the hp bars and the ability overlays read the same line for every type, a hurt Teblor Warrior's and a
 ///     hurt Heavy Infantry's bars are drawn, and a carrying Laborer's cargo marker is <see cref="UnitViews.CargoGap"/> over its line.
 /// Windowed with <c>-- --shots &lt;dir&gt;</c> it saves the hurt Warrior beside the hurt Heavy Infantry at zoom 20 and 40.
@@ -89,9 +91,10 @@ public partial class OverlayLineTest : Node
         sampled = UnitModels.TopBoneMs;
         views.Bind(_data, 4, new uint[] { 0xC03030, 0x3060D0 });
         GD.Print($"(1) Bind: {first:0} ms the first time in the run ({firstSampling:0} ms of it the highest bones), {clock.Elapsed.TotalMilliseconds:0} ms again ({UnitModels.TopBoneMs - sampled:0.0} ms)");
-        int manifestModels = _manifest["models"]!.AsArray().Count;
-        Check(views.Models != null && views.Models.ModelTypes == manifestModels, $"(1) {views.Models?.ModelTypes} model types, the manifest has {manifestModels}");
-        int models = 0, capsules = 0;
+        int manifestModels = _manifest["models"]!.AsArray().Count, manifestRigid = _manifest["rigidModels"]?.AsArray().Count ?? 0;
+        Check(views.Models != null && views.Models.ModelTypes == manifestModels + manifestRigid && views.Models.SkinnedTypes == manifestModels,
+            $"(1) {views.Models?.ModelTypes} model types ({views.Models?.SkinnedTypes} skinned), the manifest has {manifestModels} figures and {manifestRigid} rigid");
+        int models = 0, capsules = 0, rigid = 0;
         float worstGap = 0f;
         string worstType = "";
         for (int type = 0; type < _data.Units.Length; type++)
@@ -102,6 +105,15 @@ public partial class OverlayLineTest : Node
             {
                 capsules++;
                 Check(line == UnitViews.DrawnHeight(def), $"(2) capsule {def.Key}: line {line}, want its capsule's top {UnitViews.DrawnHeight(def)}");
+                continue;
+            }
+            if (views.Models!.IsRigid(type))
+            {
+                // M6-V33: no bone to measure: the line is the drawn mesh's top x scale.
+                rigid++;
+                float top = views.Models.MeshTop(type) * def.Scale;
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"(1) rigid {def.Key} (scale {def.Scale}): mesh top {top:F3} m, line {line:F3} m (was its capsule's {UnitViews.DrawnHeight(def):F2} m)"));
+                Check(float.IsFinite(top) && line == top, $"(1) rigid {def.Key}: line {line}, want its mesh top x scale {top}");
                 continue;
             }
             models++;
@@ -130,7 +142,7 @@ public partial class OverlayLineTest : Node
             Check(head > 0f && line > crown, $"(1) {def.Key}: line {line:F3} m under the head's crown {crown:F3} m in some clip");
             if (gap > worstGap) (worstGap, worstType) = (gap, def.Key);
         }
-        GD.Print($"(1) {models} model types, (2) {capsules} capsule types; the largest gap {worstGap:F3} m ({worstType}), margin {Margin} m");
+        GD.Print($"(1) {models} model types and {rigid} rigid, (2) {capsules} capsule types; the largest gap {worstGap:F3} m ({worstType}), margin {Margin} m");
         views.Free();
     }
 

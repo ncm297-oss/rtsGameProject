@@ -257,7 +257,9 @@ public partial class AtlasModelTest : Node
         UnitModels.ModelRoot = "res://assets/models/";
         pointed.QueueFree();
         GD.Print($"LFS pointers for {written} model files and their atlases: {drawn} types draw a model");
-        Check(written == _manifest["models"]!.AsArray().Count && drawn == 0, $"LFS pointers: {written} written, {drawn} types still draw a model");
+        // M6-V33: a pointer for every unit model file, the figures' (models) and the kit machines' (rigidModels).
+        int files = _manifest["models"]!.AsArray().Count + (_manifest["rigidModels"]?.AsArray().Count ?? 0);
+        Check(written == files && drawn == 0, $"LFS pointers: {written} written (the manifest lists {files} unit models), {drawn} types still draw a model");
 
         UnitViews.UseModels = false;
         var off = new UnitViews();
