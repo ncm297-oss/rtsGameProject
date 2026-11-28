@@ -378,10 +378,12 @@ what fell short (D-H10).
 | 28 | time 720 | research | `armor_1` | 1 | Armor, at 12:00 |
 | 29 | time 600 | train | `teblor_gatherer` | 8 | Workers to 22 in Age II, at 10:00 |
 
-**The Age II army (D33, 2026-11-17, BUG-1420; D34, 2026-11-18, BUG-1612; D38, 2026-11-26).** Since D38 (Normal's order
-M1RS, measured on the shipped file: "The unit mix, shipped (BUG-1612, D38)" at the end of this page) the Normal AI fields
-Breakers in 18 of 64 matches, Destrier Riders in 30, War-dogs in 40 and a Shaman in 23, has a second Longhouse by 15:00 in
-23, researches the Anointing in 18 and is defeated in 9. Before D38, on the 64-match rows (the Teblor against the
+**The Age II army (D33, 2026-11-17, BUG-1420; D34, 2026-11-18, BUG-1612; D38, 2026-11-26; D40, 2026-11-28).** Today
+(the computer player of the sim's M6-S15, measured on `bb17bf3b`; "The unit mix, re-measured (BUG-1853, D40)" at the end
+of this page) the Normal AI with M1RS fields Breakers in 2 of 64 matches, Destrier Riders in 27, War-dogs in 33 and a
+Shaman in 34. It has a second Longhouse by 15:00 in 37, researches the Anointing in 15 and is defeated in 13. Four of
+those figures are under the bar (BUG-1961). When D38 shipped M1RS (measured on `7b05cd6`: "The unit mix, shipped
+(BUG-1612, D38)") the same figures were 18, 30, 40, 23, 23, 18 and 9. Before D38, on the 64-match rows (the Teblor against the
 Malazan and the Whirlwind, four maps, seeds 1-8, to 15:00) the Normal AI fielded Javelin Throwers in 55 matches, Breakers
 in 14, Destrier Riders in 22 and War-dogs in 37, a Shaman in 15 and a second Longhouse by 15:00 in 23, researched the
 Anointing in 17, and was defeated in 9 (D34's order Q2). D33's order (F3, `main` until D34) gave Breakers 12, Destrier
@@ -992,6 +994,79 @@ its two rows plus a Hard row D38 added; each seat reads its own list), from the 
 So item 1, BUG-1421's last open item, is closed with these figures: on none of the three rows does the expansion hold
 the reserve after the Circle stands, and where another step holds it (Normal, Easy) the Shaman step's switch pays it.
 
+The figures in this section were measured on `7b05cd6`, D38's computer player. Since the sim's M6-S14 the same file
+gives other rows, ten of them under the bar: "The unit mix, re-measured (BUG-1853, D40, 2026-11-28)" below.
+
+## The unit mix, re-measured (BUG-1853, D40, 2026-11-28)
+
+**On today's computer player the three shipped orders miss 10 of the bar's 20 figures (Easy 2, Normal 4, Hard 4; 50
+seats short). No data changed.** No Teblor byte has changed since D38. What changed is the computer player: the sim's
+M6-S14 (the worker floor, the hunt's resume, the rally search's memory, the blind re-scout's count, the rally point's
+memory; docs/03 "Implementation (M6-S14)") and M6-S15 (the draw rule's drop-off clause, the hall-less seat's small
+drop-off, "spends what it has", the finished hunt; docs/03 "Implementation (M6-S15)"). D40 ships no game data (docs/01
+2026-11-28 (b) (3)). Each difficulty's misses are filed as one S3 bug, to be worked in a later data session where the
+match pins move: BUG-1960 (Easy), BUG-1961 (Normal), BUG-1962 (Hard).
+
+How it was measured: `Content/D38ShippedOrdersReportTests` (Stress) on `bb17bf3b`, 2026-11-28. That commit has the game
+and sim files of `6db9701e`, the merge of the sim's M6-S15. The row is the same as D38's: the shipped file as loaded,
+each seat playing its own difficulty's list, the Teblor against the Malazan on seat 0 and against the Whirlwind on seat
+1, the same difficulty on both seats, four maps, seeds 1-8, to 15:00, so 64 seats a difficulty. 192 matches took 257 s
+on six threads. QA's twin, `QA/Content/D38ShippedOrdersQaStressTests`, plays the same row through its own loop. Both rows
+compare their figures with the table below, cell for cell. The figures are defeated / 2nd Longhouse / Shaman / Breaker /
+Destrier Rider / War-dog / Anointing, each out of 64.
+
+| difficulty | order | measured on | defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing | D38's row (7b05cd6) | bar | figures missed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Easy | `K9KC10S` | `bb17bf3b` | 9 / 0 / 45 / 29 / 35 / 47 / 11 | 1 / 0 / 38 / 28 / 34 / 42 / 22 | <= 2 / — / >= 25 / >= 20 / >= 20 / >= 40 / >= 20 | 2 |
+| Normal | `M1RS` | `bb17bf3b` | 13 / 37 / 34 / 2 / 27 / 33 / 15 | 9 / 23 / 23 / 18 / 30 / 40 / 18 | <= 10 / >= 18 / >= 20 / >= 12 / >= 22 / >= 37 / >= 17 | 4 |
+| Hard | `QRD1` | `bb17bf3b` | 9 / 25 / 17 / 33 / 36 / 42 / 20 | 11 / 23 / 23 / 40 / 42 / 47 / 25 | <= 12 / >= 18 / >= 22 / >= 35 / >= 40 / >= 46 / >= 20 | 4 |
+
+**The bar's verdict, per difficulty and figure.** The bar is docs/01 2026-11-24 ACCEPT (3)(c), as written under "The
+unit mix (BUG-1612, D-H10)" above. "Seats short" is how far a missed figure falls below its bar, or for defeats how far
+it rises above it.
+
+| difficulty | defeated | 2nd Longhouse | Shaman | Breaker | Destrier Rider | War-dog | Anointing | seats short | bug |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Easy | 9: **not met** (<= 2) | 0: no bar | 45: met (>= 25) | 29: met (>= 20) | 35: met (>= 20) | 47: met (>= 40) | 11: **not met** (>= 20) | 7 + 9 = 16 | BUG-1960 |
+| Normal | 13: **not met** (<= 10) | 37: met (>= 18) | 34: met (>= 20) | 2: **not met** (>= 12) | 27: met (>= 22) | 33: **not met** (>= 37) | 15: **not met** (>= 17) | 3 + 10 + 4 + 2 = 19 | BUG-1961 |
+| Hard | 9: met (<= 12) | 25: met (>= 18) | 17: **not met** (>= 22) | 33: **not met** (>= 35) | 36: **not met** (>= 40) | 42: **not met** (>= 46) | 20: met (>= 20) | 5 + 2 + 4 + 4 = 15 | BUG-1962 |
+
+Per map, 16 seats a map. The figures are defeated / Shaman / Breaker / Rider / War-dog / Anointing:
+
+- Easy: Generated 1 / 5 / 5 / 3 / 7 / 3, Raraku 8 / 8 / 0 / 8 / 8 / 0, Pale Hills 0 / 16 / 8 / 16 / 16 / 8,
+  Vathar Crossing 0 / 16 / 16 / 8 / 16 / 0.
+- Normal: Generated 4 / 2 / 0 / 4 / 4 / 2, Raraku 8 / 4 / 0 / 4 / 4 / 0, Pale Hills 0 / 14 / 0 / 9 / 10 / 4,
+  Vathar Crossing 1 / 14 / 2 / 10 / 15 / 9.
+- Hard: Generated 2 / 2 / 4 / 6 / 7 / 2, Raraku 7 / 5 / 7 / 7 / 9 / 4, Pale Hills 0 / 5 / 12 / 12 / 15 / 8,
+  Vathar Crossing 0 / 5 / 10 / 11 / 11 / 6.
+
+**What moved** (read from the rows and from D38's per-map line above; not traced think by think):
+
+- **Easy.** Eight of the nine defeats are on Raraku, where D38's row had none. The Anointing is gone on Vathar Crossing
+  (was 8 of 16) and halved on the Generated map (6 to 3).
+- **Normal.** The Breaker is all but gone: 2 of 64, both on Vathar Crossing. D38's row had 2, 6, 5 and 5 of 16 on
+  Generated, Raraku, Pale Hills and Vathar Crossing. The second Longhouse comes in 37 seats (was 23), Shamans in 34 (was
+  23), and the defeats rise from 9 to 13.
+- **Hard.** One to seven seats fewer on every unit figure and on the Anointing, and two defeats fewer.
+- **M6-S14 against M6-S15.** QA's row on the M6-S14 tree (BUG-1853's repro, 2026-11-26) already gave Easy and Normal
+  exactly these figures. Hard read 9 / 26 / 18 / 34 / 37 / 43 / 21 there. So M6-S14 moved all three difficulties, and
+  M6-S15 moved Hard alone, by one seat on each of six figures.
+
+The page's other Teblor figures quote this table from here on. The Normal row in "The Age II army" paragraph under
+"Opening 1" is re-printed from it.
+
+## Questions for the Producer (D40, 2026-11-28)
+
+Raised by D40 (BUG-1853), with the developer's recommendation.
+
+1. **When should the ten misses be searched (BUG-1960, BUG-1961, BUG-1962)?** No order was searched in D40: the brief
+   asked for a measurement only, and no data ships this session. The next sim session changes the computer player again
+   (docs/01 2026-11-28 (2): BUG-1935, BUG-1932, BUG-1933, BUG-1934, BUG-1930). An order searched now could be moved by
+   that session as the shipped three were moved by M6-S14. Recommendation: search once, per difficulty, in the data
+   session right after that computer-player task, using the levers D36 and D37 varied ("The levers" tables above). Begin
+   with Normal's Breaker (2 of 64, bar 12), the largest shortfall. Until then, both D38 rows pin this table, so the next
+   sim session that moves Teblor play will see these rows go red.
+
 ## Questions for the Producer (D38, 2026-11-26)
 
 Raised by D38 (BUG-1612, BUG-1421), each with the developer's recommendation.
@@ -1000,6 +1075,8 @@ Raised by D38 (BUG-1612, BUG-1421), each with the developer's recommendation.
    figures with D37's table on this page, so the sim's AI-play session (which changes Normal AI behaviour) will turn it
    red by design. Recommendation: the AI-play brief names it as an allowance (rule 41), the row is left red there, and the
    data task after it re-measures the three orders ("measure and report") and re-points the row at its own new table.
+   **Done by D40 (2026-11-28, BUG-1853):** both rows read "The unit mix, re-measured (BUG-1853, D40)", whose rows carry
+   the commit they were measured on.
 2. **docs/03 "For the data track (M7-9)" still says "No shipped opening carries the field."** It is the sim track's page,
    outside D38's files. Recommendation: the sim's next docs edit says that the Teblor `standard` carries `buildOrders`
    since D38 (Easy and Hard entries).

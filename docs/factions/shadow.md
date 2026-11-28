@@ -411,8 +411,11 @@ slow or a frenzy ("each bite slows by 20%") is left to the passive and status pi
 limit too: a unit with `maxAlive` must state it after "at most" or "no more than" in a sentence about living at once ("No
 more than 7 can live at once"), and a sentence stating a limit needs the field, with the field's number
 (`Content/UnitLimitText`); the Hound's sentence below passes it. Since D-H11 (BUG-1880) the number must count the unit
-itself: the number alone, "of them" or the unit's own name, said to be alive ("At most 7 War-dogs at once" also reads), so a
-count of targets or projectiles ("strikes up to 3 foes at once") is not read as a limit. Since D-H11 the readiness check
+itself, in one of three ways: the number alone, said to be alive ("never more than 7 alive", "no more than 7 can live");
+"of them" or the unit's own name, with an alive word or "at once" ("at most 7 Hounds at once" also reads); or another
+noun as the subject of the verb "live" ("no more than 7 Hounds live at once"). Any other count is of targets or
+projectiles and is not read as a limit ("strikes up to 3 foes at once"; since D40, BUG-1920, also "bites up to 3 foes
+living nearby" and "up to 3 are hit at once while it is alive"). Since D-H11 the readiness check
 (`Content/PagePinReadinessTests`) holds the G4 row to the Hound's note and this sentence too.
 
 | File | Id | Name (`displayName`) | Description (`description`) |

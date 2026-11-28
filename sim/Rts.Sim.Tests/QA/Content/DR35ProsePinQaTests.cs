@@ -103,20 +103,31 @@ public class DR35ProsePinQaTests
     /// Age II table's twin cells (the same shipped runs) are read against the threshold table's row. D33 (2026-11-17,
     /// BUG-1524 item 3; un-skipped): the table re-measured on the sim of M6-S12 and the prose rewritten; <c>cadre_rush</c>
     /// ships 16 pop, so the shipped row is read from the file (<c>attack.minArmyPop</c>), the twin cells are read against
-    /// it (was the 18-pop row), and the sentences quote both the shipped row's and the 18-pop row's first waves.
+    /// it (was the 18-pop row), and the sentences quote both the shipped row's and the 18-pop row's first waves. D40
+    /// (2026-11-28, BUG-1851): skipped from M6-S14 to D40; re-written on the table of <c>bb17bf3b</c> (seed 8 falls at 16 and
+    /// 14), and the rule's pick computed from the table must be <c>AiOpeningPairsReportTests.Bug1851RuleAgainstFile</c>.
     /// </summary>
-    [Fact(Skip = "BUG-1851: M6-S14 moved the BUG-0982 measurement (at 16 pop seed 8 now falls at 17:49, so the re-stated rule keeps 18 while cadre_rush ships 16); the prose waits for the data track's re-measure after M6-S14 (the table is re-printed)")]
+    [Fact]
     public void Malazan_Bug0982Prose_MatchesTheThresholdTable()
     {
+        // D40 (2026-11-28, BUG-1851, un-skipped): the prose re-written on the table of bb17bf3b (the sim of M6-S15). Since the
+        // sim's M6-S14 seed 8 falls at 16 and at 14 pop (it stands at 18), so the shape checks below read that, every number
+        // still from the table; the rule's pick is computed from the table's cells and must be BUG-1851's allowance (the rule
+        // picks 18, the file ships 16), which the prose states. Was (D33): seed 8 standing at 18 and 16, "the re-stated rule
+        // picks 16".
         string page = Joined("malazan");
         Match Row(string pop, int seed) =>
             Regex.Match(page, @"\| " + Regex.Escape(pop) + @" \| " + seed + @" \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|");
         string Defeat(string pop, int seed) => Row(pop, seed).Groups[3].Value;
+        string AgeTwo(string pop, int seed) => Row(pop, seed).Groups[2].Value;
         string Wave(string pop, int seed) => Regex.Match(Row(pop, seed).Groups[1].Value, @"^(\d+:\d\d) \(\d+\)$").Groups[1].Value;
         AiOpening cadre = TestSim.Data.Ai[TestSim.Data.FindFaction("malazan")].Openings.Single(o => o.Id == "cadre_rush");
-        string shipped = $"{cadre.AttackMinHalfPop / 2} / {cadre.AttackMinCost:#,0}";
-        Assert.Equal("16 / 1,184", shipped);
+        int shippedPop = cadre.AttackMinHalfPop / 2;
+        string shipped = $"{shippedPop} / {cadre.AttackMinCost:#,0}";
         string[] all = { "18 / 1,332", "16 / 1,184", "14 / 1,036" };
+        Assert.Contains(shipped, all);
+        foreach (string pop in all)
+            foreach (int seed in new[] { 7, 8, 14 }) Assert.True(Row(pop, seed).Success, $"malazan.md's threshold table has no row {pop} seed {seed}");
         string d14 = Defeat("18 / 1,332", 14);
         Assert.Matches(@"^\d+:\d\d$", d14);
         foreach (string pop in all)
@@ -128,23 +139,46 @@ public class DR35ProsePinQaTests
             Assert.Equal("never", Defeat(pop, 7));
         }
         Assert.Equal("never", Defeat("18 / 1,332", 8));
-        Assert.Equal("never", Defeat("16 / 1,184", 8));
-        string d8At14 = Defeat("14 / 1,036", 8);
+        string d8At16 = Defeat("16 / 1,184", 8), d8At14 = Defeat("14 / 1,036", 8);
+        Assert.Matches(@"^\d+:\d\d$", d8At16);
         Assert.Matches(@"^\d+:\d\d$", d8At14);
+        Assert.Equal($"{Wave("16 / 1,184", 8)} (1)", Row("16 / 1,184", 8).Groups[1].Value);
+        Assert.Equal($"{Wave("14 / 1,036", 8)} (1)", Row("14 / 1,036", 8).Groups[1].Value);
         string w8 = Wave(shipped, 8), w7 = Wave(shipped, 7), w8At18 = Wave("18 / 1,332", 8), w7At18 = Wave("18 / 1,332", 7);
+        string d8Shipped = Defeat(shipped, 8);
+        // The pick, from the table's cells by the rule as the page states it (Content/AiOpeningPairsReportTests' loop).
+        int Tick(string cell) => Regex.Match(cell, @"^(\d+):(\d\d)$") is { Success: true } m ? (int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value)) : -1;
+        int pick = 18;
+        for (int i = all.Length - 1; i >= 1; i--)
+        {
+            bool seedEightWaves = Wave(all[i], 8) != "", inTime = true, noneLost = true;
+            foreach (int seed in new[] { 7, 8, 14 })
+            {
+                int at18 = Tick(AgeTwo(all[0], seed)), atI = Tick(AgeTwo(all[i], seed));
+                if (at18 >= 0 && (atI < 0 || atI > at18 + 60)) inTime = false;
+                if (Defeat(all[0], seed) == "never" && Defeat(all[i], seed) != "never") noneLost = false;
+            }
+            if (seedEightWaves && inTime && noneLost) { pick = int.Parse(all[i].Split(' ')[0]); break; }
+        }
+        AiOpeningPairsReportTests.AssertBug1851Allowance(pick, cadre, "malazan.md's threshold table");
+        // The cadre_rush opening's paragraph.
         Assert.Contains($"are destroyed (seed 14 at {d14}, 18 at", page, StringComparison.Ordinal);
-        Assert.Contains($"seeds 7 and 8 wave and stand at 20:00, seed 8 first at {w8}.", page, StringComparison.Ordinal);
-        Assert.Contains($"so seed 8's first wave comes at {w8} ({w8At18} at 18) and seed 7's at {w7} ({w7At18} at 18), and both still stand", page, StringComparison.Ordinal);
-        Assert.Contains($"at 14 seed 8 is destroyed at {d8At14} where at 16 and 18 it stands", page, StringComparison.Ordinal);
-        Assert.Contains($"At every threshold seed 14 is destroyed at {d14} without a wave, after its Age II ({Row("18 / 1,332", 14).Groups[2].Value})", page, StringComparison.Ordinal);
-        Assert.Contains($"at 14 pop seed 8 sends one wave ({Wave("14 / 1,036", 8)}) and is destroyed at {d8At14}", page, StringComparison.Ordinal);
-        Assert.Contains($"seeds 7 and 8 wave sooner ({w7} and {w8}, against {w7At18} and {w8At18} at 18)", page, StringComparison.Ordinal);
-        Assert.Contains($"The re-stated rule picks {cadre.AttackMinHalfPop / 2}:", page, StringComparison.Ordinal);
-        Assert.Contains($"`cadre_rush` ships {cadre.AttackMinHalfPop / 2} army pop and {cadre.AttackMinCost:#,0} since D33", page, StringComparison.Ordinal);
+        Assert.Contains($"Seeds 7 and 8 wave, and at the shipped {shippedPop} army pop seed 8 sends one wave ({w8}) and is destroyed at {d8Shipped} while seed 7 stands at 20:00.", page, StringComparison.Ordinal);
+        Assert.Contains($"so seed 8's first wave comes at {w8} ({w8At18} at 18) and seed 7's at {w7} ({w7At18} at 18).", page, StringComparison.Ordinal);
+        Assert.Contains($"seed 8 is destroyed at {d8At16} at 16 where at 18 it stands, and at 14 seed 8 is destroyed at {d8At14}.", page, StringComparison.Ordinal);
+        Assert.Contains($"The rule now picks {pick}; `cadre_rush` still ships {shippedPop} (BUG-1851", page, StringComparison.Ordinal);
+        // The threshold section.
+        Assert.Contains($"At every threshold seed 14 is destroyed at {d14} without a wave, after its Age II ({AgeTwo("18 / 1,332", 14)})", page, StringComparison.Ordinal);
+        Assert.Contains($"At 16 pop seed 8 sends one wave ({Wave("16 / 1,184", 8)}) and is destroyed at {d8At16}; at 14 pop it sends one wave ({Wave("14 / 1,036", 8)}) and is destroyed at {d8At14}.", page, StringComparison.Ordinal);
+        Assert.Contains($"at 16, seed 8's first wave comes at {Wave("16 / 1,184", 8)} ({w8At18} at 18) and seed 7's at {Wave("16 / 1,184", 7)} ({w7At18} at 18).", page, StringComparison.Ordinal);
+        Assert.Contains($"**On today's table the rule picks {pick}:** at 16 and at 14 seed 8 is destroyed ({d8At16}, {d8At14}), where at 18 it stands.", page, StringComparison.Ordinal);
+        Assert.Contains($"`cadre_rush` ships {shippedPop} army pop and {cadre.AttackMinCost:#,0} since D33", page, StringComparison.Ordinal);
         // The Age II table's twin cells are the shipped runs: the threshold table's shipped row.
         string a7 = Row(shipped, 7).Groups[2].Value, a8 = Row(shipped, 8).Groups[2].Value, a14 = Row(shipped, 14).Groups[2].Value;
         foreach (string a in new[] { a7, a8, a14 }) Assert.Matches(@"^\d+:\d\d$", a);
-        Assert.Contains($"| `cadre_rush` | `raider_rush` | seed 7: {a7} | seed 8: {a8} | seed 14: {a14} (defeated {d14}) |", page, StringComparison.Ordinal);
+        // D40: each cell carries its seed's defeat from the shipped row (seed 8 falls at the shipped 16 since M6-S14).
+        string Cell(int seed, string a) => Defeat(shipped, seed) == "never" ? $"seed {seed}: {a}" : $"seed {seed}: {a} (defeated {Defeat(shipped, seed)})";
+        Assert.Contains($"| `cadre_rush` | `raider_rush` | {Cell(7, a7)} | {Cell(8, a8)} | {Cell(14, a14)} |", page, StringComparison.Ordinal);
     }
 
     /// <summary>

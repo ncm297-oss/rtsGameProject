@@ -23,7 +23,8 @@ namespace Rts.Sim.Tests.Content;
 /// <para>
 /// D-R39 (2026-11-15, after the sim's M6-S10 gather change) re-states "both sides started a wave" for one named case
 /// (<see cref="DefeatedBeforeDue"/>): a side defeated before its first wave was ever due (<see cref="NoWave"/>) is
-/// reported, not failed, when it is named there. Since M6-S14 the list holds (0, 1) seed 2's Malazan side (BUG-1856). Its
+/// reported, not failed, when it is named there. Since M6-S14 the list holds (0, 1) seed 2's Malazan side (BUG-1856;
+/// re-measured by D40 on the sim of M6-S15: still no wave, defeated at 16:52). Its
 /// earlier entry, (0, 2) seed 3's <c>holy_war</c> side
 /// (defeated at 12:29 under the sim's M6-S10), was taken out by M6-SH2, when that side survived and waved. M6-S12 named
 /// the same side again in <see cref="AliveWithoutAWave"/> (alive at 20:00 with no wave, its army never at its 20-pop
@@ -193,6 +194,9 @@ public class AiOpeningPairsReportTests
     // its army peaks at 14 pop and its first wave (pop and cost together) is never due, and it is defeated at
     // 16:27 (under M6-S12 / D33 it waved once and reached Age II at 13:07). ReservePairingsStressTests counts it among its two
     // no-wave sides since M6-S14.
+    // D40 (2026-11-28, on bb17bf3b, the sim of M6-S15; BUG-1856 re-stated, kept): the side still sends no wave and never
+    // reaches Age II; 633 thinks defending, its army at most 14 pop at the two-minute samples (6:00), defeated at 16:52
+    // (16:27 under M6-S14). The row printed "defeated at 16:52 before its first wave was due (reported, not failed)".
     internal static readonly (int Malazan, int Whirlwind, ulong Seed, int Player)[] DefeatedBeforeDue = { (0, 1, 2UL, 0) };
 
     /// <summary>
@@ -309,11 +313,12 @@ public class AiOpeningPairsReportTests
     /// (the Producer's, re-stated by D33 under BUG-1524): take the lowest threshold of at most 16 at which seed 8 (the BUG's
     /// seed) waves, no seed that stands at 20:00 at 18 is defeated, and Age II comes on every measured seed no more than 60 s
     /// later than at 18; else keep 18 (D-H6's rule had no "no seed lost" test, and since the sim's M6-S10 it picked 14, where
-    /// seed 8 falls). Prints the table the malazan page quotes and the rule's pick; asserts the shipped number is the pick (a
-    /// sim change that moves the outcome fails here, and the page and this rule are re-read then). Every run asserts its own
-    /// pick of openings.
+    /// seed 8 falls). Prints the table the malazan page quotes and the rule's pick; asserts the pick and the shipped number
+    /// (a sim change that moves the outcome fails here, and the page and this rule are re-read then): since D40 they are
+    /// <see cref="Bug1851RuleAgainstFile"/> (the rule picks 18, the file ships 16; was "the shipped number is the pick"
+    /// until the sim's M6-S14). Every run asserts its own pick of openings.
     /// </summary>
-    [Fact(Skip = "BUG-1851: M6-S14 moved the BUG-0982 measurement (at 16 pop seed 8 now falls at 17:49, so the re-stated rule keeps 18 while cadre_rush ships 16); the page's table is re-printed from this row's M6-S14 output, the pick waits for the data track's re-measure after M6-S14")]
+    [Fact]
     [Trait("Category", "Stress")]
     public void Bug0982_CadreRushVersusRaiderRush_WaveThresholdTable()
     {
@@ -376,12 +381,119 @@ public class AiOpeningPairsReportTests
             if (seedEightWaves && noneLost && ageTwoInTime) { pick = pops[i]; break; }
         }
         _out.WriteLine($"  the rule picks {pick} pop; cadre_rush ships {shipped.AttackMinHalfPop / 2.0} pop / {shipped.AttackMinCost}");
-        Assert.True(pick * 2 == shipped.AttackMinHalfPop,
-            $"BUG-0982's rule now picks {pick} pop but cadre_rush ships {shipped.AttackMinHalfPop / 2.0}: re-read the table, the malazan page's measurement and the description");
+        AssertBug1851Allowance(pick, shipped, "the three seeds");
         // The malazan page's table is this output, cell for cell (re-print it from the lines above when a number moves).
         (string[] header, List<string[]> rows) = PageTables.NamedTable(PageTables.FactionLines("malazan"), Bug0982Section, "malazan.md");
         Assert.Equal(PageTables.Cells("| minArmyPop / minArmyCost | seed | waved at (waves) | Age II at | defeated at | peak army pop |"), header);
         Assert.Equal(printed.Select(r => string.Join(" | ", PageTables.Cells(r))), rows.Select(r => string.Join(" | ", r)));
+    }
+
+    /// <summary>
+    /// BUG-1851 (open, S3; D40, 2026-11-28, measured on <c>bb17bf3b</c>): the one named allowance between BUG-0982's rule
+    /// and the file. Since the sim's M6-S14 the rule picks 18 pop (16 and 14 both lose seed 8, which stands at 18) on the
+    /// three seeds and on QA's five, while <c>cadre_rush</c> ships 16 (D33); D40 ships no data (docs/01 2026-11-28 (b) (3))
+    /// and recommends keeping 16 with the rule re-stated (malazan.md, under the threshold table). Exact both ways: the
+    /// report row, <c>QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*</c> and the prose pin
+    /// <c>QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*</c> fail when the rule's pick or the shipped value moves,
+    /// so the allowance is re-decided (or BUG-1851 closed) then, never carried along.
+    /// </summary>
+    internal static readonly (int RulePicks, int Ships) Bug1851RuleAgainstFile = (18, 16);
+
+    /// <summary>The rule's <paramref name="pick"/> over <paramref name="seeds"/> and the shipped wave are exactly <see cref="Bug1851RuleAgainstFile"/>.</summary>
+    internal static void AssertBug1851Allowance(int pick, AiOpening shipped, string seeds)
+    {
+        (int RulePicks, int Ships) now = (pick, shipped.AttackMinHalfPop / 2);
+        Assert.True(now == Bug1851RuleAgainstFile,
+            $"BUG-1851's allowance is (the rule picks {Bug1851RuleAgainstFile.RulePicks}, cadre_rush ships {Bug1851RuleAgainstFile.Ships}); over {seeds} "
+            + $"the rule now picks {now.RulePicks} and the file ships {now.Ships}: re-read the table, the malazan page's measurement and recommendation, "
+            + "and re-decide the allowance (or close BUG-1851)");
+    }
+
+    /// <summary>The header of the malazan page's second table in <see cref="Bug0982Section"/>: what each threshold costs on the <c>cadre_rush</c> pairings.</summary>
+    internal const string CadreRushPairsHeader =
+        "| minArmyPop / minArmyCost | Whirlwind opening | seed | Malazan first wave (waves) | Malazan defeated at | Whirlwind first wave (waves) | Whirlwind defeated at |";
+
+    /// <summary>
+    /// D40 (BUG-1851, the recommendation's cost): <c>cadre_rush</c> against each Whirlwind opening, Normal v Normal on the
+    /// menu's map, 20 minutes, on each pairing's three smallest seeds in 1-500 (this class's run and
+    /// <c>QA/Content/D21OpeningsQaTests</c>' two), at the threshold table's three waves: 18 (D21's number), 16 and 14, each
+    /// with <c>minArmyCost</c> the floor of the Age I mix at that pop (D21's rule). The shipped value's runs play the file as
+    /// loaded; the others set <c>attack</c> alone on a copy, as the threshold table does. Per run: each side's first wave
+    /// and wave count, and its defeat. Prints the table the malazan page quotes under its threshold table and pins it cell
+    /// for cell (a sim or data change that moves a cell fails here until it is re-printed).
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Stress")]
+    public void Bug0982_CadreRushPairs_SixteenAgainstEighteen_Table()
+    {
+        int malazan = TestSim.Data.FindFaction("malazan");
+        AiOpening shipped = TestSim.Data.Ai[malazan].Openings[2];
+        Assert.Equal("cadre_rush", shipped.Id);
+        int shippedPop = shipped.AttackMinHalfPop / 2;
+        double perPop = AgeOneMixPerPop(shipped);
+        Assert.Equal(shipped.AttackMinCost, (int)Math.Floor(perPop * shippedPop)); // the shipped cost is D21's rule, so the shipped row is that pop's row
+        var jobs = new List<(int Pop, int Cost, GameData Data, int Whirlwind, ulong Seed)>();
+        foreach (int pop in new[] { 18, 16, 14 })
+        {
+            int cost = (int)Math.Floor(perPop * pop);
+            GameData data = pop == shippedPop ? TestSim.Data : AiScenes.DataWithAi("malazan", root =>
+                AiScenes.Opening(root, 2)["attack"] = new System.Text.Json.Nodes.JsonObject { ["minArmyPop"] = pop, ["minArmyCost"] = cost });
+            for (int j = 0; j < 3; j++)
+                foreach (ulong seed in PairSeeds(2, j, 3)) jobs.Add((pop, cost, data, j, seed));
+        }
+        var printed = new string[jobs.Count];
+        Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = 6 }, k =>
+        {
+            var job = jobs[k];
+            Simulation sim = AiSpendingReportTests.MenuMap(AiScenes.Seats(AiDifficulty.Normal, SeatController.Ai, SeatController.Ai), job.Seed, job.Data);
+            Assert.Equal((2, job.Whirlwind), (sim.AiOpening(0), sim.AiOpening(1)));
+            var first = new[] { -1, -1 };
+            var fell = new[] { -1, -1 };
+            for (int t = 0; t < Ticks; t++)
+            {
+                sim.Tick();
+                for (int p = 0; p < 2; p++)
+                {
+                    if (first[p] < 0 && sim.AiOf(p)!.Board.WavesStarted > 0) first[p] = sim.TickNumber;
+                    if (fell[p] < 0 && sim.World.IsDefeated(p)) fell[p] = sim.TickNumber;
+                }
+            }
+            printed[k] = $"| {job.Pop} / {job.Cost:#,0} | {sim.AiOf(1)!.Opening.Id} | {job.Seed} | {Sec(first[0])} ({sim.AiOf(0)!.Board.WavesStarted}) | {Sec(fell[0])} | "
+                + $"{Sec(first[1])} ({sim.AiOf(1)!.Board.WavesStarted}) | {Sec(fell[1])} |";
+        });
+        _out.WriteLine($"BUG-1851: cadre_rush against each Whirlwind opening at 18, 16 and 14 pop ({shippedPop} ships), Normal v Normal, menu map, {Ticks} ticks");
+        _out.WriteLine(CadreRushPairsHeader);
+        _out.WriteLine("| --- | --- | --- | --- | --- | --- | --- |");
+        foreach (string row in printed) _out.WriteLine(row);
+        string[] lines = PageTables.FactionLines("malazan");
+        List<string>? table = PageTables.TablesInSection(lines, PageTables.Heading(lines, "## " + Bug0982Section, "malazan.md"))
+            .FirstOrDefault(tb => tb[0] == CadreRushPairsHeader);
+        Assert.True(table != null, $"malazan.md '{Bug0982Section}' has no table headed {CadreRushPairsHeader}");
+        Assert.Equal(printed.Select(r => string.Join(" | ", PageTables.Cells(r))), table!.Skip(2).Select(r => string.Join(" | ", PageTables.Cells(r, stripBackticks: true))));
+    }
+
+    /// <summary>The <paramref name="count"/> smallest seeds in 1-500 making Malazan opening <paramref name="malazan"/> v Whirlwind <paramref name="whirlwind"/> at Normal.</summary>
+    internal static ulong[] PairSeeds(int malazan, int whirlwind, int count)
+    {
+        var seeds = new List<ulong>();
+        for (ulong s = 1; s <= 500 && seeds.Count < count; s++)
+            if (AiOpeningSeeds.Pick(s, 0, AiDifficulty.Normal) == malazan && AiOpeningSeeds.Pick(s, 1, AiDifficulty.Normal) == whirlwind) seeds.Add(s);
+        Assert.Equal(count, seeds.Count);
+        return seeds.ToArray();
+    }
+
+    /// <summary>What one pop of <paramref name="o"/>'s Age I mix costs (gold + wood, weighted; D21's rule for <c>minArmyCost</c>).</summary>
+    internal static double AgeOneMixPerPop(AiOpening o)
+    {
+        double perPop = 0, weight = 0;
+        AiComposition one = o.Compositions[0];
+        for (int k = 0; k < one.Units.Length; k++)
+        {
+            UnitDef u = TestSim.Data.Units[one.Units[k]];
+            weight += one.Weights[k];
+            perPop += one.Weights[k] * (u.CostGold + u.CostWood) / (u.HalfPop / 2.0);
+        }
+        return perPop / weight;
     }
 
     /// <summary>

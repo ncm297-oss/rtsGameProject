@@ -36,9 +36,12 @@ public class DH6ThresholdQaTests
     /// every seed is at most 60 s later than at 18, else 18) still picks the shipped number, and prints whether the new seeds
     /// alone would argue otherwise. D33 (2026-11-17, BUG-1524): the "no seed lost" test is D33's re-statement of the rule
     /// (D-H6's rule picked 14 since the sim's M6-S10, where seed 8 falls), and the shipped number is 16 since D33; the row
-    /// keeps its name ("KeepEighteen" was D-H6's decision) so its history stays findable.
+    /// keeps its name ("KeepEighteen" was D-H6's decision) so its history stays findable. D40 (2026-11-28, on <c>bb17bf3b</c>,
+    /// BUG-1851, un-skipped): since the sim's M6-S14 the rule over five seeds picks 18 while the file ships 16; the row asserts
+    /// exactly that through <c>AiOpeningPairsReportTests.Bug1851RuleAgainstFile</c> (red when either side moves), and pins
+    /// malazan.md's sentence on the 4th and 5th seeds and its five-seed pick to this run.
     /// </summary>
-    [Fact(Skip = "BUG-1851: rule picks 18, cadre_rush ships 16; data track re-measures")]
+    [Fact]
     [Trait("Category", "Stress")]
     public void Bug0982_KeepEighteen_HoldsOnTwoMoreSeeds()
     {
@@ -51,9 +54,8 @@ public class DH6ThresholdQaTests
         Assert.Equal("cadre_rush", shipped.Id);
         // The description's number is the shipped wave pop (the brief's "description == attack.minArmyPop").
         Assert.Contains($"The first wave waits for {shipped.AttackMinHalfPop / 2} army pop.", shipped.Description);
-        // D33 (2026-11-17): 16 pop / 1,184 (was 18 / 1,332, D21's number kept by D-H6).
-        Assert.Equal(32, shipped.AttackMinHalfPop);
-        Assert.Equal(1184, shipped.AttackMinCost);
+        // D33 (2026-11-17): 16 pop / 1,184 (was 18 / 1,332, D21's number kept by D-H6). D40: the shipped pop is asserted once,
+        // by BUG-1851's allowance at the end (its Ships side), so a forged file reaches the allowance; the cost is D21's rule below.
         double perPop = 0, weight = 0;
         AiComposition one = shipped.Compositions[0];
         for (int k = 0; k < one.Units.Length; k++)
@@ -68,6 +70,7 @@ public class DH6ThresholdQaTests
         var waved = new int[pops.Length, seeds.Length];
         var ageTwo = new int[pops.Length, seeds.Length];
         var fell = new int[pops.Length, seeds.Length];
+        var peaks = new int[pops.Length, seeds.Length];
         for (int i = 0; i < pops.Length; i++)
         {
             int pop = pops[i], cost = (int)Math.Floor(perPop * pop);
@@ -87,6 +90,7 @@ public class DH6ThresholdQaTests
                     if (ageTwo[i, j] < 0 && sim.World.Age(0) >= 2) ageTwo[i, j] = sim.TickNumber;
                     if (fell[i, j] < 0 && sim.World.IsDefeated(0)) fell[i, j] = sim.TickNumber;
                 }
+                peaks[i, j] = peak;
                 _out.WriteLine($"| {pop} / {cost} | {seeds[j]} | {Sec(waved[i, j])} ({sim.AiOf(0)!.Board.WavesStarted}) | {Sec(ageTwo[i, j])} | {Sec(fell[i, j])} | {peak / 2.0} | whirlwind waves {sim.AiOf(1)!.Board.WavesStarted}, defeated {Sec(sim.World.IsDefeated(1) ? 0 : -1)}");
             }
         }
@@ -109,7 +113,19 @@ public class DH6ThresholdQaTests
                 if (waved[0, j] < 0 && waved[i, j] >= 0)
                     _out.WriteLine($"  NOTE: seed {seeds[j]} sends no wave at 18 but does at {pops[i]}");
         _out.WriteLine($"  rule over 5 seeds picks {pick}; shipped {shipped.AttackMinHalfPop / 2}");
-        Assert.Equal(pick * 2, shipped.AttackMinHalfPop);
+        // D40 (BUG-1851): the page's sentence on the 4th and 5th seeds is this run's (every threshold gives the same cells, or
+        // the sentence's "at every threshold" is false), and so is its five-seed pick.
+        for (int i = 1; i < pops.Length; i++)
+            for (int j = 3; j < seeds.Length; j++)
+                Assert.True((waved[i, j], ageTwo[i, j], fell[i, j], peaks[i, j]) == (waved[0, j], ageTwo[0, j], fell[0, j], peaks[0, j]),
+                    $"seed {seeds[j]} at {pops[i]} pop differs from 18: malazan.md's 'at every threshold' sentence on the 4th and 5th seeds must be re-written");
+        string page = System.Text.RegularExpressions.Regex.Replace(string.Join(" ", Rts.Sim.Tests.Content.PageTables.FactionLines("malazan").Select(l => l.Trim())), @"\s+", " ");
+        Assert.True(waved[0, 3] < 0 && ageTwo[0, 3] < 0 && fell[0, 3] >= 0 && waved[0, 4] < 0 && ageTwo[0, 4] >= 0 && fell[0, 4] >= 0,
+            "the sentence's shape (seed 18: no wave, no Age II, destroyed; seed 23: no wave, Age II, destroyed) no longer holds: re-write it");
+        Assert.Contains($"at every threshold seed {seeds[3]} sends no wave, never reaches Age II and is destroyed at {Sec(fell[0, 3])} (peak {peaks[0, 3] / 2.0} pop), "
+            + $"and seed {seeds[4]} sends no wave, reaches Age II at {Sec(ageTwo[0, 4])} and is destroyed at {Sec(fell[0, 4])} (peak {peaks[0, 4] / 2.0}). "
+            + $"The rule over all five seeds picks {pick}.", page, StringComparison.Ordinal);
+        Rts.Sim.Tests.Content.AiOpeningPairsReportTests.AssertBug1851Allowance(pick, shipped, "QA's five seeds");
     }
 
     /// <summary>Easy picks opening 0 on both seats for seeds 1-50, read from the constructed simulation (the AI's own pick), not the test-side mirror.</summary>

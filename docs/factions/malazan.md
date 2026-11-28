@@ -399,15 +399,21 @@ train), so its weights sum to 30.
   Infantry at 74 a pop; 18 and 1,332 until D33, 2026-11-17, BUG-0982's rule below). Mages cast Telas Fire on the
   largest enemy clump.
 
-**This opening can fall to a rush without ever attacking (BUG-0982, D-H6, 2026-10-18; re-measured by D33, 2026-11-17).**
-It is the greedy opening: one Barracks in Age I and the gold saved for Age II. Against the Whirlwind's raider rush, the
-Malazan army stays small while the base is defended. On the pairing's five smallest seeds (7, 8, 14, 18, 23) it sends
-no wave on three, and all three are destroyed (seed 14 at 11:21, 18 at 12:42, 23 at 13:44); seeds 7 and 8 wave and
-stand at 20:00, seed 8 first at 7:48. A lower wave threshold doesn't help those three: at 16 or 14 army pop they still
-send no wave, because the army never grows past 9 pop (seed 14), 7 (seed 18) or 10 (seed 23). It does help the two that
-wave: D33 lowered the wave from 18 to 16 army pop by BUG-0982's rule, re-stated (below), so seed 8's first wave comes
-at 7:48 (9:59 at 18) and seed 7's at 7:50 (8:20 at 18), and both still stand; at 14 seed 8 is destroyed at 13:09 where
-at 16 and 18 it stands. The measurement is under "Fast Age II against the raider rush" at the end of this page.
+**This opening can fall to a rush without ever attacking (BUG-0982, D-H6, 2026-10-18; re-measured by D40, 2026-11-28,
+on `bb17bf3b`).** It is the greedy opening: one Barracks in Age I and the gold saved for Age II. Against the Whirlwind's
+raider rush, the Malazan army stays small while the base is defended. The pairing's five smallest seeds are 7, 8, 14,
+18 and 23. On three of them it sends no wave, and all three are destroyed (seed 14 at 11:17, 18 at 11:58, 23 at 13:16).
+Seeds 7 and 8 wave, and at the shipped 16 army pop seed 8 sends one wave (7:02) and is destroyed at 17:49 while seed 7
+stands at 20:00.
+
+A lower wave threshold doesn't help the three that never wave: at 16 or 14 army pop they still send none, because the
+army never grows past 9 pop (seed 14), 7 (seed 18) or 9 (seed 23). On the two that wave it brings the first wave sooner,
+at a cost. D33 lowered the wave from 18 to 16 army pop by BUG-0982's rule, re-stated (below), so seed 8's first wave
+comes at 7:02 (7:32 at 18) and seed 7's at 8:05 (8:36 at 18). Since the sim's M6-S14 seed 8 is destroyed at 17:49 at 16
+where at 18 it stands, and at 14 seed 8 is destroyed at 16:21.
+
+The rule now picks 18; `cadre_rush` still ships 16 (BUG-1851, with D40's recommendation, keep 16 and re-state the
+rule). The measurement and the recommendation are under "Fast Age II against the raider rush" at the end of this page.
 
 ## Difficulty
 
@@ -552,56 +558,175 @@ number of waves), Age II, the defeat, and the largest army it had (read once a s
 
 | minArmyPop / minArmyCost | seed | waved at (waves) | Age II at | defeated at | peak army pop |
 | --- | --- | --- | --- | --- | --- |
-| 18 / 1,332 | 7 | 8:36 (4) | 8:13 | never | 57 |
+| 18 / 1,332 | 7 | 8:36 (4) | 8:13 | never | 56 |
 | 18 / 1,332 | 8 | 7:32 (4) | 8:35 | never | 29 |
 | 18 / 1,332 | 14 | never (0) | 8:23 | 11:17 | 9 |
-| 16 / 1,184 | 7 | 8:05 (3) | 8:13 | never | 49 |
+| 16 / 1,184 | 7 | 8:05 (3) | 8:13 | never | 48 |
 | 16 / 1,184 | 8 | 7:02 (1) | 8:14 | 17:49 | 19 |
 | 16 / 1,184 | 14 | never (0) | 8:23 | 11:17 | 9 |
-| 14 / 1,036 | 7 | 6:47 (4) | 8:13 | never | 65 |
+| 14 / 1,036 | 7 | 6:47 (4) | 8:13 | never | 66 |
 | 14 / 1,036 | 8 | 6:56 (1) | 8:15 | 16:21 | 17 |
 | 14 / 1,036 | 14 | never (0) | 8:23 | 11:17 | 9 |
 
-Re-printed 2026-11-26 for the sim's M6-S14 (docs/03 "Implementation (M6-S14)"; no data changed but `ai.minWorkers`).
-**The rule no longer picks the shipped 16 (BUG-1851, for the data track's re-measure after M6-S14):** at 16 pop seed 8
-now sends one wave (7:02) and is destroyed at 17:49, so 16 fails "no seed that stands at 20:00 at 18 is destroyed", as
-14 does (seed 8 destroyed at 16:21); the rule keeps 18. The prose below and its pin
-(`QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_MatchesTheThresholdTable`) and the report's pick
-(`Content/AiOpeningPairsReportTests.Bug0982_*`) are skipped with BUG-1851 until then; no number was tuned here. The D33
-table read: 18 pop 8:20 (4) / 9:59 (3) / never, Age II 8:13 / 8:41 / 8:52, seed 14 destroyed 11:21, peaks 55 / 21 / 9; 16
-pop 7:50 (4) / 7:48 (4), seed 8 standing, peaks 52 / 26; 14 pop 6:47 (5) / 7:18 (1), seed 8 destroyed 13:09, peaks 60 / 16.
+Re-printed 2026-11-28 by D40, measured on `bb17bf3b`. That commit has the game and sim files of `6db9701e`, the merge of
+the sim's M6-S15 (docs/03 "Implementation (M6-S15)"); no data changed. Against M6-S14's print (2026-11-26) only seed 7's
+peaks moved: 57, 49 and 65 at 18, 16 and 14 pop are now 56, 48 and 66. Every wave, Age II and defeat is as M6-S14 printed
+it. The D33 table (2026-11-17, the sim of M6-S12) read:
 
-Re-measured 2026-11-17 by D33 on the sim of M6-S12 (docs/03 "Implementation (M6-S12)"), before any D33 data change
-(the table sets `cadre_rush`'s wave itself, so the shipped number does not move it). Seeds 7 and 8 wave at every
-threshold and stand at 20:00 at 18 and 16 pop; at 14 pop seed 8 sends one wave (7:18) and is destroyed at 13:09. At
-every threshold seed 14 is destroyed at 11:21 without a wave, after its Age II (8:52), with a peak of 9 pop. Age II
-comes at the same time at 18 and 16 pop on every seed. The M6-S10 table (D-R39, 2026-11-15) read, at 18 pop: seed 7
-first wave 10:44 (4), Age II 8:24, peak 36; seed 8 9:01 (4), Age II 8:22, peak 30; seed 14 no wave, Age II 8:19,
-destroyed at 11:34, peak 13; at 14 pop seed 8 was destroyed at 19:28.
+- 18 pop: first waves 8:20 (4), 9:59 (3) and never; Age II 8:13, 8:41 and 8:52; seed 14 destroyed at 11:21; peaks 55, 21
+  and 9.
+- 16 pop: first waves 7:50 (4) and 7:48 (4); seed 8 standing; peaks 52 and 26.
+- 14 pop: first waves 6:47 (5) and 7:18 (1); seed 8 destroyed at 13:09; peaks 60 and 16.
 
-**The rule (the Producer's default for D-H6, re-stated by D33 under BUG-1524; the owner may revisit):** take the lowest
+**What the table says today.** At every threshold seed 14 is destroyed at 11:17 without a wave, after its Age II (8:23),
+with a peak of 9 pop. Seed 7 waves at every threshold and stands at 20:00. Seed 8 waves at every threshold and stands at
+20:00 at 18 pop. At 16 pop seed 8 sends one wave (7:02) and is destroyed at 17:49; at 14 pop it sends one wave (6:56) and
+is destroyed at 16:21. A lower threshold still brings both waving seeds' first wave sooner: at 16, seed 8's first wave
+comes at 7:02 (7:32 at 18) and seed 7's at 8:05 (8:36 at 18). Age II on no seed comes later than at 18.
+
+Earlier measurements:
+
+- **D33** (2026-11-17, the sim of M6-S12, before any D33 data change; the table sets `cadre_rush`'s wave itself, so the
+  shipped number does not move it). Seeds 7 and 8 waved at every threshold and stood at 20:00 at 18 and 16 pop. At 14 pop
+  seed 8 sent one wave (7:18) and was destroyed at 13:09. Seed 14 was destroyed at 11:21 at every threshold.
+- **M6-S10** (D-R39, 2026-11-15), at 18 pop. Seed 7: first wave 10:44 (4), Age II 8:24, peak 36. Seed 8: 9:01 (4), Age II
+  8:22, peak 30. Seed 14: no wave, Age II 8:19, destroyed at 11:34, peak 13. At 14 pop seed 8 was destroyed at 19:28.
+
+**The rule** (the Producer's default for D-H6, re-stated by D33 under BUG-1524; the owner may revisit): take the lowest
 threshold of 16 or less at which seed 8 waves, no seed that stands at 20:00 at 18 is destroyed, and Age II comes on
-every measured seed no more than 60 s later than at 18; else keep 18. D-H6's rule had only the first and the last
-test; since the sim's M6-S10 seed 8 waves at every threshold, so it picked 14, where seed 8 is destroyed. The
-re-stated rule picks 16: seeds 7 and 8 wave sooner (7:50 and 7:48, against 8:20 and 9:59 at 18) and both still
-stand, and Age II does not move. `cadre_rush` ships 16 army pop and 1,184 since D33 (2026-11-17), and its description
-says so. On seed 14 the army never reaches 14 pop, so no threshold in this range would send a wave. A fix there would
-have to be something other than this number, for example the sim-side "send what you have when the base is being
-lost" that BUG-0982's notes name (BUG-1010). That is a new mechanic, so it is not data.
+every measured seed no more than 60 s later than at 18; else keep 18.
+
+D-H6's rule had only the first and the last test. Since the sim's M6-S10 seed 8 waves at every threshold, so that rule
+picked 14, where seed 8 is destroyed. D33's re-stated rule picked 16 on the sim of M6-S12.
+
+**On today's table the rule picks 18:** at 16 and at 14 seed 8 is destroyed (17:49, 16:21), where at 18 it stands.
+`cadre_rush` ships 16 army pop and 1,184 since D33 (2026-11-17), and its description says so. D40 ships no game data
+(docs/01 2026-11-28 (b) (3)). So BUG-1851 stays open, named once in the tests as the allowance
+`AiOpeningPairsReportTests.Bug1851RuleAgainstFile` (the rule picks 18, the file ships 16). Three rows assert that pair
+exactly: the report row above, QA's five-seed row below, and the prose pin
+(`QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_MatchesTheThresholdTable`). If the rule's pick or the shipped
+value moves, they go red.
+
+On seed 14 the army never reaches 14 pop, so no threshold in this range would send a wave. A fix there would have to be
+something other than this number, for example the sim-side "send what you have when the base is being lost" that
+BUG-0982's notes name (BUG-1010). That is a new mechanic, so it is not data.
 
 QA's `QA/Content/DH6ThresholdQaTests` runs the same thresholds on the pairing's 4th and 5th seeds too (18 and 23), and
-the same rule over all five seeds (its printout, not pinned): at every threshold seed 18 sends no wave, never reaches
-Age II and is destroyed at 12:42 (peak 7 pop), and seed 23 sends no wave, reaches Age II at 8:11 and is destroyed at
-13:44 (peak 10). The rule over all five seeds picks 16. Re-measured 2026-11-15 on the sim's M6-S10: seed 18 was
-destroyed at 13:39 (peak 7) and seed 23 at 15:43 (Age II 8:18, peak 9), neither waving; on the sim's M5-H6
-(2026-11-09) seed 23 sent three waves at 18 pop and was destroyed at 18:49.
+the same rule over all five seeds. D40 re-measured it on `bb17bf3b`, and since D40 the row pins this sentence: at
+every threshold seed 18 sends no wave, never reaches Age II and is destroyed at 11:58 (peak 7 pop), and seed 23 sends no
+wave, reaches Age II at 8:22 and is destroyed at 13:16 (peak 9). The rule over all five seeds picks 18. So the two seeds
+read the same at 16 and at 18 pop. Earlier measurements of these two seeds:
+
+- D33, the sim of M6-S12: seed 18 destroyed at 12:42; seed 23 Age II 8:11, destroyed at 13:44, peak 10. The five-seed
+  rule picked 16.
+- M6-S10 (2026-11-15): seed 18 destroyed at 13:39 (peak 7); seed 23 destroyed at 15:43 (Age II 8:18, peak 9); neither
+  waved.
+- M5-H6 (2026-11-09): seed 23 sent three waves at 18 pop and was destroyed at 18:49.
+
+### What 16 and 18 cost on the `cadre_rush` pairings (BUG-1851, D40, 2026-11-28)
+
+The table is measured by `Content/AiOpeningPairsReportTests.Bug0982_CadreRushPairs_SixteenAgainstEighteen_Table`
+(Stress), which pins it cell for cell. It was measured on `bb17bf3b`. The setup:
+
+- Malazan `cadre_rush` against each Whirlwind opening, Normal against Normal on the menu's map, 20 minutes.
+- Each pairing's three smallest seeds in 1-500. The 1st seed is `Content/AiOpeningPairsReportTests`' pairing run; the 2nd
+  and 3rd are `QA/Content/D21OpeningsQaTests`'.
+- The same three waves as the table above: 18, 16 and 14 pop, each with `minArmyCost` the Age I mix's cost at that pop,
+  rounded down.
+- The shipped 16 plays the file as loaded. 18 and 14 set `attack` alone on a copy.
+- Each side's first wave (and number of waves), and its defeat.
+
+| minArmyPop / minArmyCost | Whirlwind opening | seed | Malazan first wave (waves) | Malazan defeated at | Whirlwind first wave (waves) | Whirlwind defeated at |
+| --- | --- | --- | --- | --- | --- | --- |
+| 18 / 1,332 | `standard` | 13 | 9:08 (3) | never | 7:01 (5) | never |
+| 18 / 1,332 | `standard` | 16 | 8:44 (4) | never | 6:28 (6) | never |
+| 18 / 1,332 | `standard` | 17 | 8:57 (2) | never | 6:20 (5) | never |
+| 18 / 1,332 | `raider_rush` | 7 | 8:36 (4) | never | 5:51 (5) | never |
+| 18 / 1,332 | `raider_rush` | 8 | 7:32 (4) | never | 4:54 (7) | never |
+| 18 / 1,332 | `raider_rush` | 14 | never (0) | 11:17 | 4:43 (2) | never |
+| 18 / 1,332 | `holy_war` | 20 | 9:11 (4) | never | 6:38 (6) | never |
+| 18 / 1,332 | `holy_war` | 24 | 10:34 (2) | 18:25 | 6:49 (5) | never |
+| 18 / 1,332 | `holy_war` | 27 | 10:14 (2) | never | 5:56 (4) | never |
+| 16 / 1,184 | `standard` | 13 | 7:44 (2) | never | 7:01 (2) | 17:03 |
+| 16 / 1,184 | `standard` | 16 | 7:10 (4) | never | 6:28 (6) | never |
+| 16 / 1,184 | `standard` | 17 | 8:03 (2) | never | 6:20 (3) | 16:52 |
+| 16 / 1,184 | `raider_rush` | 7 | 8:05 (3) | never | 5:51 (4) | never |
+| 16 / 1,184 | `raider_rush` | 8 | 7:02 (1) | 17:49 | 4:54 (5) | never |
+| 16 / 1,184 | `raider_rush` | 14 | never (0) | 11:17 | 4:43 (2) | never |
+| 16 / 1,184 | `holy_war` | 20 | 8:56 (5) | never | 6:38 (7) | never |
+| 16 / 1,184 | `holy_war` | 24 | 10:25 (4) | never | 6:49 (5) | never |
+| 16 / 1,184 | `holy_war` | 27 | 10:09 (3) | never | 5:56 (4) | never |
+| 14 / 1,036 | `standard` | 13 | 6:47 (5) | never | 7:01 (3) | never |
+| 14 / 1,036 | `standard` | 16 | 6:40 (4) | never | 6:28 (5) | never |
+| 14 / 1,036 | `standard` | 17 | 6:26 (3) | never | 6:20 (5) | never |
+| 14 / 1,036 | `raider_rush` | 7 | 6:47 (4) | never | 5:51 (3) | 19:27 |
+| 14 / 1,036 | `raider_rush` | 8 | 6:56 (1) | 16:21 | 4:54 (3) | never |
+| 14 / 1,036 | `raider_rush` | 14 | never (0) | 11:17 | 4:43 (2) | never |
+| 14 / 1,036 | `holy_war` | 20 | 7:02 (5) | never | 6:38 (6) | never |
+| 14 / 1,036 | `holy_war` | 24 | 7:18 (4) | 19:06 | 6:49 (5) | never |
+| 14 / 1,036 | `holy_war` | 27 | 9:10 (5) | never | 5:56 (6) | never |
+
+Over the nine seeds:
+
+| wave | Malazan sides that wave | Malazan waves | first wave, range | Malazan sides destroyed | Whirlwind sides destroyed |
+| --- | --- | --- | --- | --- | --- |
+| 18 / 1,332 | 8 of 9 | 25 | 7:32-10:34 | 2: `raider_rush` seed 14 (11:17), `holy_war` seed 24 (18:25) | 0 |
+| 16 / 1,184 (ships) | 8 of 9 | 24 | 7:02-10:25 | 2: `raider_rush` seeds 8 (17:49) and 14 (11:17) | 2: `standard` seeds 13 (17:03) and 17 (16:52) |
+| 14 / 1,036 | 8 of 9 | 31 | 6:26-9:10 | 3: `raider_rush` seeds 8 (16:21) and 14 (11:17), `holy_war` seed 24 (19:06) | 1: `raider_rush` seed 7 (19:27) |
+
+At 16, the first wave is sooner than at 18 on each of the 8 seeds that wave at both. The gain runs from 5 s (`holy_war`
+seed 27) to 94 s (`standard` seed 16). The 16 rows are the shipped file's matches: the same matches that
+`Content/AiOpeningPairsReportTests` (1st seeds) and `QA/Content/D21OpeningsQaTests` (2nd and 3rd) play, with the same
+waves and defeats.
+
+Two seeds go clearly better at one value than at the other:
+
+- `raider_rush` seed 8 is better at 18: 4 waves and standing at 20:00, against one wave and destroyed at 17:49 at 16.
+  This is the seed the rule reads.
+- `holy_war` seed 24 is better at 16: 4 waves and standing at 20:00, against 2 waves and destroyed at 18:25 at 18.
+
+At 16 the `standard` pairing's seeds 13 and 17 also end with the Whirlwind destroyed, which no 18 run does.
+
+**Recommendation (D40, for the owner's review; no data byte ships, docs/01 2026-11-28 (b) (3)): keep 16 and re-state
+the rule.**
+
+Today's rule reads the destroyed seeds of one pairing only, `raider_rush` 7, 8 and 14. On all nine `cadre_rush` pairing
+seeds, 16 loses as many Malazan sides as 18 does (2 each: `raider_rush` seed 8 at 16, `holy_war` seed 24 at 18). It also
+sends every first wave sooner and destroys the Whirlwind twice where 18 never does.
+
+The proposed re-statement: take the lowest threshold of 16 or less at which seed 8 waves, Age II comes on every seed of
+the threshold table no more than 60 s later than at 18, and no more Malazan sides are destroyed over the nine pairing
+seeds (the table above) than at 18; else keep 18. On today's tables it picks 16: 14 loses three sides, against two at
+18.
+
+If the owner adopts it, the three BUG-1851 rows assert the new rule's pick instead of the allowance, and BUG-1851
+closes with no data change.
+
+The other choice is to **ship the rule's pick, 18 / 1,332**, and its description's "16" back to "18", in a session
+where the match pins move. On the nine seeds that costs 5 to 94 s on every first wave and the two Whirlwind defeats. It
+gives back `raider_rush` seed 8 and loses `holy_war` seed 24.
+
+**Levers (rule 78).** Varied: `attack.minArmyPop` at 14, 16 and 18, with its `minArmyCost` (the Age I mix's cost at
+that pop, rounded down) and nothing else. Not varied:
+
+- `minArmyCost` on its own, and the values 15 and 17;
+- the opening's build order, compositions, `share` and description;
+- the other Malazan openings and the Whirlwind side;
+- the difficulty (Normal only);
+- the map (the menu's only);
+- the computer player's rules (`ai.*` in `rules.json`).
+
+Easy plays `standard` only, so `cadre_rush` is played on Normal and Hard. Hard was not measured.
 
 The same thing happens to `crossbow_push` (BUG-1010; D-H6's third seed per pairing, `QA/Content/D21OpeningsQaTests`, and
-QA's 4th and 5th, `QA/Content/DH6ThresholdQaTests`). Against `raider_rush` it sent no wave on 2 of the pairing's 5
-smallest seeds (5, 11, 19, 25, 38), seeds 19 and 25, at the 2026-11-15 re-count; today (2026-11-18, D34 and its QA, BUG-1640)
-both wave and seed 38 does not: seed 19's side sends its first wave at 6:46 (below), seed 25's at 6:50 (one wave;
-defeated at 18:15, tick 21,906), and seed 38's sends none (defeated at 13:10, tick 15,812, peak 9 pop). Seeds 5 and 11
-were not re-run, so the count is at least 1 of 5. Re-measured 2026-11-15 on the sim's M6-S10: seed 19's side was
+QA's 4th and 5th, `QA/Content/DH6ThresholdQaTests`). Against `raider_rush` it sends no wave on 1 of the pairing's 5
+smallest seeds (5, 11, 19, 25, 38). D40 re-ran all five on `bb17bf3b` (the computer player of the sim's M6-S15).
+Seed 38 sends no wave and is destroyed at 13:08 (tick 15,778, peak 9 pop). Seeds 5 and 11 wave from 6:05 and 5:27
+(6 and 5 waves) and stand at 20:00. Seed 19 waves from 7:53 (3 waves; peak 17 pop), never reaches Age II and is
+destroyed at 18:20 (tick 22,005). Seed 25 waves from 6:16 (5 waves; peak 57) and stands at 20:00. On D34's tree
+(2026-11-18, `0317e7e`, D34 and its QA, BUG-1640) seed 19's side waved from 6:46 and seed 25's from 6:50 (one wave;
+defeated at 18:15, tick 21,906). Seed 38's sent none then either (defeated at 13:10, tick 15,812, peak 9 pop). Seeds 5
+and 11 were not re-run then. At the 2026-11-15 re-count seeds 19 and 25 sent no wave. Re-measured 2026-11-15 on the sim's M6-S10: seed 19's side was
 defeated at 16:10 (tick 19,416) and seed 25's at 11:32 (tick 13,857), neither ever attacking. On the sim's M5-H6
 (2026-11-09) seed 19's side was beaten down but still standing at 20:00 and seed 25's was defeated at 12:22
 (tick 14,843; 12:33, tick 15,068, measured 2026-11-07). From the sim's M5-4d slice 2 (the AI rebuilds what it loses,
@@ -610,8 +735,9 @@ pop, no building and 502 gold (522 measured 2026-11-07; BUG-1116 / BUG-1119; doc
 2)"). So seed 19 was a named allowance (`QA/Content/D21OpeningsQaTests.KnownBeatenAlive`, pinned by
 `QA/Content/DR33QaTests`): its row passed while the side stood without a wave. Since M6-S10 the side no longer stands
 without one, and the row printed "the known case seed 19 player 0 now passes the rule: take it out of KnownBeatenAlive".
-Re-measured by D34 (2026-11-18): seed 19's side sends its first wave at 6:46 (6 waves by 20:00), reaches Age II at 11:31
-and stands at 20:00, so D34 took the entry out and `DR33QaTests` pins both lists empty. Neither seed is on a list now, so
+Re-measured by D34 (2026-11-18, on `0317e7e`): seed 19's side sent its first wave at 6:46 (6 waves by 20:00), reached
+Age II at 11:31 and stood at 20:00, so D34 took the entry out and `DR33QaTests` pins both lists empty (since the sim's
+M6-S14 the side is destroyed at 18:20 without Age II, the Age II table below). Neither seed is on a list now, so
 either row fails if its side is ever left standing at 20:00 without a wave.
 
 How the two seeds got here: before M5-4g seed 19 read a peak of 8 pop and 6 pop / cap 16 with 670 gold and 60 wood at
@@ -622,22 +748,30 @@ II; on seed 25 it peaked at 12 pop and was down to 1 pop at 20:00 (re-measured u
 (tick 15,084; 12:33 since slice 2), and D-R33 (2026-11-07) took both `KnownBeatenAlive` entries out (BUG-1110); slice 2
 put seed 19's back the same day, and D34 (2026-11-18) took it out again.
 
-Over the two openings, `raider_rush` beats the Malazans without a fight on at least 4 of 10 seeds (`cadre_rush` 3 of 5,
-seeds 14, 18 and 23, re-measured by D33, 2026-11-17, at 16 pop as at 18; `crossbow_push` seed 38, with seeds 5 and 11 not
-re-run: 2026-11-18, BUG-1640). It was 5 of 10 when re-counted 2026-11-15 on the sim's M6-S10 (`crossbow_push` 2 of 5,
-seeds 19 and 25; `cadre_rush`'s three seeds 14, 18 and 23, with seed 8 waving), and 6 of 10 before slice 2, when seed 23
-sent no wave either. `standard` sent a wave on each of its 9
-measured pairing seeds (3 Whirlwind openings x 3 seeds).
+Over these two openings, `raider_rush` beats the Malazans without a fight on 4 of 10 seeds. D40 counted them on
+`bb17bf3b`: `cadre_rush` 3 of 5 (seeds 14, 18 and 23, at 18, 16 and 14 pop alike) and `crossbow_push` 1 of 5 (seed 38).
+Earlier counts:
+
+- D33 / D34 (2026-11-17 / 18): at least 4 of 10, the same seeds, with `crossbow_push` seeds 5 and 11 not re-run.
+- M6-S10 (2026-11-15): 5 of 10. `crossbow_push` 2 of 5 (seeds 19 and 25); `cadre_rush` seeds 14, 18 and 23, with seed 8
+  waving.
+- Before slice 2: 6 of 10, when seed 23 sent no wave either.
+
+`standard` sends a wave on 8 of its 9 measured pairing seeds (3 Whirlwind openings x 3 seeds; the pairing runs and
+`QA/Content/D21OpeningsQaTests`, D40 on `bb17bf3b`). The ninth is `raider_rush` seed 2: its side sends no wave and is
+destroyed at 16:52, before its first wave was ever due (BUG-1856, since the sim's M6-S14; until then all 9 waved).
 
 ## Age II against the Whirlwind (M5-4g, 2026-10-26)
 
 When each Malazan side's Age II was in, Normal against Normal on the menu's map (12 forests, 8 mines), 20 minutes, for
 every Malazan opening against every Whirlwind opening on the pairing's three smallest seeds in 1-500, "never" if not in
 20 minutes, and the defeat if the side fell. The 1st seed is `Content/AiOpeningPairsReportTests`' run, the 2nd and 3rd
-`QA/Content/D21OpeningsQaTests`'; each run pins its cell here and on the Whirlwind page's twin table. Since the sim's
-M6-S10 (2026-11-15, the gather change) the Malazans reach Age II on 26 of the 27 sides; the one that doesn't is
-`crossbow_push` seed 19, BUG-1010's beaten side, now defeated at 16:10. Three sides fall: seed 19, `cadre_rush` seed 14
-at 11:34 (after its Age II, at 8:19) and `cadre_rush` seed 27 at 18:32. `crossbow_push` seed 32 reaches Age II at 13:01 and stands at 20:00 (since the sim's M6-S14; 15:01 under M6-S12 and D33, 12:21 under M6-S10 and M6-SH2). Before M6-S10 the count was 23 of 27: `standard` seed 2 and `cadre_rush` seed 14 were defeated
+`QA/Content/D21OpeningsQaTests`'; each run pins its cell here and on the Whirlwind page's twin table. Today's count
+(re-run by D40 on `bb17bf3b`, the sim of M6-S15, every cell as printed) is the last re-print paragraph under the table:
+23 of the 27 sides reach Age II and 7 fall. Under the sim's M6-S10 (2026-11-15, the gather change) the Malazans reached
+Age II on 26 of the 27 sides; the one that didn't was `crossbow_push` seed 19, BUG-1010's beaten side, then defeated at
+16:10. Three sides fell then: seed 19, `cadre_rush` seed 14 at 11:34 (after its Age II, at 8:19) and `cadre_rush` seed 27
+at 18:32. `crossbow_push` seed 32 reaches Age II at 13:01 and stands at 20:00 (since the sim's M6-S14; 15:01 under M6-S12 and D33, 12:21 under M6-S10 and M6-SH2). Before M6-S10 the count was 23 of 27: `standard` seed 2 and `cadre_rush` seed 14 were defeated
 first, seed 19 stood at 20:00 without Age II, and `crossbow_push` seed 32 was defeated at 17:12 (16:54 before the sim's
 M5-9a). Under M5-4g alone seed 32 stood at 20:00 (3 pop, no pop building left; 794 gold and 5 wood in hand; docs/03
 "Implementation (M5-4g)") until M5-4d's hunt (the AI hunts the last units once it knows no enemy building) finished it,
@@ -685,7 +819,9 @@ Age II at 8:52). `cadre_rush` against `holy_war` seed 27 now stands at 20:00 (Ag
 M6-S10, M6-SH2 and M6-S12 runs.
 
 
-Re-printed 2026-11-26 for the sim's M6-S14 (the AI-play session: the hunt's resume, the worker floor, the rally search's memory, the blind re-scout's count, the rally point's memory; docs/03 "Implementation (M6-S14)"; cells moved on every seed): 23 of the 27 Malazan sides reach Age II; the four that don't: `standard` against `raider_rush` seed 2 (defeated 16:27); `standard` against `raider_rush` seed 10 (defeated 12:38); `crossbow_push` against `raider_rush` seed 19 (defeated 18:20); `crossbow_push` against `holy_war` seed 71 (defeated 17:28). 7 sides fall: `standard` against `raider_rush` seed 2 (16:27); `standard` against `raider_rush` seed 10 (12:38); `standard` against `raider_rush` seed 21 (16:28, after its Age II at 8:14); `crossbow_push` against `raider_rush` seed 19 (18:20); `crossbow_push` against `holy_war` seed 71 (17:28); `cadre_rush` against `raider_rush` seed 8 (17:49, after its Age II at 8:14); `cadre_rush` against `raider_rush` seed 14 (11:17, after its Age II at 8:23). The paragraphs above describe the M6-S10, M6-SH2, M6-S12 and D33 runs. The old cells (D33): `standard` v `standard` seeds 1 / 22 / 26 10:19 / 15:25 / 11:16, `standard` v `raider_rush` seed 2 13:07, `crossbow_push` v `standard` seed 9 11:23, `crossbow_push` v `raider_rush` seed 5 9:50, `crossbow_push` v `holy_war` seed 12 11:20, `standard` v `raider_rush` seed 21 8:14, `standard` v `holy_war` seeds 4 / 6 11:24 / 11:01, `crossbow_push` v `standard` seeds 32 / 37 15:01 / 9:52, `crossbow_push` v `raider_rush` seed 19 11:31, `crossbow_push` v `holy_war` seed 71 never (defeated 17:49), `cadre_rush` v `raider_rush` seeds 8 / 14 8:41 / 8:52 (defeated 11:21), `cadre_rush` v `holy_war` seeds 24 / 27 8:26 / 8:42.
+Re-printed 2026-11-26 for the sim's M6-S14 (the AI-play session: the hunt's resume, the worker floor, the rally search's memory, the blind re-scout's count, the rally point's memory; docs/03 "Implementation (M6-S14)"; cells moved on every seed): 23 of the 27 Malazan sides reach Age II; the four that don't: `standard` against `raider_rush` seed 2 (defeated 16:27 under M6-S14, 16:52 since M6-S15: the next paragraph); `standard` against `raider_rush` seed 10 (defeated 12:38); `crossbow_push` against `raider_rush` seed 19 (defeated 18:20); `crossbow_push` against `holy_war` seed 71 (defeated 17:28). 7 sides fall: `standard` against `raider_rush` seed 2 (16:27 then, 16:52 since M6-S15); `standard` against `raider_rush` seed 10 (12:38); `standard` against `raider_rush` seed 21 (16:28, after its Age II at 8:14); `crossbow_push` against `raider_rush` seed 19 (18:20); `crossbow_push` against `holy_war` seed 71 (17:28); `cadre_rush` against `raider_rush` seed 8 (17:49, after its Age II at 8:14); `cadre_rush` against `raider_rush` seed 14 (11:17, after its Age II at 8:23). The paragraphs above describe the M6-S10, M6-SH2, M6-S12 and D33 runs. The old cells (D33): `standard` v `standard` seeds 1 / 22 / 26 10:19 / 15:25 / 11:16, `standard` v `raider_rush` seed 2 13:07, `crossbow_push` v `standard` seed 9 11:23, `crossbow_push` v `raider_rush` seed 5 9:50, `crossbow_push` v `holy_war` seed 12 11:20, `standard` v `raider_rush` seed 21 8:14, `standard` v `holy_war` seeds 4 / 6 11:24 / 11:01, `crossbow_push` v `standard` seeds 32 / 37 15:01 / 9:52, `crossbow_push` v `raider_rush` seed 19 11:31, `crossbow_push` v `holy_war` seed 71 never (defeated 17:49), `cadre_rush` v `raider_rush` seeds 8 / 14 8:41 / 8:52 (defeated 11:21), `cadre_rush` v `holy_war` seeds 24 / 27 8:26 / 8:42.
+
+Re-printed 2026-11-27 for the sim's M6-S15 (docs/03 "Implementation (M6-S15)"): one cell moved, `standard` against `raider_rush` seed 2, defeated at 16:52 (was 16:27); its side still sends no wave and never reaches Age II (BUG-1856). Re-run by D40 (2026-11-28, on `bb17bf3b`; the pairing runs and `QA/Content/D21OpeningsQaTests`' two seeds): every cell as printed, so today 23 of the 27 Malazan sides reach Age II and 7 fall, as the paragraph above lists with seed 2 at 16:52.
 
 ## Questions for the Producer (D-R39, 2026-11-15)
 

@@ -100,6 +100,8 @@ public class AiOpeningPairsVerdictTests
         // M6-S14 (the pin move, BUG-1856): the one measured case is standard v raider_rush seed 2's Malazan side, defeated at
         // 16:27 with its first wave never due (AiOpeningPairsReportTests' row (0, 1)). Was empty since M6-SH2, when the
         // earlier case went (Content/HolyWarFirstWaveReportTests: 0 of 9 runs; was { (0, 2, 3, 1) }).
+        // D40 (2026-11-28, on bb17bf3b, the sim of M6-S15; BUG-1856 re-stated, kept): the side still sends no wave and is
+        // defeated at 16:52 (633 thinks defending), so the entry stays, agreeing with AiOpeningPairsReportTests' comment.
         Assert.Equal(new[] { (0, 1, 2UL, 0) }, AiOpeningPairsReportTests.DefeatedBeforeDue);
         Assert.Equal(2UL, AiOpeningSeeds.SmallestPair(0, 1));
         Assert.Equal(3UL, AiOpeningSeeds.SmallestPair(0, 2));

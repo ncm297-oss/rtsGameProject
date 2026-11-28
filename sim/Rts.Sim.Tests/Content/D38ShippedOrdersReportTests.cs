@@ -9,9 +9,11 @@ namespace Rts.Sim.Tests.Content;
 /// playing the list of its difficulty), on D34's row as D37 measured them (<see cref="D34TeblorStepOrderReportTests.Play"/>:
 /// the Teblor against the Malazan on seat 0 and the Whirlwind on seat 1, the same difficulty on both seats, four maps,
 /// seeds 1-8, to 15:00; 64 seats a difficulty). Each difficulty's seven figures (defeated / 2nd Longhouse / Shaman /
-/// Breaker / Destrier Rider / War-dog / Anointing) must equal D37's row for that difficulty's order, read from teblor.md's
-/// D37 table (never typed here): K9KC10S on Easy, M1RS on Normal, QRD1 on Hard. A sim change that moves Teblor play moves
-/// these rows; the data task after it re-measures them (rule 41). <c>D38_DIFFS</c> (default all three), <c>D38_THREADS</c>
+/// Breaker / Destrier Rider / War-dog / Anointing) must equal that difficulty's row of teblor.md's latest measured table,
+/// read from the page (never typed here): K9KC10S on Easy, M1RS on Normal, QRD1 on Hard. Until the sim's M6-S14 that was
+/// D37's table; since D40 (BUG-1853) it is "The unit mix, re-measured (BUG-1853, D40, 2026-11-28)", whose rows carry the
+/// commit they were measured on. A sim change that moves Teblor play moves these rows; the data task after it
+/// re-measures them and writes a new dated table (rule 41). <c>D38_DIFFS</c> (default all three), <c>D38_THREADS</c>
 /// (default and cap 6) narrow a run; a run on fewer seeds is not possible (the comparison is the full row).
 /// </summary>
 [Trait("Category", "Stress")]
@@ -25,25 +27,45 @@ public class D38ShippedOrdersReportTests(ITestOutputHelper output)
         _ => D37TeblorNormalOrderReportTests.HardOrder,
     };
 
-    /// <summary>D37's row of <paramref name="x"/>'s order on teblor.md ("The unit mix, per difficulty (BUG-1612, D37, ...)"), its seven figures.</summary>
-    internal static string D37Row(AiDifficulty x)
+    /// <summary>D40's section on teblor.md: the 21 figures re-measured on the computer player of the sim's M6-S15 (BUG-1853).</summary>
+    internal const string MeasuredSection = "## The unit mix, re-measured (BUG-1853, D40, 2026-11-28)";
+
+    /// <summary>The first table of <see cref="MeasuredSection"/>'s header: one row a difficulty, the commit measured on, the seven figures.</summary>
+    internal static readonly string[] MeasuredHeader =
+        { "difficulty", "order", "measured on", "defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing", "D38's row (7b05cd6)", "bar", "figures missed" };
+
+    /// <summary>
+    /// D40 (BUG-1853): <paramref name="x"/>'s row of teblor.md's re-measured table (<see cref="MeasuredSection"/>): its
+    /// seven figures, and in <paramref name="commit"/> the commit they were measured on. The row's order must be the one
+    /// <see cref="OrderOf"/> names for the difficulty.
+    /// </summary>
+    internal static string MeasuredRow(AiDifficulty x, out string commit)
     {
         string[] lines = PageTables.FactionLines("teblor");
-        int h = PageTables.HeadingStartingWith(lines, "## The unit mix, per difficulty (BUG-1612, D37");
-        Assert.True(h >= 0, "teblor.md has no D37 unit-mix section");
-        foreach (List<string> table in PageTables.TablesInSection(lines, h))
-            foreach (string row in table.Skip(2))
-            {
-                string[] c = PageTables.Cells(row);
-                string name = c[0].Replace("**", "").Split(' ')[0];
-                if (name == OrderOf(x) && c[1] == x.ToString()) return c[2];
-            }
-        Assert.Fail($"teblor.md's D37 table has no {OrderOf(x)} {x} row");
+        int h = PageTables.Heading(lines, MeasuredSection, "teblor.md");
+        List<List<string>> tables = PageTables.TablesInSection(lines, h);
+        Assert.True(tables.Count > 0, $"teblor.md '{MeasuredSection}' has no table");
+        Assert.Equal(MeasuredHeader, PageTables.Cells(tables[0][0]));
+        foreach (string row in tables[0].Skip(2))
+        {
+            string[] c = PageTables.Cells(row, stripBackticks: true);
+            if (c[0] != x.ToString()) continue;
+            Assert.Equal(OrderOf(x), c[1]);
+            Assert.Matches("^[0-9a-f]{8}$", c[2]);
+            commit = c[2];
+            return c[3];
+        }
+        Assert.Fail($"teblor.md '{MeasuredSection}' has no {x} row");
+        commit = "";
         return "";
     }
 
-    [Fact(Skip = "BUG-1853: re-measured by the data track after M6-S14")]
-    public void ShippedFile_SixtyFourSeats_EqualD37sRows_Report()
+    /// <summary>
+    /// The 64-seat rows of the shipped file equal teblor.md's re-measured table (D40, BUG-1853; was D37's table until the
+    /// sim's M6-S14 moved Teblor play, skipped with BUG-1853 from M6-S14 to D40).
+    /// </summary>
+    [Fact]
+    public void ShippedFile_SixtyFourSeats_EqualTheMeasuredTable_Report()
     {
         string? only = Environment.GetEnvironmentVariable("D38_DIFFS");
         AiDifficulty[] diffs = only is { Length: > 0 } ? only.Split(',').Select(Enum.Parse<AiDifficulty>).ToArray() : Enum.GetValues<AiDifficulty>();
@@ -67,16 +89,17 @@ public class D38ShippedOrdersReportTests(ITestOutputHelper output)
         });
         Assert.True(errors.IsEmpty, string.Join("\n", errors));
         output.WriteLine($"D38: the shipped file ({data.ContentHash():X16}), {jobs.Count} matches to 15:00 in {clock.Elapsed.TotalSeconds:0} s on {threads} threads, seeds 1-8 (64 seats a difficulty)");
-        output.WriteLine("| difficulty | order | defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing | D37's row | equal |");
+        output.WriteLine("| difficulty | order | defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing | the page's row (commit) | equal |");
         var differ = new List<string>();
         foreach (AiDifficulty x in diffs)
         {
             var g = rows.Where(r => r.Diff == x).ToList();
+            Assert.Equal(64, g.Count);
             string row = $"{g.Count(r => r.DefeatedAt >= 0)} / {g.Count(r => r.HallAt >= 0)} / {g.Count(r => r.Fielded[1])} / {g.Count(r => r.Fielded[2])} / "
                 + $"{g.Count(r => r.Fielded[3])} / {g.Count(r => r.Fielded[4])} / {g.Count(r => r.AnointedAt >= 0)}";
-            string d37 = D37Row(x);
-            output.WriteLine($"| {x} | {OrderOf(x)} | {row} | {d37} | {(row == d37 ? "yes" : "NO")} |");
-            if (row != d37) differ.Add($"{x} ({OrderOf(x)}): shipped {row}, D37 {d37}");
+            string page = MeasuredRow(x, out string commit);
+            output.WriteLine($"| {x} | {OrderOf(x)} | {row} | {page} ({commit}) | {(row == page ? "yes" : "NO")} |");
+            if (row != page) differ.Add($"{x} ({OrderOf(x)}): shipped {row}, the page {page} (measured on {commit})");
         }
         output.WriteLine("Per map (defeated / Shaman / Breaker / Rider / War-dog / Anointing, 16 seats a map):");
         foreach (AiDifficulty x in diffs)
@@ -85,6 +108,6 @@ public class D38ShippedOrdersReportTests(ITestOutputHelper output)
                 var g = rows.Where(r => r.Diff == x && r.Map == mp).ToList();
                 return $"{mp} {g.Count(r => r.DefeatedAt >= 0)}/{g.Count(r => r.Fielded[1])}/{g.Count(r => r.Fielded[2])}/{g.Count(r => r.Fielded[3])}/{g.Count(r => r.Fielded[4])}/{g.Count(r => r.AnointedAt >= 0)}";
             })) + " |");
-        Assert.True(differ.Count == 0, "the shipped file's rows differ from D37's: " + string.Join("; ", differ));
+        Assert.True(differ.Count == 0, "the shipped file's rows differ from teblor.md's re-measured table: " + string.Join("; ", differ));
     }
 }

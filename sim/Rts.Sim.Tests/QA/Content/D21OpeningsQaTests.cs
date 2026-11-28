@@ -10,7 +10,8 @@ namespace Rts.Sim.Tests.QA.Content;
 /// from the shipped files: every opening can actually field its own army mix (a trainer for every unit stands in the order,
 /// an Age I unit needs no Age II), every research step has a Forge built in the same order, the wave's cost is what the
 /// Age I mix costs at that pop (a wave that can't be reached never leaves), the player-facing description quotes the
-/// opening's own wave pop, names don't collide with a building's name, and Easy stays on opening 0.
+/// opening's own wave pop, names don't collide with a building's name, and Easy stays on opening 0. D40 (BUG-1840 item 3):
+/// the step checks read the list each difficulty's seat plays (<see cref="AiOpening.BuildOrderFor"/>), not <c>buildOrder</c>.
 /// The Stress rows replay every Malazan x Whirlwind pairing on its second- and third-smallest seeds (the report uses the
 /// smallest; the third is D-H6's).
 /// </summary>
@@ -34,6 +35,16 @@ public class D21OpeningsQaTests
     }
 
     private static AiOpening Opening(string faction, int index) => TestSim.Data.Ai[TestSim.Data.FindFaction(faction)].Openings[index];
+
+    /// <summary>
+    /// D40 (BUG-1840 item 3): what a seat of each difficulty plays of <paramref name="o"/> (<see cref="AiOpening.BuildOrderFor"/>,
+    /// the list <c>AiPlayer</c> resolves), never <c>buildOrder</c> alone: the Teblor <c>standard</c> ships <c>easy</c> and
+    /// <c>hard</c> entries since D38, so a check on <c>buildOrder</c> alone skips two of the lists seats play.
+    /// </summary>
+    private static IEnumerable<(AiDifficulty Difficulty, System.Collections.Immutable.ImmutableArray<AiStep> Steps)> SeatLists(AiOpening o)
+    {
+        foreach (AiDifficulty x in Enum.GetValues<AiDifficulty>()) yield return (x, o.BuildOrderFor(x));
+    }
 
     [Theory]
     [MemberData(nameof(ContentFactions.Theory), MemberType = typeof(ContentFactions))]
@@ -69,11 +80,21 @@ public class D21OpeningsQaTests
         GameData d = TestSim.Data;
         int f = d.FindFaction(faction);
         AiOpening o = Opening(faction, index);
-        var built = new HashSet<int>();
-        foreach (AiStep s in o.BuildOrder)
-            if (s.Action == AiStepAction.Build) built.Add(s.Target);
         int ageTwo = Array.FindIndex(d.Techs.ToArray(), t => t.Key == "age_ii");
         Assert.True(ageTwo >= 0);
+        foreach ((AiDifficulty x, var steps) in SeatLists(o))
+        {
+            var built = new HashSet<int>();
+            foreach (AiStep s in steps)
+                if (s.Action == AiStepAction.Build) built.Add(s.Target);
+            CompositionsFit(d, f, o, x, built, ageTwo);
+        }
+    }
+
+    /// <summary>The composition check on one seat's list (<paramref name="built"/>: the buildings its steps place).</summary>
+    private static void CompositionsFit(GameData d, int f, AiOpening o, AiDifficulty x, HashSet<int> built, int ageTwo)
+    {
+        string faction = d.Factions[f].Key;
         foreach (AiComposition c in o.Compositions)
         {
             Assert.NotEmpty(c.Units);
@@ -84,7 +105,7 @@ public class D21OpeningsQaTests
                 Assert.NotEqual(UnitSlot.Worker, def.Slot);
                 BuildingDef trainer = d.Buildings[def.TrainedAtTypeId];
                 Assert.True(trainer.Slot == BuildingSlot.TownHall || built.Contains(trainer.Id),
-                    $"{faction} {o.Id} age {c.Age}: {def.Key} trains at {trainer.Key}, which the opening never builds");
+                    $"{faction} {o.Id} age {c.Age}: {def.Key} trains at {trainer.Key}, which the {x} seat's list never builds");
                 if (c.Age == 1)
                 {
                     Assert.DoesNotContain(ageTwo, def.RequiresTechs);
@@ -101,14 +122,20 @@ public class D21OpeningsQaTests
     {
         GameData d = TestSim.Data;
         AiOpening o = Opening(faction, index);
+        foreach ((AiDifficulty x, var steps) in SeatLists(o)) RequirementsStandEarlier(d, faction, o, x, steps);
+    }
+
+    /// <summary>The requirement check on one seat's list.</summary>
+    private static void RequirementsStandEarlier(GameData d, string faction, AiOpening o, AiDifficulty x, System.Collections.Immutable.ImmutableArray<AiStep> steps)
+    {
         var buildings = new HashSet<int>();
         var techs = new HashSet<int>();
         foreach (BuildingDef b in d.Buildings)
             if (b.Faction == d.FindFaction(faction) && b.Slot == BuildingSlot.TownHall) buildings.Add(b.Id);
-        for (int i = 0; i < o.BuildOrder.Length; i++)
+        for (int i = 0; i < steps.Length; i++)
         {
-            AiStep s = o.BuildOrder[i];
-            string at = $"{faction} {o.Id} step {i + 1} ({s.TargetKey})";
+            AiStep s = steps[i];
+            string at = $"{faction} {o.Id} ({x} seat's list) step {i + 1} ({s.TargetKey})";
             if (s.Action == AiStepAction.Build)
             {
                 foreach (int t in d.Buildings[s.Target].RequiresTechs) Assert.True(techs.Contains(t), $"{at}: needs {d.Techs[t].Key}, not researched earlier");
@@ -136,23 +163,46 @@ public class D21OpeningsQaTests
         GameData d = TestSim.Data;
         int f = d.FindFaction(faction);
         AiOpening o = Opening(faction, index);
-        Assert.InRange(o.BuildOrder.Length, 1, 40);
-        Assert.Equal(1, o.BuildOrder.Count(s => s.Action == AiStepAction.Expand));
         BuildingDef house = d.Buildings.Single(b => b.Faction == f && b.Slot == BuildingSlot.House);
         BuildingDef hall = d.Buildings.Single(b => b.Faction == f && b.Slot == BuildingSlot.TownHall);
-        int houses = o.BuildOrder.Count(s => s.Action == AiStepAction.Build && s.Target == house.Id);
-        int capHalf = hall.HalfPopProvided + houses * house.HalfPopProvided;
-        _out.WriteLine($"{faction} {o.Id}: {houses} houses, cap from the hall and houses {capHalf / 2.0} of {d.Rules.HalfPopCap / 2.0}");
-        Assert.True(capHalf >= d.Rules.HalfPopCap, $"{faction} {o.Id}: houses reach only {capHalf / 2.0} pop");
-        Assert.True(houses <= 12, $"{faction} {o.Id}: {houses} house steps");
-        // Every pop-triggered house is due before the cap it leads to: a house at pop p is due while the cap is above p.
-        int cap = hall.HalfPopProvided;
-        foreach (AiStep s in o.BuildOrder)
+        foreach ((AiDifficulty x, var steps) in SeatLists(o))
         {
-            if (s.Action != AiStepAction.Build || s.Target != house.Id || s.Trigger != AiStepTrigger.Pop) continue;
-            Assert.True(s.At <= cap,$"{faction} {o.Id}: a house at pop {s.At / 2.0} can't come due with the cap at {cap / 2.0}");
-            cap += house.HalfPopProvided;
+            string who = $"{faction} {o.Id} ({x} seat's list)";
+            Assert.InRange(steps.Length, 1, 40);
+            Assert.True(steps.Count(s => s.Action == AiStepAction.Expand) == 1, $"{who}: {steps.Count(s => s.Action == AiStepAction.Expand)} expand steps");
+            int houses = steps.Count(s => s.Action == AiStepAction.Build && s.Target == house.Id);
+            int capHalf = hall.HalfPopProvided + houses * house.HalfPopProvided;
+            _out.WriteLine($"{who}: {houses} houses, cap from the hall and houses {capHalf / 2.0} of {d.Rules.HalfPopCap / 2.0}");
+            Assert.True(capHalf >= d.Rules.HalfPopCap, $"{who}: houses reach only {capHalf / 2.0} pop");
+            Assert.True(houses <= 12, $"{who}: {houses} house steps");
+            // Every pop-triggered house is due before the cap it leads to: a house at pop p is due while the cap is above p.
+            int cap = hall.HalfPopProvided;
+            foreach (AiStep s in steps)
+            {
+                if (s.Action != AiStepAction.Build || s.Target != house.Id || s.Trigger != AiStepTrigger.Pop) continue;
+                Assert.True(s.At <= cap, $"{who}: a house at pop {s.At / 2.0} can't come due with the cap at {cap / 2.0}");
+                cap += house.HalfPopProvided;
+            }
         }
+    }
+
+    /// <summary>
+    /// D40 (BUG-1840 item 3): the static checks above read every list a seat plays: each shipped opening's
+    /// <c>buildOrders</c> entries are among <see cref="SeatLists"/>, and the Teblor <c>standard</c> (entries for Easy and
+    /// Hard since D38) gives three different lists, so a check that went back to <c>buildOrder</c> alone would miss two.
+    /// </summary>
+    [Fact]
+    public void SeatLists_HoldEveryEntry_TheTeblorStandardsThree()
+    {
+        foreach (string faction in Factions)
+            foreach (AiOpening o in TestSim.Data.Ai[TestSim.Data.FindFaction(faction)].Openings)
+            {
+                var lists = SeatLists(o).Select(l => l.Steps).ToList();
+                foreach (var entry in o.BuildOrders)
+                    if (entry.Length > 0) Assert.True(lists.Any(l => l == entry), $"{faction} {o.Id}: a buildOrders entry no seat's list reads");
+            }
+        AiOpening teblor = Opening("teblor", 0);
+        Assert.Equal(3, SeatLists(teblor).Select(l => l.Steps).Distinct().Count());
     }
 
     /// <summary>

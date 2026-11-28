@@ -5,7 +5,7 @@ namespace Rts.Sim.Tests.QA.Content;
 /// <summary>
 /// QA for D-H11 (session 2026-11-27-0817, tier light): <see cref="UnitLimitText.Stated"/> on awkward sentences the
 /// developer's rows do not carry (a limit of 1, a limit and a volley in one sentence, the unit's name beside a target
-/// count, a number written as a word). Rows that read a target count as a limit are skipped with BUG-1920.
+/// count, a number written as a word). Rows that read a target count as a limit were skipped with BUG-1920 until D40.
 /// </summary>
 public class DH11LimitReaderQaTests
 {
@@ -45,8 +45,12 @@ public class DH11LimitReaderQaTests
         Assert.Empty(Read("No more than seven can live at once."));
     }
 
-    /// <summary>BUG-1920: a target count whose noun is followed by an alive word, or "alive" later in a linked clause, reads as a unit limit.</summary>
-    [Theory(Skip = "BUG-1920: UnitLimitText reads a target count followed by 'living' / 'remain alive' / a later 'alive' as a unit limit")]
+    /// <summary>
+    /// BUG-1920: a target count whose noun is followed by an alive word, or "alive" later in a linked clause, read as a unit
+    /// limit until D40 (2026-11-28; skipped from D-H11 to D40). Now none: another noun counts the unit only as the subject of
+    /// the verb "live", and after linking words the alive word must come next.
+    /// </summary>
+    [Theory]
     [InlineData("Bites up to 3 foes living nearby.")]
     [InlineData("Heals up to 3 allies living nearby.")]
     [InlineData("At most 2 enemies remain alive after its bite.")]

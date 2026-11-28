@@ -8,8 +8,9 @@ namespace Rts.Sim.Tests.Content;
 /// D39: a unit's limit (M8-4, <c>units.json</c> <c>maxAlive</c>, docs/03 "Implementation (M8-4)") in its description, read
 /// both ways as D35's <see cref="UnitHitBonusText"/> reads the hit bonuses. A number after limit words ("at most", "no more
 /// than", "never more than", "up to", "a maximum of", "limited to", "capped at") that counts how many of the unit are alive
-/// (D-H11, BUG-1880: the number then "alive" / "live" / "living"; "of them" or the unit's own name then one of those or
-/// "at once"; another noun then said to live. Never a count of targets or projectiles: see <see cref="Stated"/>) is the
+/// (D-H11, BUG-1880: the number then "alive" / "live" / "living", or linking words then one of those; "of them" or the
+/// unit's own name then one of those or "at once"; another noun as the subject of "live". Never a count of targets or
+/// projectiles: see <see cref="Stated"/>; D40 closed BUG-1920's two readings) is the
 /// unit limit: it must be the unit's <c>maxAlive</c>, and a unit with no <c>maxAlive</c> must state none. A unit with a <c>maxAlive</c> must state it. A number followed by a percent, metres or
 /// seconds is never a limit ("up to 30%"), and a count written in words ("three at a time") is not read. Problems read
 /// <c>&lt;unit id&gt; description maxAlive: ...</c>.
@@ -37,6 +38,10 @@ public static class UnitLimitText
     private static readonly HashSet<string> Linking = new(StringComparer.OrdinalIgnoreCase)
         { "can", "may", "might", "could", "will", "would", "shall", "ever", "be", "are", "is", "stay", "remain" };
 
+    /// <summary>D40 (BUG-1920): the linking words that may stand between another noun and its verb "live" ("7 Hounds can live", "7 Hounds may ever live").</summary>
+    private static readonly HashSet<string> Modal = new(StringComparer.OrdinalIgnoreCase)
+        { "can", "may", "might", "could", "will", "would", "shall", "ever" };
+
     /// <summary>Words after a count that are not a counted noun ("at most 6 alive on the field", "up to 3 at once").</summary>
     private static readonly HashSet<string> Prepositions = new(StringComparer.OrdinalIgnoreCase)
         { "on", "in", "at", "within", "from", "near", "across", "around", "for", "during", "while", "and", "or", "but", "per", "of", "there", "here", "to", "beside", "inside" };
@@ -50,11 +55,13 @@ public static class UnitLimitText
     /// </summary>
     /// <remarks>
     /// D-H11 (BUG-1880): what follows the number in its clause decides whether it counts the unit. The number counts the
-    /// unit when it is followed by (after any "alive" / "living") nothing or a linking word and then an alive word ("No more
-    /// than 7 can live at once", "Never more than 7 alive"), by "of them" or the unit's own name (up to its head noun) with
-    /// an alive word or "at once" in the clause ("at most 7 War-dogs at once", "up to 7 of them alive"), or by any other noun that
-    /// is then said to live ("No more than 7 Hounds live at once"). Any other noun is a count of targets or projectiles
-    /// ("Strikes up to 3 foes at once", "at most 2 alive targets at once"), and a bare "at once" is not a limit.
+    /// unit when it is followed by an alive word, or by linking words and then an alive word ("No more than 7 can live at
+    /// once", "Never more than 7 alive"; D40, BUG-1920: the alive word right after the linking words, not later in the
+    /// clause), or by "of them" or the unit's own name (up to its head noun) with an alive word or "at once" in the clause
+    /// ("at most 7 War-dogs at once", "up to 7 of them alive"), or by any other noun that is the subject of the verb "live"
+    /// ("No more than 7 Hounds live at once", "7 Hounds can live"; D40: only the verb, after modal words). Any other noun is
+    /// a count of targets or projectiles ("Strikes up to 3 foes at once", "at most 2 alive targets at once", D40: "up to 3
+    /// foes living nearby", "at most 2 enemies remain alive"), and a bare "at once" is not a limit.
     /// </remarks>
     public static List<(int Limit, string Token)> Stated(string text, string? unitName = null)
     {
@@ -73,18 +80,30 @@ public static class UnitLimitText
         bool alive = false;
         while (i < words.Length && AliveWords.IsMatch(words[i]) && !words[i].Equals("live", StringComparison.OrdinalIgnoreCase)) { alive = true; i++; }
         bool aliveAfter = AliveWords.IsMatch(string.Join(" ", words.Skip(i)));
-        if (i == words.Length || Linking.Contains(words[i]) || words[i].Equals("live", StringComparison.OrdinalIgnoreCase))
-            return alive || aliveAfter; // the number is the subject: "7 can live", "7 alive"
+        // The number is the subject: "7 alive", "7 live", "7 can live", "7 may be alive". D40 (BUG-1920): after linking words
+        // the next word must be the alive word; an alive word later in the clause ("3 are hit at once while it is alive")
+        // speaks of something else.
+        if (i == words.Length) return alive;
+        if (words[i].Equals("live", StringComparison.OrdinalIgnoreCase)) return true;
+        if (Linking.Contains(words[i]))
+        {
+            int k = i;
+            while (k < words.Length && Linking.Contains(words[k])) k++;
+            return alive || k < words.Length && AliveWords.IsMatch(words[k]);
+        }
         if (words[i].Equals("of", StringComparison.OrdinalIgnoreCase) && i + 1 < words.Length && words[i + 1].Equals("them", StringComparison.OrdinalIgnoreCase)
             || NamesTheUnit(words, i, unitName))
             return alive || aliveAfter || AtOnce.IsMatch(rest);
         // A preposition: the number stood alone ("at most 6 alive on the field"); only an "alive" right after it counts,
         // so "up to 3 at once while alive" is not a limit.
         if (Prepositions.Contains(words[i])) return alive;
-        // Another noun: a count of the unit only when that noun is then said to live ("7 Hounds can live").
+        // Another noun: a count of the unit only when that noun is the subject of the verb "live", after modal words only
+        // ("7 Hounds live at once", "7 Hounds can live"). D40 (BUG-1920): a noun followed by "living" or by "remain alive" /
+        // "are alive" is a count of targets ("3 foes living nearby", "2 enemies remain alive after its bite"). The stand-in
+        // rows read the Hound's "Hounds" on the War-dog, so another noun is not refused for not being the unit's name.
         int j = i + 1;
-        while (j < words.Length && Linking.Contains(words[j])) j++;
-        return j < words.Length && AliveWords.IsMatch(words[j]);
+        while (j < words.Length && Modal.Contains(words[j])) j++;
+        return j < words.Length && words[j].Equals("live", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
