@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed (D40, 2026-11-28) |
 | Found | 2026-11-27-0817, task D-H11 |
 | System | content checks (`sim/Rts.Sim.Tests/Content/UnitLimitText.cs`) |
-| Fixed by | |
+| Fixed by | D40: `UnitLimitText.CountsTheUnit`; regression `QA/Content/DH11LimitReaderQaTests.ATargetCountFollowedByAnAliveWord_ReadsNone` (4 rows, un-skipped) |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~DH11LimitReaderQaTests"` with the `Skip` removed from
@@ -38,3 +38,17 @@ so a writer gets a false red (it fails loud, it doesn't pass silently). No shipp
   cap); on the Hound, "Bites up to 3 Hounds at once" reads 3.
 - Missed limits (fail loud, documented by the developer): "seven"; "Up to 7 at a time can live"; "No more than 7, all
   told, can live at once" (the comma cuts the clause); a "Wolf" written "Wolves" (only `+s` / `+es` plurals match).
+
+## Fix (D40)
+Both causes, in `CountsTheUnit`:
+1. Another noun counts the unit only as the subject of the verb "live", with nothing but modal words between them
+   (can, may, might, could, will, would, shall, ever). So "foes living nearby" and "enemies remain alive" read none,
+   while "7 Hounds live at once" and "7 Hounds can live" still read. The noun is not checked against the unit's name,
+   because D39's stand-in rows read the Hound's "Hounds" on the War-dog.
+2. After linking words (can, be, are, is, remain, ...), the next word must be the alive word. An alive word later in the
+   clause no longer counts, so "Up to 3 are hit at once while it is alive" reads none, while "No more than 7 can be
+   alive" still reads.
+
+The four rows of `ATargetCountFollowedByAnAliveWord_ReadsNone` pass. Every limit row of `Content/UnitLimitPinTests`,
+`QA/Content/D39UnitLimitQaTests` and `QA/Content/DH11LimitReaderQaTests` stays green, as do the shipped descriptions
+(365 rows). shadow.md's reader paragraph says so (BUG-1921).

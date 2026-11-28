@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open (items 1-2 fixed by QA in the D38 inspection; item 4, the stale docs/03 sentence, fixed by the Producer at the 2026-11-26-0717 ACCEPT and checked at the 1847 PLAN; item 3: `AiContentQaTests` fixed by D39 (2026-11-26-1847), `D21OpeningsQaTests` still open, in the data task after D39) |
+| Status | fixed (items 1-2 by QA in the D38 inspection; item 4 by the Producer at the 2026-11-26-0717 ACCEPT; item 3: `AiContentQaTests` by D39, `D21OpeningsQaTests` by D40, 2026-11-28) |
 | Found | 2026-11-26-0717, task D38 (QA) |
 | System | content tests (`sim/Rts.Sim.Tests/QA/Content/`), docs/03 "For the data track (M7-9)" |
-| Fixed by | items 1-2: QA D38 inspection (`QA/Content/AiContentQaTests.cs`, `QA/Content/AiHouseRuleReportTests.cs`); item 3, `AiContentQaTests` half: D39 (`QA/Content/AiContentQaTests.cs`) |
+| Fixed by | items 1-2: QA D38 inspection (`QA/Content/AiContentQaTests.cs`, `QA/Content/AiHouseRuleReportTests.cs`); item 3, `AiContentQaTests` half: D39 (`QA/Content/AiContentQaTests.cs`); item 3, `D21OpeningsQaTests` half: D40 (`QA/Content/D21OpeningsQaTests.cs`, `SeatLists` and `SeatLists_HoldEveryEntry_TheTeblorStandardsThree`) |
 
 ## Repro
 QA focus (4), the BUG-1771 family. In a scratch clone of D38's head 5c03915d, write the Teblor `standard` opening so that
@@ -64,3 +64,12 @@ whole, rule 79): `AnEntryForOneOrTwoDifficulties_LoadsAndEveryListPassesTheOracl
 ((c), (d)) and `..._ItsHardEntryPlacingNoAgeIBuilding_FailsTheAgeIOracleNamingTheEntry` ((b) / (g)'s oracle). Three
 entries are refused by the loader (ruling (a)), so not rehearsed (rule 80). (e), (f), (h)-(j) are unchanged (not in the
 brief). Left open: `QA/Content/D21OpeningsQaTests` (the sim track held it this session, rule 68).
+
+## Fix (D40, item 3, the `D21OpeningsQaTests` half)
+`QA/Content/D21OpeningsQaTests`' static step checks (`EveryCompositionUnit_HasATrainerTheOpeningBuilds_AndFitsItsAge`,
+`EveryStepRequirement_StandsEarlierInTheSameOrder`, `Shape_AtMost40Steps_OneExpand_HousesThroughTheCap`) now run over
+what each difficulty's seat plays, `AiOpening.BuildOrderFor(difficulty)` for Easy, Normal and Hard (`SeatLists`), and a
+failure names the difficulty ("teblor standard (Hard seat's list) step 3 ..."); none reads `buildOrder` for "what a seat
+plays" any more. `SeatLists_HoldEveryEntry_TheTeblorStandardsThree` proves every shipped `buildOrders` entry is among the
+lists read and the Teblor `standard` gives three different lists. All three checks pass on every shipped list (47 rows
+green).

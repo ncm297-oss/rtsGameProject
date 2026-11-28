@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (D40, 2026-11-28) |
 | Found | 2026-11-27-0817, task D-H11 |
 | System | docs (`docs/factions/shadow.md`, paragraph before the Owner review table, about line 413) |
-| Fixed by | |
+| Fixed by | D40: shadow.md's paragraph re-written. It names the three ways (the number alone said to be alive; "of them" or the unit's own name with an alive word or "at once", example "at most 7 Hounds at once"; another noun as the subject of "live") and BUG-1920's two target-count wordings. The War-dog example is replaced by the Hound. |
 
 ## Repro
 1. Read the sentence added by D-H11 in `docs/factions/shadow.md`: "the number alone, "of them" or the unit's own name,
