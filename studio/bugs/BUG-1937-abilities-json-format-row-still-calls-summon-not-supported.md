@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open (found by QA, M8-5) |
+| Status | fixed (the Producer at the 2026-11-28-0327 ACCEPT, docs fix) |
 | Found | 2026-11-28-0327, task M8-5 (QA) |
 | System | docs: `docs/03-technical-design.md` "Data format", the `abilities.json` row |
-| Fixed by | |
+| Fixed by | the Producer, 2026-11-28-0327 ACCEPT: docs/03 `abilities.json` row now reads "`targetGround`, (M4-4b-3a) `selfAura` or (M4-4b-3b) `summon` (`targetUnit`: "not supported yet")" |
 
 ## Repro
 Read the `abilities.json` row of docs/03's data-format table (M8-5 edited this row to add the teleport shape).
