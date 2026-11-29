@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-28-1607, task M6-V34 (QA) |
 | System | unit views (rigid model slope tilt, `UnitViews.ReachedHeight`) |
-| Fixed by | |
+| Fixed by | M6-VH11 (view track) |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6V34Test.tscn`, row (J): every ramp of the seed-1 map, the machine
@@ -48,3 +48,6 @@ foot or top corners. No flip (never past the steepest ramp, never upside down) a
 - docs/03 and docs/04's "never jumps" lines need correcting with the fix.
 - `QaM6V34Test` (J) prints `KNOWN BUG-1956 (open)` and fails only at 10 degrees (a flip); when fixed, the 1-degree line
   becomes the check.
+
+## Fix (M6-VH11)
+The drawn tilt is eased toward the rule's plane (`UnitViews.EaseTilt`: its up turns at most 72 degrees, its lift 2 m, a second of game time; exact on a unit's first shown frame and once it stands still). The rule itself still pops at a wall cell's vertex (measured, docs/03 "Implementation (M6-VH11)"). `QaM6V34Test` (J): the shown tilt at most 1.200 degrees a 1 / 60 s frame at game speed 1 over every ramp, every 15 degrees at five offsets and across each; the four worst points driven through by the real view 1.20 / 0.00 / 1.20 / 0.00 (base 7.37 / 6.40 / 8.43 / 3.04). The two "never jumps" sentences in docs/03 and docs/04 corrected.
