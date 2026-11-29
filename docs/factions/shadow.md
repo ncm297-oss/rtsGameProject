@@ -119,18 +119,42 @@ page's since 2026-10-02; the "why" is the data track's reading (D-R38) for the o
 
 | Ability | Unit | Kind | Range | Radius | Cast | Cooldown | Duration | Effect |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Shadow-step | K'risnan Sorcerer | Target ground | 12 | 4 m | 1.0 s | 40 s | — | The caster and own non-siege units within 4 m (the gather radius) teleport to the target point, keeping their relative positions (blocked cells snap to the nearest free cell) |
+| Shadow-step | K'risnan Sorcerer | Target ground | 12 | 4 m | 1.0 s | 40 s | — | Teleport: the caster and own units within 4 m (the gather radius), siege excepted, land at the target point keeping their formation; a blocked spot snaps to free ground within 3 cells. No effect on buildings |
 | Summon Wraiths | K'risnan Sorcerer | Summon | — | — | 1.0 s | 50 s | — | Summons 3 Wraiths beside the caster for 20 s (needs Wraith-binding) |
 
 In `abilities.json`, as the schema holds them today:
 
-- **Shadow-step:** `kind` `targetGround`, `range` 12, `radius` 4, `castTime` 1.0, `cooldown` 40, `affects` `own_units`, one
-  effect `{ "kind": "teleport" }`. The loader refuses `teleport` ("not supported yet", `PlannedAbilityEffectKindIds`), and
-  the siege exception, the kept formation and the snap have no field (Schema gap G5).
+- **Shadow-step:** `kind` `targetGround`, `range` 12, `radius` 4, `castTime` 1.0, `cooldown` 40, `affects` `own_units`,
+  `autocast` false, one effect `{ "kind": "teleport", "exceptSlots": ["siege"] }`, exactly docs/03 "For the data track
+  (M8-5)", with `"shadow_step"` in the K'risnan Sorcerer's `abilities` list. The `radius` is the gather radius and the
+  `range` the farthest cast point; no `duration` is read, and the kept formation and the snap are the rule, not fields. The
+  effect loads since M8-5 (Schema gap G5, built); no shipped ability carries it yet.
 - **Summon Wraiths:** `kind` `summon`, no `range` and no `radius` (a summon whose effects are all `spawn`), `castTime` 1.0,
   `cooldown` 50, no `affects` (`own_units`), one effect `{ "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 }`
   (docs/03 "For the data track (M4-4b-3b)"). The 20 s is the spawn's `lifetime`, so the Duration column is "—". Two parts
   wait: the Wraith's unit row (G6) and the ability coming only with Wraith-binding (G7).
+
+**Shadow-step as built** (M8-5, on test data only; docs/03 "Implementation (M8-5)", docs/01 "2026-11-28 (b)" (2) and
+"2026-11-28 (c)" (1)). In plain words:
+
+- **Who goes:** the caster always, whatever its slot, and every live unit of the caster's own player whose centre is
+  within the 4 m radius of the caster when the cast resolves, except siege (the Edur Ram). Workers and summoned Wraiths go
+  too. An ally's units never go, and buildings never move.
+- **Where:** the caster lands on the target point (at most 12 m away when the cast starts), every other unit at its old
+  offset from the caster, so the formation and each unit's facing are kept. A unit whose spot is blocked (a cliff, a
+  building, a tree or other resource, off the map) snaps to the nearest free cell within 3 rings of cells (6 m each way),
+  on any height level (the step crosses cliffs), never a cell this cast already gave to another snapped unit; with no such
+  cell, that unit stays where it is. If the caster itself cannot be placed, nobody moves and the cooldown is still spent.
+- **Orders kept:** a marching unit walks on to its goal from the new place, an attacker keeps its target, a gatherer its
+  loop and a builder its site; a unit that was casting goes on casting.
+- **Stealth:** the caster's own cast counts for its stealth as any cast does. For the carried units the step is a move and
+  nothing else: it breaks the stand-still stealth (a Shadow Archer must stand still its 3 s again), and it does not break
+  forest stealth, which is neither an attack nor damage (a unit carried from one forest edge to another stays hidden).
+- **Alone:** the teleport is the ability's only effect; a second effect beside it is a load error.
+- **The computer player** never casts it until its own cast rule exists (gap G12).
+- **Decided, not built: shots in flight miss** (docs/01 "2026-11-28 (c)" (1), Question 4; BUG-1936). A shot already
+  flying at a carried unit is to keep its course and land where it was aimed. Today it still turns and follows the unit to
+  its new place; the sim fixes this before the roster ships.
 
 ## Buildings
 
@@ -351,7 +375,7 @@ bonus** is extra gather rate (docs/02: Hard's 40%); **expands after** is the ear
 ## Schema gaps (D-R38)
 
 What each mechanic on this page needs from the loader on `main` (2026-11-14; G1 re-read 2026-11-18 by D34: built by
-M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
+M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4; G5 re-read 2026-11-28 by D41: built by M8-5). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
 sketch is listed once: either the field that holds it today,
 or a gap row below with the field the data track would want (a proposal; the sim track names the real one).
 
@@ -368,7 +392,7 @@ or a gap row below with the field the data track would want (a proposal; the sim
 | First shot from stealth +50% (Shadow Archer) | Unit notes | `units.json` `attack.fromStealthBonus` (M8-3; gap G2, built) |
 | Pack Hunter: +10% per other Hound within 8 m, max +30% | Unit notes | `units.json` `passives` `{ trigger: nearbyOwn, units, radius, damageBonus, maxStacks }` (M8-3; gap G3, built) |
 | At most 7 Hounds alive | Unit notes | `units.json` `maxAlive` (M8-4; gap G4, built) |
-| Shadow-step: group teleport, siege excepted, formation kept, snap to free cells | Abilities | gap G5 (`teleport` is planned, refused) |
+| Shadow-step: group teleport, siege excepted, formation kept, snap to free cells | Abilities | `abilities.json` effect `teleport` `{ kind, exceptSlots }` on a `targetGround` ability with `affects` `own_units` (M8-5; gap G5, built) |
 | Summon Wraiths: 3 units beside the caster for 20 s, 1.0 s cast, 50 s cooldown | Abilities | `kind` `summon`, effect `spawn` `{ unit, count, lifetime }` (M4-4b-3b) |
 | Wraith has a unit row with no slot and no producer | Summoned unit | gap G6 |
 | Wraith: no cost, no pop | Summoned unit | the summon rule (a summoned unit is charged nothing) |
@@ -385,7 +409,7 @@ or a gap row below with the field the data track would want (a proposal; the sim
 | G2 | Shadow Archer: the first shot from stealth deals +50% | **Built (M8-3, 2026-11-20):** the field is on `main` (docs/03 "Implementation (M8-3)"), on test data only; no shipped unit carries it. Before M8-3 no attack field read the attacker's stealth (`damageBonus` was a status's, frenzied kind) | `units.json` `shadow_archer` `"attack": { "fromStealthBonus": 0.5 }`, beside its other attack fields (docs/03 "For the data track (M8-3)"): a hit whose attacker is Stealthed, and not Revealed, when its damage is worked out (an arrow when it lands) deals ×1.5, from any stealth; the Archer's row carries it when the roster lands |
 | G3 | Pack Hunter: +10% damage per other Hound within 8 m, max +30% | **Built (M8-3, 2026-11-20):** the trigger is on `main` (docs/03 "Implementation (M8-3)"), on test data only; no shipped unit carries it. Before M8-3 the passive triggers were `whenBelowHp`, `onDeath`, `onHit`, and nothing counted nearby friends | `units.json` `shadow_hound` `"passives": [{ "trigger": "nearbyOwn", "units": ["shadow_hound"], "radius": 8, "damageBonus": 0.1, "maxStacks": 3 }]` (docs/03 "For the data track (M8-3)"; the page proposed `nearbyAllies`): the owner's other live Hounds whose centre is within 8 m, counted when the hit's damage is worked out, at most 3; the Hound's row carries it when the roster lands |
 | G4 | At most 7 Hounds alive at once | **Built (M8-4, 2026-11-26):** the field is on `main` (docs/03 "Implementation (M8-4)"), on test data only; no shipped unit carries it. Before M8-4 there was no per-type limit, and only the population cap limited training | `units.json` `shadow_hound` `"maxAlive": 7`, beside its other fields (docs/03 "For the data track (M8-4)"): the player's live Hounds, however made (a summon included), plus those its queued items will spawn (a pack item counts its whole pack; the Hound's `spawnCount` is 1); a Train that would pass 7 is refused, nothing paid (the button reads "Limit reached"). Training only: a summon is never refused. The computer player trains the other units of its mix at the limit, and a `train` step of Hounds counts as done there. The Hound's row carries it when the roster lands |
-| G5 | Shadow-step: the caster and own non-siege units within 4 m move to the point, keeping their formation; blocked cells snap to the nearest free one | `teleport` is in `PlannedAbilityEffectKindIds`: refused "not supported yet" | effect `{ "kind": "teleport", "exceptSlots": ["siege"] }` on a `targetGround` ability, its `radius` the gather radius, `affects` `own_units`; formation kept and the snap as the rule, not fields |
+| G5 | Shadow-step: the caster and own non-siege units within 4 m move to the point, keeping their formation; blocked cells snap to the nearest free one | **Built (M8-5, 2026-11-28):** the effect is on `main` (docs/03 "Implementation (M8-5)"), on test data only; no shipped ability carries it. Before M8-5 `teleport` was a planned effect kind the loader turned away, and no effect field named the slots a group ability leaves behind | effect `{ "kind": "teleport", "exceptSlots": ["siege"] }` on a `targetGround` ability with `affects` `own_units` (docs/03 "For the data track (M8-5)"): its `radius` the gather radius (4), its `range` the farthest cast point (12); the caster goes whatever its slot, own units only, and the kept formation and the snap (3 rings of cells) are the rule, not fields; the K'risnan Sorcerer's Shadow-step carries it when the roster lands |
 | G6 | The Wraith as a unit type with no slot, no producer, no cost or train time | `units.json` takes one unit per template slot (`CheckSlots`) and requires `trainedAt`, `cost`, `pop`, `trainTime`; docs/03's M4-4b-3b example names `shadow_wraith` as "an ordinary units.json entry", which the slot rule refuses | `"slot": "summoned"`: outside the one-per-slot rule, no `trainedAt` / `cost` / `pop` / `trainTime` (refused if given), usable only as a `spawn` effect's `unit` |
 | G7 | Wraith-binding: K'risnan Sorcerers gain Summon Wraiths | Tech `stat`s are `attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration`; an ability has no `requires` | `abilities.json` `requires` `["shadow_wraith_binding"]` (the cast refused, the button disabled, until researched), as units' `requires` works |
 | G8 | The AI casts Summon Wraiths | The AI casts a summon when `ai.castMinTargets` enemies are within its `radius`, and a spawn-only summon has no `radius` (refused), so it is never cast | a summon's AI reach: enemies within the caster's sight (or a `rules.json` `ai.summonReach`) |
@@ -402,7 +426,7 @@ The words the Shadow files would carry, for the owner to read (codenames, as the
 are the table above, and none of them appears here). Each description is one or two short sentences of at most 144
 characters, names only Shadow things, and says "needs X" exactly for a building's requirements (the content pins' rules
 for every faction). The Archer's, the Hound's and the two abilities' numbers are the page's; they are copied only once
-their schema exists (G1-G7). G1-G4 exist (M8-2, M8-3, M8-4), and since D35 the content checks read the two bonuses in a
+their schema exists (G1-G7). G1-G5 exist (M8-2 to M8-5), and since D35 the content checks read the two bonuses in a
 unit's description: a unit with `attack.fromStealthBonus` must state it ("50% more damage" in its first-shot sentence), one
 with a `nearbyOwn` passive its per-Hound percent, its cap and its reach (`Content/UnitHitBonusText`); the Archer's and the
 Hound's sentences below pass it. Since D-H10 (BUG-1690) that check reads a percentage as a hit bonus only when the unit
@@ -415,8 +439,14 @@ itself, in one of three ways: the number alone, said to be alive ("never more th
 "of them" or the unit's own name, with an alive word or "at once" ("at most 7 Hounds at once" also reads); or another
 noun as the subject of the verb "live" ("no more than 7 Hounds live at once"). Any other count is of targets or
 projectiles and is not read as a limit ("strikes up to 3 foes at once"; since D40, BUG-1920, also "bites up to 3 foes
-living nearby" and "up to 3 are hit at once while it is alive"). Since D-H11 the readiness check
-(`Content/PagePinReadinessTests`) holds the G4 row to the Hound's note and this sentence too.
+living nearby" and "up to 3 are hit at once while it is alive"). The same narrowing means two wordings with another noun
+no longer read as a limit (BUG-1964 item 3): "No more than 7 Hounds are alive at once." and "At most 7 Hounds living at
+once." ("are alive" or "living" after another noun reads as a count of targets, as "2 enemies remain alive" does). On a
+unit without `maxAlive` either would pass the limit check unread; on the Hound both still read, since "Hounds" is its own
+name. A description that means a limit uses one of the three ways above. Since D-H11 the readiness check
+(`Content/PagePinReadinessTests`) holds the G4 row to the Hound's note and this sentence too. Since D41
+`Content/ShadowStepPagePinTests` loads Shadow-step's fields from the "Abilities" bullet on a copy of the data, with the
+name and description below, and holds its Abilities row and its description to the ability checks.
 
 | File | Id | Name (`displayName`) | Description (`description`) |
 | --- | --- | --- | --- |
@@ -477,7 +507,8 @@ order; the last is Q4. Where the page already reads that way, the line says wher
 - Losing hit points breaks the Shadow Archer's stand-still stealth, and the +50% first shot is the Archer's alone, from
   either stealth (forest or stand-still). Already so: Schema gaps G1 and G2.
 - The 7-Hound cap counts Hounds alive plus queued. Already so: Schema gap G4 (built so by M8-4).
-- Shadow-step carries own units only: siege stays, Wraiths go. Already so: "own non-siege units" (Abilities, G5).
+- Shadow-step carries own units only: siege stays, Wraiths go. Already so: Abilities ("Shadow-step as built") and G5, built
+  so by M8-5.
 - The faction's `displayName` is "Shadow" and its bonus "Children of Shadow" (the owner's taste: it starts like the
   Teblor's "Children of the Mountains"). Already so: "Owner review (D-R38, proposed)".
 - The opening builds a Blackwood Forge because Wraith-binding is researched there. Already so: opening step 22.
@@ -523,3 +554,22 @@ Raised by D39 (the unit limit as built, BUG-1840 item 3), each with the develope
    could make the seventh. The Hound's `spawnCount` is 1, so nothing on this page changes. Recommendation: no rule now; a
    future pack unit with a limit takes a multiple of its pack, or its description names the trained number.
    **Answer** (docs/01 2026-11-27 (5)): no rule now; the Hound's pack size is 1.
+
+## Questions for the Producer (D41, 2026-11-28)
+
+Raised by D41 (the teleport rule as built, BUG-1964 item 3), each with the developer's recommendation.
+
+1. **The Summon Wraiths row would fail the ability check when it lands.** `AbilityContentTests` wants every Effect cell to
+   say who it lands on ("own units" for a summon), "No effect on buildings", and a non-status effect by its kind's name
+   ("Spawn"); the row says none of the three (read from the check's code, not run). D-R38's QA row reads only its number
+   columns, so nothing is red today.
+   Shadow-step's row now passes all three on a data copy. Recommendation: the data task that re-reads G6 / G7 rewrites
+   the cell ("Spawn: 3 Wraiths beside the caster for 20 s, own units; needs Wraith-binding. No effect on buildings") and
+   adds the same load-and-compare pin.
+2. **G12's row and the AI section still say "the AI's cast rules know no teleport".** Since M8-5 the computer player skips
+   a teleport ability on purpose (`AbilityManager`'s guard) until G12's rule exists, which "Shadow-step as built" states.
+   G6-G14 were outside D41. Recommendation: the next data task that touches G12 writes "skips a teleport ability (M8-5's
+   guard)".
+3. **The Effect cell starts "Teleport:" because the check reads a non-status effect by its kind's name**, matched exactly.
+   That is the check's general rule, not a wording chosen for the player (the cell is not player-facing). Recommendation:
+   keep.
