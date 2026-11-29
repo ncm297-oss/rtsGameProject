@@ -579,7 +579,11 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   pay yet (army production spends only what is above its cost). If it cannot pay for the Town Hall yet and has no finished
   drop-off and none being built, it first builds its faction's cheapest drop-off it can pay for (the Depot, Supply Cache or
   Woodcutters' Lodge) by the nearest resource it knows, so its workers can deliver again while it saves for the hall
-  (M6-S15, docs/01's 2026-11-27-1857 row (3)). A lost expansion is not rebuilt yet (built in M5-4d
+  (M6-S15, docs/01's 2026-11-27-1857 row (3)). A building site nobody works gets a worker sent to it, but after three
+  such tries with no progress it is left alone (a site no worker can reach); a side with no finished drop-off never gives
+  up on a drop-off site (a Town Hall or small drop-off being built): its last worker, even one waiting with its load beside
+  the site, is sent to build it again (M6-S16, BUG-1934, docs/01's 2026-11-28 (d) row (4)). A lost expansion is not
+  rebuilt yet (built in M5-4d
   slice 2; [03 Implementation (M5-4d slice 2)](03-technical-design.md#implementation-m5-4d-slice-2)). A side left with
   fewer workers (alive and in training) than `rules.json` `ai.minWorkers` (4) trains one a think at a finished building
   that trains workers, when it has the gold for one and, with any worker left, the population room (counting the workers

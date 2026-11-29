@@ -16463,6 +16463,43 @@ the army on the side away from the hall, 51 m out, still in the army's 14 m sigh
 recorded at the cut's think while the hunt was still on: the row now lets one think pass after the cut with the raiders
 still standing, which the seat, no longer hunting, records as before, and then removes them; its asserts unchanged).
 
+**C. A seat with no finished drop-off never gives up on a drop-off site (BUG-1934; docs/01 2026-11-28 (d) (4);
+`EconomyManager.Sites`).** *What the row shows first (rule 84).* A probe of `MatchCriterionSweepQaStressTests`' Pale Hills
+seed 2 on the base 4f479090 (seat 0, every 500 ticks from 38,000; a scratch class, not kept): at 38,000 seat 0 has its
+Depot, 19 workers and a Keep site at cell (78, 50) with hit points 1; the Keep site's three joins are spent by 38,500
+(Builds sent to Laborers at 38,001 and 38,441 that were killed on the way: a raid takes seat 0 from 19 army units to 2 and
+its workers from 19 to 2 by 39,500), its hit points never rose. The Depot is razed between 39,500 and 40,000. From 41,000
+the last Laborer (unit 33) stands Returning with 10 wood at (190, 96) m, 34 m from the Keep site, which nobody is sent to
+(joins 3, join hp 1); it is sent nothing until 48,361 (then a Gather every think: BUG-0574's guard), the bank 1,935 / 45
+(under the Depot's 75 wood) throughout, and the Keep site is razed about 48,400; the match ends at 48,914 (p1). So the
+bug file's state is the row's state: the join cap, not a path or a worker fault (the site was reachable: the same two
+workers built two Billets beside it at 40,500).
+
+*The rule now:* the `MaxJoins` guard (`board.SiteJoins[slot] >= MaxJoins`) does not hold a site whose building type is a
+drop-off (`BuildingDef.DropOff`) while the seat has no finished drop-off (`!ai.HasDropOff`). The stalled count
+(`StalledThinks`), one join a think and `PickBuilder` (it takes an idle worker first, else a gathering or returning one,
+nearest) are unchanged; so such a site is joined at most once every `StalledThinks` thinks for as long as it stands with no
+builder and the seat has no finished drop-off. The join count saturates at 255 (a byte that may now count past
+`MaxJoins`; it is reset as before when the site's hit points rise or a new site takes the slot). A house site, or any site
+while a finished drop-off stands, keeps the cap (BUG-0650). Nothing saved anew (`SiteJoins` is the saved field it always
+was); 3 lines.
+
+Tests: `Ai/DropOffSiteJoinTests` (criterion 3; the flat map, a Malazan seat with its Keep and workers gone, an empty bank so
+no hall site or small drop-off is placed, the scout's sweep marked done, a Depot site with its board join count set to
+three spent joins at its hit points, and one Laborer with 10 wood beside it). Red on the base: the Build of that site is
+sent to the Laborer at tick 61 (the third think: the next stalled think), the Depot stands at 609 and the bank rises from 0
+(10 gold at 948: the Laborer, sent to gather, delivers there; its 10 wood was dropped at tick 1, when its first Gather was
+for gold). Guards, green on the base: with a finished Depot elsewhere the cap holds (no Build to the spent site in 40
+thinks; `QA/SimHardeningM5H1QaTests.AnUnreachableOwnSite_*`, BUG-0650's row, green unchanged: 3 joins in 300 thinks); a
+Billet site with its joins spent is left alone. The twin (2,000 ticks) and a save between two thinks after the join (loads
+equal, saves to the same bytes, plays to tick 2,000 hash-equal). `Ai/M6S16ThinkCostTests`: an AI think allocates 0 bytes
+over 2,000 ticks on B's path (a hunting seat with a Raider inside its defend radius every think) and on C's path (a seat
+with no finished drop-off whose Depot site is ringed two deep by trees, BUG-0650's shape, so it can never be reached: the
+join past the cap is sent every `StalledThinks` thinks, **99 Builds in 6,000 ticks**, where the base sent none past the
+three spent joins; the seat's one worker is re-sent each time); A's path is QA's `M6S15QaTests.AnAiThink_OnTheNewPaths_*("hold")`
+row (the BUG-1935 scene), 0 bytes. `MatchCriterionSweepQaStressTests`' Pale Hills seed 2 is green on C's tree (it ends at
+55,278, p1, every oracle clean, the longest silence 1,799 ticks), so it leaves `Known`.
+
 
 ## Testing strategy
 

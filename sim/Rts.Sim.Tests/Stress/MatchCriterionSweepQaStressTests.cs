@@ -90,7 +90,9 @@ public class MatchCriterionSweepQaStressTests
         // drop-off is a Keep site no worker builds (the site join rule's three joins spent), and its last Laborer stands
         // Returning with 10 wood for the rest of the match, waiting for a finished drop-off (bank 1,935 gold / 45 wood, under the
         // Depot's 75, so A2's small drop-off is not bought). Not stuck and not a wedge: BUG-1934.
-        [("pale_hills", 2)] = "BUG-1934",
+        // M6-S16 C (BUG-1934 fixed: a seat with no finished drop-off keeps joining its drop-off site past the join cap): the row
+        // ends at 55,278 (p1) with every oracle clean (longest silence 1,799 ticks, p0 40,541..42,340, under the check's 4,800),
+        // so its entry [("pale_hills", 2)] = "BUG-1934" is out.
     };
 
     /// <summary>The extra oracles' state over one match.</summary>
