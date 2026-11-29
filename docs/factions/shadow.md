@@ -40,11 +40,14 @@ docs/03 "For the data track (M8-1)" gives:
 ```
 
 `stealthed` is the shipped status (M4-5), the delay the 3 s above (its first balance fix is 5), and `siege` the Edur Ram's
-slot. The Wraith needs no entry: a summoned unit is never hidden by the rule.
+slot. The Wraith needs no entry: a summoned unit is never hidden by the rule (and since M8-6 `"summoned"` may not be
+written in the list: those names are the seven template slots).
 
 ## Faction upgrade: Wraith-binding
 
-Age II, at the Blackwood Forge, 200 G / 150 W, 45 s. K'risnan Sorcerers gain **Summon Wraiths**.
+Age II, at the Blackwood Forge, 200 G / 150 W, 45 s. K'risnan Sorcerers gain **Summon Wraiths**. The ability names the tech
+in its own `requires` (`["shadow_wraith_binding"]`, M8-6; gap G7, built): until Wraith-binding is researched a Summon Wraiths
+order is turned down with nothing spent, and the computer player leaves the ability alone.
 
 ## Units
 
@@ -86,15 +89,37 @@ the Shadow are drawn at the template's size). The Hound of Shadow needs Age II (
 
 ### Summoned unit
 
-The Wraith is not one of the seven template slots: Summon Wraiths makes it, nobody trains it. `units.json` holds one unit
-per slot today and every unit needs a `trainedAt`, so it has no row yet (Schema gap G6). Its stats, for the row it gets:
+The Wraith is not one of the seven template slots: Summon Wraiths makes it, nobody trains it. Since M8-6 (docs/03
+"Implementation (M8-6)" A; Schema gap G6, built) its `units.json` row says `"slot": "summoned"` and sits beside the seven
+template units, outside the one-per-slot rule. Its stats, for that row:
 
 | Unit | Id | HP | Armor | Class | Attack | Type | CD | Range | Targets | Speed | Sight | Lifetime | Summoned by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wraith | `shadow_wraith` | 40 | 0 | Light | 8 | Magic | 1.5 | melee | all | 4.5 | 12 | 20 s | Summon Wraiths |
 
-Temporary (20 s, the spawn effect's `lifetime`), no cost or pop (a summon charges neither), can't be stealthed (a summoned
-unit never is, M4-5): all three hold today through the summon rules (docs/03 "Implementation (M4-4b-3b)").
+The row as it will be written (docs/03 "For the data track (M8-6)"): `id` `shadow_wraith`, `slot` `summoned`, `hp` 40, `armor`
+0, `armorClass` `light`, `attack` `{ "value": 8, "type": "magic", "cooldown": 1.5, "range": 0.5, "windup": 0.3 }` (melee is
+0.5 m edge to edge; the windup is docs/03's), `speed` 4.5, `sight` 12, `radius` 0.4, and the name and description of "Owner
+review" below. It has **no** `trainedAt`, `cost`, `pop`, `trainTime`, `requires` or `maxAlive`: the loader turns each one
+down at `units[i].<field>`, whatever its value (`[]` too). The row must be named by a `spawn` effect of a Shadow ability
+(Summon Wraiths' is), and it may not appear in an `ai.json` train step or army mix. The 20 s lifetime is not on the unit:
+it is the spawn effect's `lifetime` (below).
+
+What the rules give it, as built:
+
+- **Never trained:** a Train order for it is refused at every building (no building trains it), and no building's list
+  shows it.
+- **Free and brief:** no cost and no population (a summon charges neither), gone after 20 s; it can never be stealthed (a
+  summoned unit never is, M4-5). These hold through the summon rules (docs/03 "Implementation (M4-4b-3b)"), keyed on the
+  unit being summoned, not on its slot.
+- **Worth 0 to the computer player:** it has no cost, so it adds nothing to an army's worth, a defense's answer or an
+  intruder count's worth (docs/03 "Implementation (M8-6)" Known limits (1); docs/01 "2026-11-29 (a)" (1)).
+- **Left out of the draw rule's "can still train":** a faction's free summoned type does not count as a unit its side can
+  still train, so a passive match can still draw.
+- **Not in the counter memory:** an enemy Wraith is not counted in the computer player's memory of the enemy's slots (that
+  memory stays seven slots wide); it still counts in the enemy army's size and as an intruder.
+- **Upgrades:** it has its owner's techs. The Forge's two Armor upgrades (`siege: false`) reach it; the melee and ranged
+  weapon upgrades (by attack type `melee` and `pierce`) do not, since it strikes with `magic`.
 
 ### Against docs/02's template
 
@@ -120,7 +145,7 @@ page's since 2026-10-02; the "why" is the data track's reading (D-R38) for the o
 | Ability | Unit | Kind | Range | Radius | Cast | Cooldown | Duration | Effect |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Shadow-step | K'risnan Sorcerer | Target ground | 12 | 4 m | 1.0 s | 40 s | — | Teleport: the caster and own units within 4 m (the gather radius), siege excepted, land at the target point keeping their formation; a blocked spot snaps to free ground within 3 cells. No effect on buildings |
-| Summon Wraiths | K'risnan Sorcerer | Summon | — | — | 1.0 s | 50 s | — | Summons 3 Wraiths beside the caster for 20 s (needs Wraith-binding) |
+| Summon Wraiths | K'risnan Sorcerer | Summon | — | — | 1.0 s | 50 s | — | Spawn: 3 Wraiths beside the caster for 20 s, own units; needs Wraith-binding. No effect on buildings |
 
 In `abilities.json`, as the schema holds them today:
 
@@ -130,19 +155,30 @@ In `abilities.json`, as the schema holds them today:
   `range` the farthest cast point; no `duration` is read, and the kept formation and the snap are the rule, not fields. The
   effect loads since M8-5 (Schema gap G5, built); no shipped ability carries it yet.
 - **Summon Wraiths:** `kind` `summon`, no `range` and no `radius` (a summon whose effects are all `spawn`), `castTime` 1.0,
-  `cooldown` 50, no `affects` (`own_units`), one effect `{ "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 }`
-  (docs/03 "For the data track (M4-4b-3b)"). The 20 s is the spawn's `lifetime`, so the Duration column is "—". Two parts
-  wait: the Wraith's unit row (G6) and the ability coming only with Wraith-binding (G7).
+  `cooldown` 50, no `affects` (`own_units`), `requires` `["shadow_wraith_binding"]`, one effect
+  `{ "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 }` and `autocast` false: exactly docs/03 "For the
+  data track (M8-6)" with the faction's own tech id, and `"summon_wraiths"` in the K'risnan Sorcerer's `abilities` list. The
+  20 s is the spawn's `lifetime`, so the Duration column is "—". The Wraith's unit row is the "Summoned unit" above (G6,
+  built). **The requirement as built** (M8-6 B; G7, built): `requires` is read as a unit's (the faction's or a common tech,
+  or an own finished building); it is tested when a cast starts and never after, so a cast under way finishes. While
+  Wraith-binding is not researched the order is turned down as any refused cast: nothing spent, no cooldown, and a
+  Shift-queued one is not queued. **The computer player's cast as built** (M8-6 C; G8, built): once the requirement is met
+  it casts Summon Wraiths at the caster when at least `ai.castMinTargets` enemy units it sees stand within the K'risnan
+  Sorcerer's own data `sight` of it (the type's sight, not one a tech raised), on Easy, Normal and Hard alike (every
+  difficulty has `useAbilities`).
 
-**Shadow-step as built** (M8-5, on test data only; docs/03 "Implementation (M8-5)", docs/01 "2026-11-28 (b)" (2) and
-"2026-11-28 (c)" (1)). In plain words:
+**Shadow-step as built** (M8-5, and M8-6 for the shots in flight; on test data only; docs/03 "Implementation (M8-5)" and
+"Implementation (M8-6)" D, docs/01 "2026-11-28 (b)" (2), "2026-11-28 (c)" (1) and "2026-11-28 (f)" (2)). In plain words:
 
 - **Who goes:** the caster always, whatever its slot, and every live unit of the caster's own player whose centre is
   within the 4 m radius of the caster when the cast resolves, except siege (the Edur Ram). Workers and summoned Wraiths go
   too. An ally's units never go, and buildings never move.
-- **Where:** the caster lands on the target point (at most 12 m away when the cast starts), every other unit at its old
-  offset from the caster, so the formation and each unit's facing are kept. A unit whose spot is blocked (a cliff, a
-  building, a tree or other resource, off the map) snaps to the nearest free cell within 3 rings of cells (6 m each way),
+- **Where:** the caster lands on the target point (at most 12 m away when the cast starts), every other unit on the target
+  point plus its old offset from the caster, so the formation and each unit's facing are kept. When the caster itself
+  snaps, the others still aim at the target point plus their offsets, not at where the caster landed (docs/03
+  "Implementation (M8-5)" Known limits (2), kept by docs/01 "2026-11-28 (c)" (1) Q2). A unit whose spot is blocked (a
+  cliff, a building, a tree or other resource, a closed pocket, the map's border cells, off the map) snaps to the nearest
+  free cell within 3 rings of cells (6 m each way),
   on any height level (the step crosses cliffs), never a cell this cast already gave to another snapped unit; with no such
   cell, that unit stays where it is. If the caster itself cannot be placed, nobody moves and the cooldown is still spent.
 - **Orders kept:** a marching unit walks on to its goal from the new place, an attacker keeps its target, a gatherer its
@@ -151,10 +187,14 @@ In `abilities.json`, as the schema holds them today:
   nothing else: it breaks the stand-still stealth (a Shadow Archer must stand still its 3 s again), and it does not break
   forest stealth, which is neither an attack nor damage (a unit carried from one forest edge to another stays hidden).
 - **Alone:** the teleport is the ability's only effect; a second effect beside it is a load error.
-- **The computer player** never casts it until its own cast rule exists (gap G12).
-- **Decided, not built: shots in flight miss** (docs/01 "2026-11-28 (c)" (1), Question 4; BUG-1936). A shot already
-  flying at a carried unit is to keep its course and land where it was aimed. Today it still turns and follows the unit to
-  its new place; the sim fixes this before the roster ships.
+- **The computer player** skips a teleport ability (M8-5's guard in `AbilityManager`) until G12's own cast rule exists.
+- **Shots in flight miss** (built by M8-6, docs/03 "Implementation (M8-6)" D; docs/01 "2026-11-28 (c)" (1) Q4 and
+  "2026-11-28 (f)" (2); BUG-1936). From the tick the step moves a unit (the caster or a carried unit, a snapped one
+  included), every aimed shot already flying at it keeps its course, lands at the point it was aimed at and strikes
+  nothing, no splash either, as a shot whose target died in flight; it is never steered again, also not when the unit is
+  carried back. A unit the step left where it stood (siege, outside the 4 m, another player's, one with no free cell, or
+  one set down on its own place) is still hit. A tower's aimed shot follows the same rule; lobs and shots at buildings are
+  untouched.
 
 ## Buildings
 
@@ -182,8 +222,10 @@ the buildings are drawn at the template's size (`scale` absent, 1).
 | `shadow_wraith_binding` | Wraith-binding | Blackwood Forge | 200 / 150 | 45 | Age II | K'risnan Sorcerer gains Summon Wraiths |
 
 The faction upgrade is the only faction-specific tech, at docs/02's faction-upgrade price (200 G / 150 W, 45 s). Its one
-effect, an ability granted to a unit, is no tech effect today (`stat` is `attack`, `armor`, `range`, `hp`,
-`abilityCooldown` or `statusDuration`): Schema gap G7. The common techs are every faction's: Age II at the Edur Longhall,
+effect, an ability granted to a unit, is not a tech `stat` (those are `attack`, `armor`, `range`, `hp`, `abilityCooldown`
+and `statusDuration`); since M8-6 the ability carries it instead: Summon Wraiths' `requires` `["shadow_wraith_binding"]`
+(Schema gap G7, built). So the tech's own `effects` list is empty; how the Effects cell and the faction upgrade line are
+read against an empty list is "Questions for the Producer (D43)" Q1. The common techs are every faction's: Age II at the Edur Longhall,
 and the six shared Forge upgrades at the Blackwood Forge ([02-game-design.md "Forge upgrades"](../02-game-design.md#forge-upgrades)).
 
 ## Strengths and weaknesses
@@ -217,8 +259,10 @@ Not in the file, because the schema has no field for it (Schema gaps G9-G13): th
 Stalkers on the enemy wood line, falling back when an army appears), the Archers' ambush posts in forests on the enemy's
 likely path, the expansion's condition and place (the sketch's "next to a forest when army ≥ 14 pop"; the step fires at its
 time, near the nearest free gold mine), "prefers to engage near forests", "disengages if losing and re-hides", and
-"Shadow-steps onto enemy casters and siege" (the AI's cast rules know no teleport). The Blackwood Forge step (22) is not in
-the sketch: Wraith-binding is researched there, so a step must place it.
+"Shadow-steps onto enemy casters and siege" (the computer player skips a teleport ability: M8-5's guard, until G12's rule
+exists). The Blackwood Forge step (22) is not in the sketch: Wraith-binding is researched there, so a step must place it.
+Summon Wraiths needs no step: once step 24's Wraith-binding is in, the computer player casts it by the summon rule (gap
+G8, built by M8-6; "Abilities" above), on every difficulty.
 
 - **Retreat:** a wave that has lost 50% falls back; a unit under 30% hp counts as wounded (`retreat`; Hard pulls it
   back). The sketch gives none: these are the Malazan page's (the data track's proposal).
@@ -375,7 +419,7 @@ bonus** is extra gather rate (docs/02: Hard's 40%); **expands after** is the ear
 ## Schema gaps (D-R38)
 
 What each mechanic on this page needs from the loader on `main` (2026-11-14; G1 re-read 2026-11-18 by D34: built by
-M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4; G5 re-read 2026-11-28 by D41: built by M8-5). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
+M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4; G5 re-read 2026-11-28 by D41: built by M8-5; G6, G7 and G8 re-read 2026-11-29 by D43: built by M8-6). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
 sketch is listed once: either the field that holds it today,
 or a gap row below with the field the data track would want (a proposal; the sim track names the real one).
 
@@ -394,11 +438,11 @@ or a gap row below with the field the data track would want (a proposal; the sim
 | At most 7 Hounds alive | Unit notes | `units.json` `maxAlive` (M8-4; gap G4, built) |
 | Shadow-step: group teleport, siege excepted, formation kept, snap to free cells | Abilities | `abilities.json` effect `teleport` `{ kind, exceptSlots }` on a `targetGround` ability with `affects` `own_units` (M8-5; gap G5, built) |
 | Summon Wraiths: 3 units beside the caster for 20 s, 1.0 s cast, 50 s cooldown | Abilities | `kind` `summon`, effect `spawn` `{ unit, count, lifetime }` (M4-4b-3b) |
-| Wraith has a unit row with no slot and no producer | Summoned unit | gap G6 |
+| Wraith: a unit row outside the seven slots, never trained | Summoned unit | `units.json` `"slot": "summoned"`, no training fields (M8-6; gap G6, built) |
 | Wraith: no cost, no pop | Summoned unit | the summon rule (a summoned unit is charged nothing) |
 | Wraith can't be stealthed | Summoned unit | the stealth rule (`IsSummoned`, M4-5 / M8-1) |
-| Wraith-binding grants Summon Wraiths | Faction upgrade, Techs | gap G7 |
-| The AI casts Summon Wraiths | AI build order | gap G8 |
+| Wraith-binding grants Summon Wraiths | Faction upgrade, Techs | `abilities.json` `requires` `["shadow_wraith_binding"]` on Summon Wraiths (M8-6; gap G7, built) |
+| The AI casts Summon Wraiths | AI build order | the summon cast rule: `rules.json` `ai.castMinTargets` seen enemies within the caster type's `sight` (M8-6; gap G8, built) |
 | The AI's raid, ambush posts, expansion condition and place, forest fights, disengage, Shadow-step targets | AI build order | gaps G9-G13 |
 | A Shadow-only counter answer (Hounds against Ranged and Casters) | Owner review | gap G14 |
 | Workers, houses, halls, Age II, the expansion at 8:00, the army mix, the wave | AI build order | `ai.json` `buildOrder` (`train` / `build` / `research` / `expand`), `compositions`, `attack` |
@@ -410,13 +454,13 @@ or a gap row below with the field the data track would want (a proposal; the sim
 | G3 | Pack Hunter: +10% damage per other Hound within 8 m, max +30% | **Built (M8-3, 2026-11-20):** the trigger is on `main` (docs/03 "Implementation (M8-3)"), on test data only; no shipped unit carries it. Before M8-3 the passive triggers were `whenBelowHp`, `onDeath`, `onHit`, and nothing counted nearby friends | `units.json` `shadow_hound` `"passives": [{ "trigger": "nearbyOwn", "units": ["shadow_hound"], "radius": 8, "damageBonus": 0.1, "maxStacks": 3 }]` (docs/03 "For the data track (M8-3)"; the page proposed `nearbyAllies`): the owner's other live Hounds whose centre is within 8 m, counted when the hit's damage is worked out, at most 3; the Hound's row carries it when the roster lands |
 | G4 | At most 7 Hounds alive at once | **Built (M8-4, 2026-11-26):** the field is on `main` (docs/03 "Implementation (M8-4)"), on test data only; no shipped unit carries it. Before M8-4 there was no per-type limit, and only the population cap limited training | `units.json` `shadow_hound` `"maxAlive": 7`, beside its other fields (docs/03 "For the data track (M8-4)"): the player's live Hounds, however made (a summon included), plus those its queued items will spawn (a pack item counts its whole pack; the Hound's `spawnCount` is 1); a Train that would pass 7 is refused, nothing paid (the button reads "Limit reached"). Training only: a summon is never refused. The computer player trains the other units of its mix at the limit, and a `train` step of Hounds counts as done there. The Hound's row carries it when the roster lands |
 | G5 | Shadow-step: the caster and own non-siege units within 4 m move to the point, keeping their formation; blocked cells snap to the nearest free one | **Built (M8-5, 2026-11-28):** the effect is on `main` (docs/03 "Implementation (M8-5)"), on test data only; no shipped ability carries it. Before M8-5 `teleport` was a planned effect kind the loader turned away, and no effect field named the slots a group ability leaves behind | effect `{ "kind": "teleport", "exceptSlots": ["siege"] }` on a `targetGround` ability with `affects` `own_units` (docs/03 "For the data track (M8-5)"): its `radius` the gather radius (4), its `range` the farthest cast point (12); the caster goes whatever its slot, own units only, and the kept formation and the snap (3 rings of cells) are the rule, not fields; the K'risnan Sorcerer's Shadow-step carries it when the roster lands |
-| G6 | The Wraith as a unit type with no slot, no producer, no cost or train time | `units.json` takes one unit per template slot (`CheckSlots`) and requires `trainedAt`, `cost`, `pop`, `trainTime`; docs/03's M4-4b-3b example names `shadow_wraith` as "an ordinary units.json entry", which the slot rule refuses | `"slot": "summoned"`: outside the one-per-slot rule, no `trainedAt` / `cost` / `pop` / `trainTime` (refused if given), usable only as a `spawn` effect's `unit` |
-| G7 | Wraith-binding: K'risnan Sorcerers gain Summon Wraiths | Tech `stat`s are `attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration`; an ability has no `requires` | `abilities.json` `requires` `["shadow_wraith_binding"]` (the cast refused, the button disabled, until researched), as units' `requires` works |
-| G8 | The AI casts Summon Wraiths | The AI casts a summon when `ai.castMinTargets` enemies are within its `radius`, and a spawn-only summon has no `radius` (refused), so it is never cast | a summon's AI reach: enemies within the caster's sight (or a `rules.json` `ai.summonReach`) |
+| G6 | The Wraith as a unit type with no slot, no producer, no cost or train time | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped unit carries it. Before M8-6 `units.json` took exactly one unit per template slot and every unit needed `trainedAt`, `cost`, `pop` and `trainTime` | `"slot": "summoned"` (docs/03 "For the data track (M8-6)"): any number of such rows beside the seven template units; `trainedAt`, `cost`, `pop`, `trainTime`, `requires` and `maxAlive` are each a load error on it; a `spawn` effect of its own faction must name it, and no `ai.json` train step or army mix may; the Wraith's row carries it when the roster lands |
+| G7 | Wraith-binding: K'risnan Sorcerers gain Summon Wraiths | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped ability carries it. Before M8-6 an ability had no `requires`, and no tech `stat` (`attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration`) grants an ability | `abilities.json` `requires` `["shadow_wraith_binding"]` (docs/03 "For the data track (M8-6)"): read as a unit's `requires` (techs, own finished buildings), tested when a cast starts and never after; until met the order is turned down with nothing spent and the computer player leaves the ability alone; Summon Wraiths carries it when the roster lands |
+| G8 | The AI casts Summon Wraiths | **Built (M8-6, 2026-11-29):** the rule is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped ability carries it. Before M8-6 the computer player sent a summon only when `ai.castMinTargets` enemies stood within its `radius`, and a spawn-only summon has no `radius`, so no seat ever sent one | no new field (docs/03 "For the data track (M8-6)"): the computer player casts a spawn-only summon at the caster when `ai.castMinTargets` enemies it sees stand within the caster type's data `sight`, once the ability's `requires` is met, on Easy, Normal and Hard |
 | G9 | Raid at ~5:00: 3 Aptorian Stalkers hit the enemy wood line and fall back when an army appears | An opening has one wave threshold and target rule; no raid party | an opening `raids: [{ "at": { "time": 300 }, "unit": "shadow_aptorian_stalker", "count": 3, "target": "wood" }]` |
 | G10 | Archers wait in forests on the enemy's likely path; the army prefers to engage near forests | The AI rallies at a point by the hall and attacks the nearest known building | a `rules.json` / opening rally preference `rallyNear: "forest"` |
 | G11 | 2nd Edur Longhall next to a forest when army ≥ 14 pop | An `expand` step fires at its trigger (time, pop or workers) near the nearest free gold mine | a step condition `armyPop`, and an expansion site preference `near: "forest"` |
-| G12 | Shadow-steps onto enemy casters and siege | The AI's cast rules know no teleport; its ground rule aims at clumps of enemies | a teleport cast rule: the nearest seen enemy caster or siege within `range`, with own units to carry |
+| G12 | Shadow-steps onto enemy casters and siege | The computer player skips a teleport ability (M8-5's guard in `AbilityManager`) until this rule exists; its ground rule aims at clumps of enemies | a teleport cast rule: the nearest seen enemy caster or siege within `range`, with own units to carry |
 | G13 | Disengages if losing and re-hides | The retreat goes home at a loss share; it doesn't look for a forest | `retreat.to: "forest"` (fall back to the nearest forest cell instead of the hall) |
 | G14 | Hounds answer enemy Ranged and Casters | `rules.json` `ai.counters` is one rule by slot for every faction and gives the Unique slot nothing (the Teblor's same request, D-R36) | a per-faction `ai.json` `counters` override (the faction's own answer list for an enemy slot). A `unique` answer in the shared `rules.json` `ai.counters` loads today (an answer list takes any slot id), but it is not enough: the shared rule would send every faction's unique (the Sapper, the War-dog, the Zealot) against enemy Ranged and Casters too |
 
@@ -425,8 +469,8 @@ or a gap row below with the field the data track would want (a proposal; the sim
 The words the Shadow files would carry, for the owner to read (codenames, as the other factions' files; the release names
 are the table above, and none of them appears here). Each description is one or two short sentences of at most 144
 characters, names only Shadow things, and says "needs X" exactly for a building's requirements (the content pins' rules
-for every faction). The Archer's, the Hound's and the two abilities' numbers are the page's; they are copied only once
-their schema exists (G1-G7). G1-G5 exist (M8-2 to M8-5), and since D35 the content checks read the two bonuses in a
+for every faction). The Archer's, the Hound's, the Wraith's and the two abilities' numbers are the page's; they are copied
+when the roster lands, since every schema they need exists: G1-G8 (M8-2 to M8-6). Since D35 the content checks read the two bonuses in a
 unit's description: a unit with `attack.fromStealthBonus` must state it ("50% more damage" in its first-shot sentence), one
 with a `nearbyOwn` passive its per-Hound percent, its cap and its reach (`Content/UnitHitBonusText`); the Archer's and the
 Hound's sentences below pass it. Since D-H10 (BUG-1690) that check reads a percentage as a hit bonus only when the unit
@@ -446,7 +490,10 @@ unit without `maxAlive` either would pass the limit check unread; on the Hound b
 name. A description that means a limit uses one of the three ways above. Since D-H11 the readiness check
 (`Content/PagePinReadinessTests`) holds the G4 row to the Hound's note and this sentence too. Since D41
 `Content/ShadowStepPagePinTests` loads Shadow-step's fields from the "Abilities" bullet on a copy of the data, with the
-name and description below, and holds its Abilities row and its description to the ability checks.
+name and description below, and holds its Abilities row and its description to the ability checks. Since D43
+`Content/ShadowSummonPagePinTests` writes the Wraith's row from "Summoned unit" and Summon Wraiths from its "Abilities"
+bullet, with the names and descriptions below, into a copy of the data with a fourth, Shadow-shaped faction
+(`Content/ShadowShapedCopy`), loads it, and holds every number of both rows to the loaded definitions and to docs/03.
 
 | File | Id | Name (`displayName`) | Description (`description`) |
 | --- | --- | --- | --- |
@@ -573,3 +620,35 @@ Raised by D41 (the teleport rule as built, BUG-1964 item 3), each with the devel
 3. **The Effect cell starts "Teleport:" because the check reads a non-status effect by its kind's name**, matched exactly.
    That is the check's general rule, not a wording chosen for the player (the cell is not player-facing). Recommendation:
    keep.
+
+## Questions for the Producer (D43, 2026-11-29)
+
+Raised by D43 (the Shadow page after M8-6), each with the developer's recommendation. No player-facing text changed in
+D43: the Wraith's and Summon Wraiths' names and descriptions in "Owner review" are as D-R38 proposed them.
+
+1. **Wraith-binding has no stat effect, and the Techs checks read a tech's effect from its `effects`.** With the grant
+   carried by Summon Wraiths' `requires` (G7), the tech's `effects` list is empty (an empty list loads: D43's copy carries
+   it). `Content/TechContentTests` C compares the Techs table's Effects cell ("K'risnan Sorcerer gains Summon Wraiths")
+   with the phrases of the tech's effects, which are none, so it goes red the day the roster lands; B checks the faction
+   upgrade line's head and then one phrase per effect, so it passes without reading the grant at all (both read from the
+   check's code; not run, since the copy has no typed Techs rows for the Shadow). Recommendation: the roster task teaches
+   both checks to read "<unit> gains <ability>" for every ability whose `requires` names the tech (the unit being the one
+   whose `abilities` list carries it), both ways, with its own rows; the page keeps its cell.
+2. **Summon Wraiths' description fails the description check, which reads no spawn effect.**
+   `AbilityContentTests.DescriptionProblems` takes an ability's numbers from its range, radius, cast, cooldown, duration
+   and its damage, status and zone effects; a `spawn` effect's count and lifetime are not among them. On D43's copy the
+   Owner review description gives two problems: "'3' has no unit word and is none of its data numbers" and "'20 seconds'
+   reads as a duration, but its data duration is none" (run on the copy). Recommendation: the roster task adds a spawn
+   effect's lifetime to the duration numbers and its count to the plain numbers, with its own rows; the description stays.
+3. **The Wraith's `tags`, `model`, `windup` and `radius` are not on the page.** docs/03 leaves them to the data track.
+   D43's copy uses docs/03's `model` (`shadow/shadow_wraith`), `windup` 0.3 and `radius` 0.4, and `tags` `["infantry"]`.
+   No rule reads a tag of the Wraith today (no shipped tech applies by tag). Recommendation: ship those four as the
+   copy has them (a spirit, so no `biological`).
+4. **The Wraith takes the Forge's two Armor upgrades.** A summon has its owner's techs and `siege: false` matches a
+   summoned row (docs/03 "Implementation (M8-6)" A), so a Wraith summoned after Armor I and II has armor 2, not 0; the
+   weapon upgrades miss it (they apply by attack type, and it strikes with `magic`). Recommendation: keep (a Wraith lives
+   20 s; the page states it under "Summoned unit").
+5. **docs/03's "Content tests" row names `Content/PagePinReadinessTests` as a check that reads every unit row as a template
+   row.** It reads the pages only (its one data read is the faction list), and shadow.md keeps the Wraith in its own
+   "Summoned unit" table, so nothing in it needs the summoned filter: it is green on D43's copy before and after.
+   Recommendation: the sim's next docs/03 edit drops it from that row.

@@ -127,7 +127,8 @@ public class UnitContentTests
         ["teblor_war_dog"] = (0.4, 0.3),
     };
 
-    private static GameData Data => TestSim.Data;
+    /// <summary>The shipped data, or a <see cref="ContentScope"/>'s copy (D43, as D30 made it for the building and tech pins).</summary>
+    private static GameData Data => ContentScope.Data;
 
     private static UnitDef Unit(string id)
     {
@@ -137,7 +138,7 @@ public class UnitContentTests
     }
 
     private static JsonArray FileList(string faction) =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(TestDataDir.Shipped, "factions", faction, "units.json")))!["units"]!.AsArray();
+        JsonNode.Parse(ContentScope.ReadDataFile($"factions/{faction}/units.json"))!["units"]!.AsArray();
 
     private static JsonNode FileUnit(string faction, string id) => FileList(faction).Single(n => (string)n!["id"]! == id)!;
 
@@ -161,17 +162,22 @@ public class UnitContentTests
 
     private static int Ticks(double seconds) => (int)Math.Round(seconds * SimConstants.TicksPerSecond, MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// The seven template units, one per slot, in slot order in the file. D43 (docs/03 "For the data track (M8-6)"): a
+    /// <c>"slot": "summoned"</c> row (the Wraith) is outside the one-per-slot rule, so the template check leaves it out; it
+    /// still counts towards the unique ids. Run on a copy that carries one in <see cref="SummonedRowReadinessTests"/>.
+    /// </summary>
     [Fact]
     public void A_EachFaction_HasSevenUnits_OnePerSlot_InSlotOrder()
     {
         foreach (string faction in Factions)
         {
-            Assert.Equal(DataLimits.SlotIds, FileList(faction).Select(n => (string)n!["slot"]!));
-            UnitDef[] units = Data.Units.Where(u => Data.Factions[u.Faction].Key == faction).ToArray();
+            Assert.Equal(DataLimits.SlotIds, FileList(faction).Select(n => (string)n!["slot"]!).Where(s => s != DataLimits.SummonedSlotId));
+            UnitDef[] units = Data.Units.Where(u => Data.Factions[u.Faction].Key == faction && !u.IsSummonedSlot).ToArray();
             // The loader sorts units by id, so slot order is checked on the file above; here, one of each slot.
             Assert.Equal(Enum.GetValues<UnitSlot>(), units.Select(u => u.Slot).OrderBy(s => s));
         }
-        Assert.Equal(7 * Factions.Length, Data.Units.Length);
+        Assert.Equal(7 * Factions.Length, Data.Units.Count(u => !u.IsSummonedSlot));
         Assert.Equal(Data.Units.Length, Data.Units.Select(u => u.Key).Distinct(StringComparer.Ordinal).Count());
     }
 
