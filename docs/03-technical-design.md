@@ -16394,6 +16394,40 @@ changed. `tools/qa/smoke.ps1`: PASS.
    Raraku retrain row moved to seed 1 (seed 5 no longer drops a seat under the worker floor). Inside every bound; reported,
    not a finding.
 
+### Implementation (M6-S16)
+
+The sim's second computer-player task: three ways a computer player sits, cured as decided (docs/01 2026-11-28 (d) (2)-(4);
+the brief in `studio/handoff.md`, session 2026-11-28-1607), and one traced (BUG-1933). Items in commit order, each its own
+commit and each measured apart from the others (rule 70); the pin move once, after C. Base 4f479090.
+
+**A. Income needs somewhere to deliver (BUG-1935; docs/01 2026-11-28 (d) (2); `AiPlayer.CanEverPay` / `Obtainable`).** On
+the base a kind the seat was short of counted as obtainable when an own worker was at it (`Gathering`) or a node of it was
+known that the seat may gather; with no drop-off of its own anywhere, neither brings anything home. In the bug's scene (a
+Malazan seat with no Keep and no drop-off, 40 gold / 74 wood, one wood under the Depot so A2 buys nothing, a known mine)
+its Laborers were re-sent to the mine every think, so `Gathering(gold)` was true, `PickNeverPayable` false, and production
+waited for its Heavy Infantry (54 gold) for good while the Crossbowman (36 / 45) was payable; the draw rule called the seat
+able to train, so it held a match open. Now `Obtainable` answers yes only when the seat has a finished drop-off of its own
+or a drop-off site (`HasDropOff || HasDropOffSite()`, the test `SetReserve` already used for `ReserveFillable`), and the
+gate covers **both** terms (gating the node walk alone would cure nothing: the workers sent to the mine keep `Gathering`
+true). Both readers get it: `PickNeverPayable` (so `ProductionManager.SpendInstead` buys the payable unit) and `Starved`
+(so a seat in that shape with `ai.starvedMinArmy` free army units is starved and, after `ai.starvedWaveAfter`, waves). One
+meaning of income for the savings rule, the spending rule and the starved rule. Think scratch only (the per-kind cache is a
+local); nothing saved, no format step. 4 lines of code.
+
+Tests: `Ai/IncomeNeedsDropOffTests` (criterion 1; red on the base 4f479090: seven rows). The bug's scene
+(`SpendWhatItHasTests.Scene(mix, 40, 74, keepGold: true, noHall: true)`) sends the Train of the Crossbowman at the first
+think; the same shape for a Whirlwind seat (Raider 48 / 16 short of gold at 40 / 74, the Desert Archer 32 / 36 trained) and
+a Teblor seat (Warrior 120 / 30 short at 100 / 74, the Javelin Thrower 70 / 50 trained) on shipped prices; each of the
+three seats is starved at its first think (its one Crossbowman / Archer / Javelin Thrower meets `ai.starvedMinArmy` 1); a
+save between two thinks after the Train loads equal and plays the same 1,000 ticks. Guards, green on the base: the same seat
+with a finished Depot waits (no Train, not starved, four thinks); with a Depot **site** standing it waits; with 75 wood it
+builds the Depot first (A2). The twin (2,000 ticks hash-equal). QA's
+`QA/M6S15QaTests.C_NoDropOffAndNoneItCanPay_AKnownMine_AnotherMixUnitPayable_TrainsIt` is un-skipped and green; its "can
+still train" check is asked before the first tick (the scene's precondition) instead of after 6,000 ticks, since after the
+Train the bank (4 / 29) pays for nothing and the seat is spent, which is the cure's point. Its `_Measured` twin is re-stated
+to what now happens: the Crossbowman at tick 1, bank 4 / 29, "never payable" true, no longer able to train from the Train
+on, no Build, the Laborers still re-sent to the mine (1,282 Gathers; nowhere to deliver).
+
 
 ## Testing strategy
 

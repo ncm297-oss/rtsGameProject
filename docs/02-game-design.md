@@ -539,7 +539,9 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
 - A side that can no longer grow attacks with what it has: when it cannot pay for the unit it would train next (it waits
   for that one rather than buy a cheaper one; with no building free to train, for any unit of its army mix) and no income
   can close the gap (for a resource that unit lacks it knows no gold mine or forest it could send a worker to and has no
-  worker on it; a resource it can still gather does not help a unit that also lacks one it cannot), and it has at least
+  worker on it, or it has no finished drop-off of its own and none being built, so nothing a worker gathers can ever come
+  home: M6-S16, BUG-1935, docs/01's 2026-11-28 (d) row (2); a resource it can still gather does not help a unit that also
+  lacks one it cannot), and it has at least
   `rules.json` `ai.starvedMinArmy` (1) combat units free, then after `ai.starvedWaveAfter` (60 s) in that state it sends
   every free combat unit in a wave whatever the wave threshold (or hunts, if it knows no enemy building), again after each
   wave's cooldown, at every difficulty; a raid on its base resets the clock, and 0 turns the rule off (built in M5-9a
@@ -552,7 +554,9 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   those any unit of its faction a free building of its own can train now, the worker included (one a think, as usual).
   Money it is saving for a build-order step or the Town Hall holds these buys only while it could ever fill that saving (a
   resource it knows where to gather and somewhere to deliver it); a side that still knows a mine or forest of the resource
-  it lacks waits for its unit as before.
+  it lacks, and has a drop-off of its own (finished or being built) to bring it to, waits for its unit as before. One
+  meaning of income for both rules and the savings (M6-S16): a mine its workers are sent to with nowhere to deliver is no
+  income.
 - When its own gold is spent the AI expands to the far mines with a depot: short of gold for the unit it would train next,
   with no worker on gold and no gold mine it knows, it sends a worker to look at the start locations no player took, and
   once it has seen a free mine within `rules.json` `ai.farExpandReach` (384 m) of its Town Hall with no enemy drop-off by
