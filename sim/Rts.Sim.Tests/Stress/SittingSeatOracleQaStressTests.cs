@@ -13,6 +13,16 @@ namespace Rts.Sim.Tests.Stress;
 /// requirements are met, it is not at its limit and the population has room for it (a seat that could press Train now and
 /// does not). Measure and report against the base (the class reads only what d26338d3 already had, so it runs there too);
 /// no row asserts a count. Lines start "SIT".
+/// M6-SH4 C (docs/01 2026-11-28 (e) (1) Q5): re-stated. <b>Before</b> it counted, at the end tick or the bound, every AI
+/// seat not defeated that the draw rule says can still train (<c>World.CanStillTrain</c>), with a finished own building
+/// with an empty queue that trains a unit of its faction, and no Train sent for 6,000 ticks, whether its match had ended or
+/// not; on M6-S16's trees every such seat was the winner of a match that had ended, mostly at the population cap. <b>Now</b>
+/// it counts ("SITS") only in a match that has not ended by the bound, a seat not defeated and not at its population cap,
+/// that can still train and has sent no Train for 6,000 ticks, with or without a free producer (a seat with workers, a bank and
+/// no building that trains soldiers, BUG-1933's seat, is counted: it has no producer at all). The old count is still printed
+/// beside it ("old SITS", "SIT-SUM ... old"), so both figures come from one run. "At its cap" is read as at the hard cap
+/// (the cap has reached <c>rules.json</c> <c>popCap</c> and the population fills it: the winners at 100 / 100 the old count
+/// found): BUG-1933's seat stands at 9 / 0 at the bound (its hall and houses razed), over a cap of 0, and must be counted.
 /// </summary>
 [Trait("Category", "Stress")]
 public abstract class SittingSeatOracleQaStressBase
@@ -135,7 +145,7 @@ public abstract class SittingSeatOracleQaStressBase
         }
         string end = !sim.MatchOver ? $"no end by {sim.TickNumber}" : w.MatchDrawn ? $"draw at {sim.TickNumber}" : $"over at {sim.TickNumber}";
         _out.WriteLine($"SIT {name}: {end}");
-        int sitting = 0;
+        int sitting = 0, oldSitting = 0;
         for (int p = 0; p < n; p++)
         {
             AiPlayer? ai = sim.AiOf(p);
@@ -144,16 +154,19 @@ public abstract class SittingSeatOracleQaStressBase
             bool can = !w.IsDefeated(p) && w.CanStillTrain(p);
             bool free = !w.IsDefeated(p) && FreeProducer(w, p, -1);
             int since = sim.TickNumber - s.LastTrain;
-            bool sits = can && free && since >= Gap;
+            bool oldSits = can && free && since >= Gap; // before M6-SH4 C
+            bool atHardCap = w.HalfPopCap[p] >= w.Data.Rules.HalfPopCap && w.HalfPop[p] >= w.HalfPopCap[p];
+            bool sits = !sim.MatchOver && can && !atHardCap && since >= Gap; // M6-SH4 C: the re-stated count
             string plain = w.IsDefeated(p) ? "" : PlainlyTrainable(w, p);
             if (sits) sitting++;
+            if (oldSits) oldSitting++;
             string pick = s.LastPick >= 0 ? $"{w.Data.Units[s.LastPick].Key} {w.Data.Units[s.LastPick].CostGold}/{w.Data.Units[s.LastPick].CostWood}" : "-";
-            _out.WriteLine($"SIT   p{p}{(w.IsDefeated(p) ? " out" : "")} {(sits ? "SITS" : "ok")}: can train {can}, free producer {free}, last Train {s.LastTrain} ({since} ago, {s.Trains} sent); "
+            _out.WriteLine($"SIT   p{p}{(w.IsDefeated(p) ? " out" : "")} {(sits ? "SITS" : "ok")}{(oldSits ? " (old SITS)" : "")}: can train {can}, free producer {free}, last Train {s.LastTrain} ({since} ago, {s.Trains} sent); "
                 + $"bank {w.Gold[p]}/{w.Wood[p]}, pop {w.HalfPop[p] / 2.0}/{w.HalfPopCap[p] / 2.0}, workers {w.Ledger.LiveWorkers[p]}, drop-offs {w.Ledger.FinishedDropOffs[p]}, units {w.LiveUnits(p)}; "
                 + $"pick {pick}, starved {s.LastStarved}, reserve {s.LastReserve}; plainly trainable now [{plain}]; buildings [{Buildings(w, p)}]; "
                 + $"longest sit {s.LongestSit} (ending {s.LongestSitAt}), longest plain sit {s.LongestPlain} (ending {s.LongestPlainAt})");
         }
-        _out.WriteLine($"SIT-SUM {name}: {sitting} seat(s) sit at the end; map gold {w.Resources.GoldLeft} wood {w.Resources.WoodLeft}");
+        _out.WriteLine($"SIT-SUM {name}: {sitting} seat(s) sit at the end (re-stated; old definition {oldSitting}); map gold {w.Resources.GoldLeft} wood {w.Resources.WoodLeft}");
     }
 
     private static void Track(ref int from, ref int longest, ref int at, bool on, int lastTrain, int now)

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Rts.Sim.Ai;
 using Rts.Sim.Data;
 
 namespace Rts.Sim.Tests;
@@ -175,16 +176,50 @@ public class TeleportLoaderTests
         AssertErrorAt(LoadWith(a => a.Remove("range")), P(".range"), "missing");
     }
 
-    /// <summary>The test data's abilities (TeleportScenes) load as written, and no shipped ability teleports.</summary>
-    [Fact]
-    public void TheTestTeleports_Load_AndNoneShips()
+    /// <summary>
+    /// The test data's abilities (TeleportScenes) load as written; no ability of the two first factions teleports, and any
+    /// shipped teleport is the shape the loader takes. M6-SH4 F (docs/01 2026-11-29 (a) (1), BUG-1972's pattern): was "no
+    /// shipped ability teleports" over all shipped data, which goes red the day the Shadow roster ships Shadow-step; now the
+    /// "none" pin reads <see cref="TestSim.TwoFactionData"/> and every shipped faction gets the shape check
+    /// (<see cref="AssertTeleportsWellFormed"/>). Run on the shipped data and on <see cref="ShadowShapedCopy"/> (a fourth
+    /// faction carrying Shadow-step), where exactly one teleport is found and checked.
+    /// </summary>
+    [Theory]
+    [InlineData("shipped")]
+    [InlineData("shadowShapedCopy")]
+    public void TheTestTeleports_Load_AndNoneShips(string data) // M6-SH4 F: the name kept; "none" is the two first factions'
     {
         GameData d = TeleportScenes.Data;
         AbilityDef step = d.Abilities[d.FindAbility(TeleportScenes.Step)];
         Assert.Equal((12f, 4f, 20, 800), (step.Range, step.Radius, step.CastTicks, step.CooldownTicks));
         Assert.Equal(1 << (int)UnitSlot.Siege, step.Effects[0].ExceptSlots);
         Assert.Equal(0, d.Abilities[d.FindAbility(TeleportScenes.All)].Effects[0].ExceptSlots);
-        foreach (AbilityDef a in TestSim.Data.Abilities)
+        foreach (AbilityDef a in TestSim.TwoFactionData.Abilities) // was: TestSim.Data.Abilities
             Assert.DoesNotContain(a.Effects, e => e.Kind == AbilityEffectKind.Teleport);
+        GameData checkedData = data == "shipped" ? TestSim.Data : ShadowShapedCopy.Data;
+        int found = AssertTeleportsWellFormed(checkedData);
+        if (data != "shipped") Assert.Equal(1, found);
+    }
+
+    /// <summary>
+    /// M6-SH4 F: every teleport effect in <paramref name="d"/> is the shape <c>BuildTeleport</c> takes: alone on a target-ground
+    /// ability of a faction, with a range and a radius (the gather radius), no damage type, status or unit, its except-mask
+    /// inside the seven template slots. Returns how many it checked.
+    /// </summary>
+    internal static int AssertTeleportsWellFormed(GameData d)
+    {
+        int found = 0;
+        foreach (AbilityDef a in d.Abilities)
+            foreach (AbilityEffect e in a.Effects)
+            {
+                if (e.Kind != AbilityEffectKind.Teleport) continue;
+                found++;
+                Assert.Equal(AbilityKind.TargetGround, a.Kind);
+                Assert.True(a.Faction >= 0 && a.Range > 0f && a.Radius > 0f, a.Key);
+                Assert.Single(a.Effects);
+                Assert.Equal((-1, -1, -1), (e.DamageType, e.Status, e.Unit));
+                Assert.Equal(0, e.ExceptSlots & ~((1 << Blackboard.SlotCount) - 1));
+            }
+        return found;
     }
 }

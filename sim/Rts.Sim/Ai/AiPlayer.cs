@@ -64,6 +64,12 @@ internal sealed partial class AiPlayer
         DepotType = FarExpansion.GoldFreeDropOff(data, Faction);
         IsWorkerType = new bool[data.Units.Length];
         for (int t = 0; t < data.Units.Length; t++) IsWorkerType[t] = data.Units[t].IsWorker;
+        TrainsArmy = new bool[data.Buildings.Length];
+        for (int t = 0; t < data.Units.Length; t++)
+        {
+            UnitDef u = data.Units[t];
+            if (!u.IsWorker && !u.IsSummonedSlot && (uint)u.TrainedAtTypeId < (uint)TrainsArmy.Length) TrainsArmy[u.TrainedAtTypeId] = true;
+        }
         DoneOfType = new int[data.Buildings.Length];
         NewestDoneStep = new int[data.Buildings.Length];
         HeldOfType = new int[data.Buildings.Length];
@@ -192,6 +198,28 @@ internal sealed partial class AiPlayer
 
     /// <summary>Per unit type, whether it is a worker (<see cref="UnitSlot.Worker"/>).</summary>
     internal bool[] IsWorkerType { get; }
+
+    /// <summary>
+    /// M6-SH4 (BUG-1933): per building type, whether it trains a unit that is not a worker and not of the summoned slot (a
+    /// unit type whose <see cref="UnitDef.TrainedAtTypeId"/> names it). Built once at construction from the data.
+    /// </summary>
+    internal bool[] TrainsArmy { get; }
+
+    /// <summary>
+    /// M6-SH4 (BUG-1933, docs/01 2026-11-29 (b) (1)): whether the forced reserve's "when" holds this think: the seat has sent
+    /// at least one attack (<see cref="Blackboard.WavesStarted"/>), has a live worker, and no own building, finished or a
+    /// site, of a type that trains a non-worker, non-summoned unit (<see cref="TrainsArmy"/>). From this think's census.
+    /// </summary>
+    internal bool ForcedReserveDue()
+    {
+        if (ForcedReserveOffForTests || Board.WavesStarted <= 0 || WorkerCount == 0) return false;
+        for (int k = 0; k < OwnBuildingCount; k++)
+            if (TrainsArmy[OwnBuildingTypes[k]]) return false;
+        return true;
+    }
+
+    /// <summary>Test seam (M6-SH4): with it set the forced reserve never holds, so the seat plays exactly as before it (criterion 2's twin). False in a match.</summary>
+    internal bool ForcedReserveOffForTests { get; set; }
 
     /// <summary>The player's live workers' unit slots, slot order (first <see cref="WorkerCount"/>).</summary>
     internal int[] WorkerSlots { get; }
@@ -365,6 +393,14 @@ internal sealed partial class AiPlayer
     /// </summary>
     internal bool HallReserved { get; private set; }
 
+    /// <summary>
+    /// M6-SH4 (BUG-1933): whether this think's reserved step was named by the forced reserve (<see cref="ForcedReserveDue"/>,
+    /// <see cref="BuildOrderExecutor"/>), whatever <see cref="MayReserve"/> said. Then the other build steps, the expand step
+    /// and the economy's own house pay only above the reserve (<see cref="CanAffordAboveReserve"/>); an ordinary reserve
+    /// holds no build. Think scratch, as the reserve.
+    /// </summary>
+    internal bool ForcedReserve { get; private set; }
+
     /// <summary>M5-4g: the gold and wood the reserved step costs, a kind with no known node left out (0 / 0 with no reserved step).</summary>
     internal int ReserveGold { get; private set; }
 
@@ -422,8 +458,33 @@ internal sealed partial class AiPlayer
         ReserveShortGold = ReserveShortWood = false;
         ReserveFillable = false;
         HallReserved = false;
+        ForcedReserve = false;
         _knowsGold = _knowsWood = 0;
         _reachLifted = 0;
+    }
+
+    /// <summary>
+    /// M6-SH4 (BUG-1933): names step <paramref name="step"/> the think's reserved step for the forced reserve
+    /// (<see cref="ForcedReserve"/>); the reserve itself as <see cref="SetReserve"/> sets it (the no-node guard included).
+    /// </summary>
+    internal void SetForcedReserve(int step, int gold, int wood)
+    {
+        SetReserve(step, gold, wood);
+        ForcedReserve = true;
+    }
+
+    /// <summary>
+    /// M6-SH4: the forced reserve's step was paid this think (its Build sent): the reserve is let go for the rest of the think,
+    /// so the steps after it, the house and production spend from the whole bank (the next think's census sees the site).
+    /// The per-think node caches are kept.
+    /// </summary>
+    internal void ReleaseForcedReserve()
+    {
+        ReserveStep = -1;
+        ReserveGold = ReserveWood = 0;
+        ReserveShortGold = ReserveShortWood = false;
+        ReserveFillable = false;
+        ForcedReserve = false;
     }
 
     // KnowsNode's answers this think (0 not walked yet, 1 yes, 2 no): BUG-1023 asks it for every candidate step, and the
@@ -449,13 +510,26 @@ internal sealed partial class AiPlayer
         ReserveFillable = (Gold >= gold || goldKnown && income) && (Wood >= wood || woodKnown && income);
     }
 
-    /// <summary>M6-S15: whether a drop-off building of the seat's stands as a site (this think's census).</summary>
+    /// <summary>
+    /// M6-S15: whether a drop-off building of the seat's stands as a site (this think's census) that counts as somewhere to
+    /// deliver. M6-SH4 B (BUG-1970, docs/01 2026-11-29 (b) (2)): not one whose joins are spent with no rise in its hit points
+    /// (<see cref="SiteSpent"/>); the economy still sends a worker to it every few thinks (M6-S16 C).
+    /// </summary>
     internal bool HasDropOffSite()
     {
         for (int k = 0; k < OwnBuildingCount; k++)
-            if (OwnBuildingSites[k] && Data.Buildings[OwnBuildingTypes[k]].DropOff) return true;
+            if (OwnBuildingSites[k] && Data.Buildings[OwnBuildingTypes[k]].DropOff && !SiteSpent(OwnBuildingSlots[k])) return true;
         return false;
     }
+
+    /// <summary>
+    /// M6-SH4 B (BUG-1970): whether own site <paramref name="slot"/> has had <see cref="EconomyManager.MaxJoins"/> joins or more
+    /// (<see cref="Blackboard.SiteJoins"/>, for this site's generation) and its hit points have not risen since the last one
+    /// (<see cref="Blackboard.SiteJoinHp"/>): no worker has got to it. Read from the board as the last economy pass left it.
+    /// </summary>
+    internal bool SiteSpent(int slot) =>
+        Board.SiteJoins[slot] >= EconomyManager.MaxJoins && View.TryGetBuilding(slot, out SeenBuilding b)
+        && b.Handle.Generation == Board.SiteGeneration[slot] && b.Hp <= Board.SiteJoinHp[slot];
 
     /// <summary>M5-4d slice 2: the think's reserve is the Town Hall rebuild's cost (<see cref="HallReserved"/>; the no-node guard as <see cref="SetReserve"/>'s).</summary>
     internal void SetHallReserve(int gold, int wood)

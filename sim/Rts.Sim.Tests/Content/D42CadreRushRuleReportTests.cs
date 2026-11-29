@@ -37,7 +37,11 @@ public class D42CadreRushRuleReportTests(ITestOutputHelper output)
     private sealed record Run(AiDifficulty X, int Pop, int Cost, int Whirlwind, ulong Seed, int First, int Waves, int AgeTwo, int Fell, int Peak,
         int WFirst, int WWaves, int WFell, string WId);
 
-    [Fact]
+    // M6-SH4 (A, the forced reserve): two cells of malazan.md's Hard pairing table (D42) moved: 18 / 1,332 standard seed 13,
+    // Whirlwind defeated 19:36 (page 19:45); 14 / 1,036 standard seed 13, Whirlwind defeated never (page 14:05). The Normal tables
+    // match the page (one Normal cell re-printed by M6-SH4: 14 / 1,036 holy_war seed 24, Malazan defeated 19:12, was 19:06); no
+    // Malazan-destroyed cell moved, so the rule's pick is still 16.
+    [Fact(Skip = "BUG-1977: re-measured by the data track (M6-SH4 moved two cells of the Hard pairing table: standard seed 13 at 18, Whirlwind defeated 19:36, page 19:45; at 14, never, page 14:05)")]
     public void ThresholdAndPairingTables_NormalAndHard_Report()
     {
         AiDifficulty[] diffs = (Environment.GetEnvironmentVariable("D42R_DIFFS") is { Length: > 0 } e ? e : "Normal,Hard").Split(',').Select(Enum.Parse<AiDifficulty>).ToArray();

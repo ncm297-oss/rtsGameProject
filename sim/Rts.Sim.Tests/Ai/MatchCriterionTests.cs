@@ -48,6 +48,8 @@ public class MatchCriterionTests
     /// (the house rule, the hunt's free starts from its second hunt, the leg's fixes): 50,140 (41:47), seat 1, one hunt.
     /// M6-SH2: 27,498 (seat 1). M6-S12 (the AI rules of 2026-11-16): 33,230 (27:41), seat 1, two hunts; seeds 1-8: 33,230 /
     /// 51,218 / 40,889 / 40,889 / 57,755 / 40,889 / 27,017 / 27,017 (<c>Stress/MatchRowsM6S10Report</c>).
+    /// M6-SH4 (A, the forced reserve): seed 1 ends at <b>40,044 (33:22), seat 1</b> (was 26,594; the rule first holds at think
+    /// 24,240, seat 0, and the line of play parts there), inside the bound, so the row stays.
     /// </summary>
     internal const int PaleHillsBound = 72_000;
 
@@ -96,7 +98,13 @@ public class MatchCriterionTests
     /// a finding, not a new bound), so by rule 45 the row moves to the nearest seed that ends: <b>seed 1, 31,991 (26:39), seat 2</b>,
     /// every check clean (seeds 1 and 3 are as near; the lower is taken; the 2v2 row also plays Vathar seed 1, with teams).
     /// Seeds 1 / 3 / 4 / 5 / 6: 31,991 / 41,051 / 66,919 / 62,482 / 59,255 (<c>Content/D33BalanceReportTests.CriterionRows_Report</c>).
-    /// The bound did not move.</summary>
+    /// The bound did not move.
+    /// M6-SH4 (A, the forced reserve: a seat that has attacked and lost its soldier buildings saves for one): the FFA (Vathar
+    /// seed 1) is unchanged at 53,024 (p2); <b>the 2v2 on Vathar seed 1 no longer ends inside 72,000</b> (was 49,535, team 2:
+    /// BUG-1974, a finding, not a new bound), so by rule 45 the row moves to the nearest seed that ends inside it with every
+    /// check clean: <b>seed 3, 37,334 (31:06), team 1</b> (seed 2 stops at 27,261 on check (e), a Gather refused as
+    /// <c>PlayerDefeated</c>: BUG-1976). 2v2 seeds 1-8 on the final tree: none / check (e) at 27,261 / 37,334 / 61,540 /
+    /// 35,035 / 42,167 / 61,495 / 32,410 (a scratch probe, every check on).</summary>
     internal const int FourSeatBound = 72_000;
 
     /// <summary>The tick the literal row is saved at: half its end (M6-S14: seed 1's 22,840 / 2; M6-S12: seed 1's 23,244 / 2; M6-SH2: seed 7's 19,912 / 2; was 11,706 (M6-S10: 23,412 / 2), and 11,397, half of seed 1's 22,794 before M5-9a; any mid-match tick serves).</summary>
@@ -109,7 +117,7 @@ public class MatchCriterionTests
         new("pale_hills", "pale_hills", 1, 2, null, PaleHillsBound),
         new("generated", "generated", 3, 2, null, GeneratedBound), // M6-S14 (rule 45): seed 3 (seed 1 no longer ends inside 24,000); M6-S12: seed 1 again (21,876; seed 2 ends at 27,690); M5-9a round 2: seed 2 (seed 1 ended at 25,968)
         new("ffa", "vathar_crossing", 1, 4, null, FourSeatBound), // D33 (rule 45): seed 1 (seed 2 no longer ends inside 72,000; seeds 1 and 3 are as near, the lower taken)
-        new("2v2", "vathar_crossing", 1, 4, new[] { 1, 2, 1, 2 }, FourSeatBound),
+        new("2v2", "vathar_crossing", 3, 4, new[] { 1, 2, 1, 2 }, FourSeatBound), // M6-SH4 (rule 45, BUG-1974): seed 3 (seed 1 no longer ends inside 72,000; seed 2 stops on a check, BUG-1976); was seed 1
     };
 
     internal static Row RowOf(string id) => Rows.Single(r => r.Id == id);

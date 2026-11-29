@@ -675,7 +675,7 @@ The table is measured by `Content/AiOpeningPairsReportTests.Bug0982_CadreRushPai
 | 14 / 1,036 | `raider_rush` | 8 | 6:56 (1) | 16:21 | 4:54 (3) | never |
 | 14 / 1,036 | `raider_rush` | 14 | never (0) | 11:17 | 4:43 (2) | never |
 | 14 / 1,036 | `holy_war` | 20 | 7:02 (5) | never | 6:38 (6) | never |
-| 14 / 1,036 | `holy_war` | 24 | 7:18 (4) | 19:06 | 6:49 (5) | never |
+| 14 / 1,036 | `holy_war` | 24 | 7:18 (4) | 19:12 | 6:49 (5) | never |
 | 14 / 1,036 | `holy_war` | 27 | 9:10 (5) | never | 5:56 (6) | never |
 
 Over the nine seeds:
@@ -684,7 +684,7 @@ Over the nine seeds:
 | --- | --- | --- | --- | --- | --- |
 | 18 / 1,332 | 8 of 9 | 25 | 7:32-10:34 | 2: `raider_rush` seed 14 (11:17), `holy_war` seed 24 (18:25) | 0 |
 | 16 / 1,184 (ships) | 8 of 9 | 24 | 7:02-10:25 | 2: `raider_rush` seeds 8 (17:49) and 14 (11:17) | 2: `standard` seeds 13 (17:03) and 17 (16:52) |
-| 14 / 1,036 | 8 of 9 | 31 | 6:26-9:10 | 3: `raider_rush` seeds 8 (16:21) and 14 (11:17), `holy_war` seed 24 (19:06) | 1: `raider_rush` seed 7 (19:27) |
+| 14 / 1,036 | 8 of 9 | 31 | 6:26-9:10 | 3: `raider_rush` seeds 8 (16:21) and 14 (11:17), `holy_war` seed 24 (19:12) | 1: `raider_rush` seed 7 (19:27) |
 
 At 16, the first wave is sooner than at 18 on each of the 8 seeds that wave at both. The gain runs from 5 s (`holy_war`
 seed 27) to 94 s (`standard` seed 16). The 16 rows are the shipped file's matches: the same matches that
@@ -837,7 +837,7 @@ Over the nine seeds of each difficulty:
 | --- | --- | --- | --- | --- | --- |
 | Normal | 18 / 1,332 | 8 of 9 | 25 | 2: `raider_rush` 14 (11:17), `holy_war` 24 (18:25) | 0 |
 | Normal | 16 / 1,184 (ships) | 8 of 9 | 24 | 2: `raider_rush` 8 (17:49) and 14 (11:17) | 2 |
-| Normal | 14 / 1,036 | 8 of 9 | 31 | 3: `raider_rush` 8 (16:21) and 14 (11:17), `holy_war` 24 (19:06) | 1 |
+| Normal | 14 / 1,036 | 8 of 9 | 31 | 3: `raider_rush` 8 (16:21) and 14 (11:17), `holy_war` 24 (19:12) | 1 |
 | Hard | 18 / 1,332 | 7 of 9 | 11 | 2: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) | 1 |
 | Hard | 16 / 1,184 (ships) | 7 of 9 | 14 | 3: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) and 27 (18:06) | 1 |
 | Hard | 14 / 1,036 | 7 of 9 | 16 | 3: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) and 27 (17:38) | 1 |

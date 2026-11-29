@@ -85,6 +85,10 @@ internal static class EconomyManager
         if (v.HalfPopCap >= ai.Data.Rules.HalfPopCap || v.HalfPopCap - v.HalfPop > ai.Rules.HouseHalfPopMargin) return;
         for (int k = 0; k < ai.OwnBuildingCount; k++)
             if (ai.OwnBuildingSites[k] && ai.OwnBuildingTypes[k] == ai.HouseType && !Stalled(ai, ai.OwnBuildingSlots[k])) return; // one being built
+        // M6-SH4 (BUG-1933): while the forced reserve is named the house pays only above it (the traced seat built five Billets
+        // before its Barracks through this rule alone).
+        BuildingDef house = ai.Data.Buildings[ai.HouseType];
+        if (ai.ForcedReserve && !ai.CanAffordAboveReserve(house.CostGold, house.CostWood)) return;
         int centre = BuildOrderExecutor.HallCentre(ai);
         if (centre >= 0) ai.TryBuild(ai.HouseType, centre, ref board.HousePending);
     }

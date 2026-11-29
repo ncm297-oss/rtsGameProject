@@ -19,12 +19,14 @@ namespace Rts.Sim.Tests.Stress;
 /// (<see cref="AiPlayer.HallReserved"/>, <see cref="AiPlayer.ReserveStep"/>, its gold / wood), the build order's steps not
 /// done (due tick, pending, no-site wait), and what the seat sent since the last line, by kind and target. Then a timeline
 /// of every change of seat 0's executor key (hall answer, reserve, first open step), the first 400. No pass / fail on the
-/// match ending.
+/// match ending. M6-SH4 (criterion 3): run to 144,000 (was 72,000) on the tree after the forced reserve (A), and it prints the
+/// first think the forced reserve names a step, the first Build of an army building sent after the loss and the tick one
+/// stands finished again, and seat 0's army at 72,000.
 /// </summary>
 [Trait("Category", "Stress")]
 public class TallyHardSeatStallTraceTests(ITestOutputHelper output)
 {
-    private const int Bound = 72_000, Every = 600, Seat = 0;
+    private const int Bound = 144_000, Every = 600, Seat = 0; // M6-SH4: was 72,000
 
     [Fact]
     public void PaleHillsSeed3_HardSeat0_Trace()
@@ -37,11 +39,12 @@ public class TallyHardSeatStallTraceTests(ITestOutputHelper output)
         AiPlayer ai = sim.AiOf(Seat)!;
         output.WriteLine($"seat 0: faction {d.Factions[w.FactionOf(0)].Key}, opening {ai.Opening.Id} (Hard); seat 1: {d.Factions[w.FactionOf(1)].Key}, opening {sim.AiOf(1)!.Opening.Id} (Normal)");
         var sent = new List<string>();
-        int from = -1;
+        int from = -1, named = -1, placed = -1, finished = -1, armyAt72 = -1;
         bool had = false;
         ai.SentForTests = c =>
         {
             if (from < 0) return;
+            if (placed < 0 && c.Kind == CommandKind.Build && TrainsArmyType(d, c.TypeId)) placed = c.Tick;
             string what = c.Kind switch
             {
                 CommandKind.Build => $"Build {d.Buildings[c.TypeId].Key}",
@@ -56,6 +59,7 @@ public class TallyHardSeatStallTraceTests(ITestOutputHelper output)
         ai.ThoughtForTests = a =>
         {
             if (from < 0) return;
+            if (named < 0 && a.ForcedReserve) named = a.Now;
             think = ThinkLine(a);
             string key = Key(a);
             if (key == lastKey || timeline.Count >= 400) return;
@@ -71,16 +75,34 @@ public class TallyHardSeatStallTraceTests(ITestOutputHelper output)
                 from = sim.TickNumber;
                 output.WriteLine($"seat 0 loses its last finished building that trains a non-worker unit at tick {from}");
             }
+            if (from >= 0 && finished < 0 && placed >= 0 && ArmyProducers(w, Seat) > 0) finished = sim.TickNumber;
+            if (sim.TickNumber == 72_000) armyAt72 = ArmyHalfPop(w, Seat);
             if (from >= 0 && (sim.TickNumber - from) % Every == 1) Line(sim, sent, think);
         }
         Line(sim, sent, think);
         output.WriteLine("");
+        output.WriteLine($"M6-SH4: forced reserve first named at think {named}; first army-building Build after the loss applies at {placed}; one finished again at {finished}; seat 0 army at 72,000 {(armyAt72 < 0 ? "(not reached)" : $"{armyAt72 / 2.0} pop")}");
         output.WriteLine($"end: tick {sim.TickNumber}, over {sim.MatchOver}, drawn {w.MatchDrawn}, spent {w.MatchSpent}, hash {sim.StateHash():X16}");
         for (int p = 0; p < 2; p++) output.WriteLine($"  seat {p}: {DrawReachScan.Line(w, p)}; World.CanStillTrain {w.CanStillTrain(p)}");
         output.WriteLine("");
         output.WriteLine("Timeline (every change of seat 0's executor key at its thinks, first 400):");
         foreach (string l in timeline) output.WriteLine(l);
         Assert.True(sim.TickNumber > 0);
+    }
+
+    private static bool TrainsArmyType(GameData d, int type)
+    {
+        foreach (UnitDef u in d.Units)
+            if (u.TrainedAtTypeId == type && !u.IsWorker && !u.IsSummonedSlot) return true;
+        return false;
+    }
+
+    private static int ArmyHalfPop(World w, int p)
+    {
+        int half = 0;
+        for (int s = 0; s < w.Units.Capacity; s++)
+            if (w.Units.Alive[s] && w.Units.Owner[s] == p && !EconomySystem.IsWorker(w, s)) half += w.Data.Units[w.Units.TypeId[s]].HalfPop;
+        return half;
     }
 
     /// <summary>Finished buildings of <paramref name="p"/> whose type trains a non-worker unit of any faction.</summary>
@@ -150,7 +172,7 @@ public class TallyHardSeatStallTraceTests(ITestOutputHelper output)
         var open = new List<string>();
         for (int i = 0; i < a.Steps.Length && open.Count < 6; i++)
             if (!a.Board.StepDone[i]) open.Add(Step(a, i));
-        return $"think {a.Now}: HallFirst {answer} ({why}); TownHallCell {a.TownHallCell}, lost hall cell {a.LostHallCell}; HallReserved {a.HallReserved}, ReserveStep {a.ReserveStep}, reserve {a.ReserveGold}/{a.ReserveWood}; "
+        return $"think {a.Now}: HallFirst {answer} ({why}); TownHallCell {a.TownHallCell}, lost hall cell {a.LostHallCell}; HallReserved {a.HallReserved}, ReserveStep {a.ReserveStep}{(a.ForcedReserve ? " (forced)" : "")}, reserve {a.ReserveGold}/{a.ReserveWood}; "
             + $"executor sent {a.ExecutorSent}; has drop-off {a.HasDropOff}, defending {a.Board.Defending}, may reserve {a.MayReserve()}; open steps [{string.Join("; ", open)}]";
     }
 

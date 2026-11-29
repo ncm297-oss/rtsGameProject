@@ -440,12 +440,28 @@ public class M6S15QaTests
     /// <summary>
     /// 0 bytes over 2,000 ticks (after 400 warm-up ticks) of the AI on C's path every think (the pick never payable, a mix unit
     /// payable, then the worker) and on A2's path (no hall, the small drop-off's wood, a known node), no test hook attached.
+    /// M6-SH4 G (BUG-1973: "spend" read 3,928 bytes once in a merged full loop, 0 on every rerun): BUG-0914's cure. The scene
+    /// is first run once whole, unmeasured (a twin: a one-time runtime charge, a first call's JIT or type load that an earlier
+    /// test on this thread may or may not have paid, lands there), then measured; a steady allocation shows in both. The
+    /// failure message names the first allocating tick and its bytes, and the twin's figures.
     /// </summary>
     [Theory]
     [InlineData("spend")]
     [InlineData("smallDropOff")]
     [InlineData("hold")]
     public void AnAiThink_OnTheNewPaths_AllocatesNothing(string path)
+    {
+        PathRun warm = RunPath(path);
+        PathRun run = RunPath(path);
+        _out.WriteLine($"{path}: warm-up twin {warm.Bytes} bytes (first at tick {warm.FirstTick}: {warm.FirstBytes} B); measured {run.Bytes} bytes over 2,000 ticks; Trains sent {run.Warm} in the warm-up, {run.Measured} measured");
+        if (path == "spend") Assert.True(run.Measured > 0, "C's path sent no Train while measured");
+        Assert.True(run.Bytes == 0, $"{path}: {run.Bytes} bytes over 2,000 ticks, the first at tick {run.FirstTick} ({run.FirstBytes} B); the warm-up twin {warm.Bytes} B (first at tick {warm.FirstTick})");
+    }
+
+    private readonly record struct PathRun(long Bytes, int FirstTick, long FirstBytes, int Warm, int Measured);
+
+    /// <summary>One run of <see cref="AnAiThink_OnTheNewPaths_AllocatesNothing"/>'s scene: bytes on this thread over the 2,000 measured ticks, per tick, and the first allocating one.</summary>
+    private static PathRun RunPath(string path)
     {
         Simulation sim;
         if (path == "smallDropOff")
@@ -463,15 +479,17 @@ public class M6S15QaTests
         int warm = trains;
         // The pick is never payable on "spend" only while the Heavy's gold is short: drain the bank to 40 gold (the Crossbowman
         // still payable) every think, so C's path runs every think.
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long bytes = 0, firstBytes = 0;
+        int firstTick = -1;
         for (int t = 0; t < 2_000; t++)
         {
             if (path == "spend") { sim.World.Ledger.Gold[0] = 40; sim.World.Ledger.Wood[0] = 5_000; }
+            long before = GC.GetAllocatedBytesForCurrentThread();
             sim.Tick();
+            long tick = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (tick != 0 && firstTick < 0) (firstTick, firstBytes) = (sim.TickNumber, tick);
+            bytes += tick;
         }
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        _out.WriteLine($"{path}: {bytes} bytes over 2,000 ticks; Trains sent {warm} in the warm-up, {trains - warm} measured");
-        if (path == "spend") Assert.True(trains > warm, "C's path sent no Train while measured");
-        Assert.Equal(0, bytes);
+        return new PathRun(bytes, firstTick, firstBytes, warm, trains - warm);
     }
 }
