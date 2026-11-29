@@ -205,6 +205,22 @@ public class HuntSweepRound2LegQaTests
         Vector2 park = far ? new Vector2(40, 90) : w.NavGrid.CellCenter(n / 2, n / 2);
         (int hx, int hy) = AiScenes.HallAt(0);
         Vector2 home = w.NavGrid.CellCenter(hx, hy) + new Vector2(8, 0);
+        // M6-S16 B re-staging (BUG-1932): a hunting seat no longer takes an enemy soldier within ai.defendRadius (48 m) of its
+        // hall as its sighting; that one is the defense's, which pulls hunters home. On this 128 m map the raider's runs
+        // (interrupts > 0) began and met the army inside the radius, so the defense split the army and the raider, running at
+        // the centroid, met nobody (interrupts 3 red: 2 of 3); and the far sighting (-1) was staged 8 m from the hall (red: 0
+        // of 1). So for interrupts > 0 player 0's Keep goes too (no building: no hall, so no defend radius, and with no worker
+        // and no gold nothing is placed again; its four units keep it in), and for -1 the raider steps into the sight of a
+        // Billet of player 0's placed at the map's south-west, more than 48 m from the hall, instead (was the hall + (8, 0)).
+        if (interrupts > 0)
+            for (int i = 0; i < w.Buildings.Capacity; i++)
+                if (w.Buildings.Alive[i] && w.Buildings.Owner[i] == 0) Assert.True(w.Buildings.Free(new EntityHandle(i, w.Buildings.Generation[i])));
+        if (far)
+        {
+            Assert.True(w.Buildings.Spawn(0, TestSim.Data.FindBuilding("malazan_billet"), (n - 8) * n + hx, out EntityHandle billet));
+            home = w.NavGrid.CellCenter(hx + 3, n - 7);
+            Assert.True(Vector2.Distance(home, sim.AiOf(0)!.BuildingCentre(w.Buildings.TypeId[billet.Index], w.Buildings.Cell[billet.Index])) < 10f);
+        }
         int prevRing = -1;
         EntityHandle raider = CombatScenes.Place(sim, 1, TestSim.Data.FindUnit("whirlwind_raider"), park);
         var army = new List<EntityHandle>();

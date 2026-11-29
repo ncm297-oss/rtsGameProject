@@ -6,7 +6,7 @@
 | Status | open |
 | Found | 2026-11-28-0327, task D40 (QA) |
 | System | docs (teblor.md, docs/03), test tooling (`Content/UnitLimitText`) |
-| Fixed by | |
+| Fixed by | item 3: D41 (2026-11-28-1607, page only); item 2: not a bug (docs/01 2026-11-28 (c) (5)); item 1: D42 |
 
 ## Repro
 1. teblor.md "The unit mix, re-measured (BUG-1853, D40, 2026-11-28)", "What moved": "**Hard.** One to seven seats fewer
@@ -31,5 +31,10 @@
 As in Repro.
 
 ## Notes
+- Item 3 (D41): shadow.md "Owner review (D-R38, proposed)" now quotes both wordings as no longer read, says why ("are
+  alive" / "living" after another noun reads as targets), that on the Hound itself both still read ("Hounds" is its own
+  name), and that a limit is written one of the three ways. No reader change: `Content/UnitLimitText` is untouched. Pinned
+  by `Content/ShadowStepPagePinTests.TheLimitParagraph_NamesAWordingTheReaderNoLongerReads` (the page quotes each wording,
+  and the reader reads none with no unit name or on the War-dog, 7 on the Hound of Shadow).
 - Also seen, pre-existing (not D40): `QA/Content/DH6ThresholdQaTests` prints a Whirlwind defeat as "defeated 0:00"
   (`Sec(IsDefeated ? 0 : -1)`), which reads as a time; a print-only quirk.

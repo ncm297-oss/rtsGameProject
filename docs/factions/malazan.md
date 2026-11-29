@@ -785,7 +785,7 @@ and seed 19 with it; from M5-4d slice 2 (the AI rebuilds what it loses) until M6
 | `standard` | `holy_war` | seed 3: 9:34 | seed 4: 11:14 | seed 6: 11:08 |
 | `crossbow_push` | `standard` | seed 9: 13:09 | seed 32: 13:01 | seed 37: 8:41 |
 | `crossbow_push` | `raider_rush` | seed 5: 9:53 | seed 11: 9:28 | seed 19: never (defeated 18:20) |
-| `crossbow_push` | `holy_war` | seed 12: 10:56 | seed 45: 8:40 | seed 71: never (defeated 17:28) |
+| `crossbow_push` | `holy_war` | seed 12: 10:56 | seed 45: 8:40 | seed 71: never (defeated 17:30) |
 | `cadre_rush` | `standard` | seed 13: 6:05 | seed 16: 8:11 | seed 17: 8:08 |
 | `cadre_rush` | `raider_rush` | seed 7: 8:13 | seed 8: 8:14 (defeated 17:49) | seed 14: 8:23 (defeated 11:17) |
 | `cadre_rush` | `holy_war` | seed 20: 8:16 | seed 24: 8:28 | seed 27: 8:51 |

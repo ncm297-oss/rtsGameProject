@@ -327,18 +327,28 @@ public class M6S15QaTests
     /// Barracks and a Crossbow Range; its pick is the Heavy Infantry (54 gold). Income can never close the gap (no drop-off and
     /// none it can pay for), but <see cref="AiPlayer.PickNeverPayable"/> counts the known mine as income, so production waits for
     /// the Heavy for good while the Crossbowman (36 / 45) is payable now and its Range is free; the draw rule says the seat can
-    /// still train (the bank pays the Crossbowman), so it holds a match open. BUG-1935.
+    /// still train (the bank pays the Crossbowman), so it holds a match open. BUG-1935. M6-S16 A (un-skipped): the draw rule's
+    /// "can still train" is the scene's precondition, asked before the first tick; after the Train (36 / 45 of 40 / 74) the bank
+    /// pays for nothing and the seat is spent, which is the cure's point (it no longer holds the match open), so the row no
+    /// longer asks it at 6,000 (was <c>Assert.True(sim.World.CanStillTrain(0))</c> after the run).
     /// </summary>
-    [Fact(Skip = "BUG-1935 (open, S3): a seat with no drop-off that knows a node waits for its pick for good; C's 'never payable' counts a node it cannot deliver from")]
+    [Fact] // BUG-1935, fixed in M6-S16 A: a kind is obtainable only with somewhere to deliver
     public void C_NoDropOffAndNoneItCanPay_AKnownMine_AnotherMixUnitPayable_TrainsIt()
     {
         Simulation sim = SpendWhatItHasTests.Scene(s_mix.Value, 40, 74, out List<Command> log, keepGold: true, noHall: true);
-        for (int t = 0; t < 6_000; t++) sim.Tick();
         Assert.True(sim.World.CanStillTrain(0));
+        for (int t = 0; t < 6_000; t++) sim.Tick();
+        _out.WriteLine($"6,000 ticks: can still train {sim.World.CanStillTrain(0)}, bank {sim.World.Gold[0]} / {sim.World.Wood[0]}; Trains {string.Join(", ", log.Where(c => c.Kind == CommandKind.Train).Select(c => $"{sim.World.Data.Units[c.TypeId].Key}@{c.Tick}"))}");
         Assert.Contains(log, c => c.Kind == CommandKind.Train);
     }
 
-    /// <summary>The measured shape of BUG-1935, kept green: the seat sends no Train for 6,000 ticks and the draw rule calls it able to train all along.</summary>
+    /// <summary>
+    /// The measured shape of BUG-1935, kept green. Was (base 4f479090): no Train for 6,000 ticks, 1,282 Gathers, the bank 40 / 74
+    /// throughout, the draw rule calling the seat able to train all along, <c>PickNeverPayable</c> never true. M6-S16 A
+    /// (re-stated): the Crossbowman is trained at the first think (tick 1), the bank is 4 / 29 from then on, the pick is "never
+    /// payable", the seat is no longer able to train from that Train on (so the draw clock runs), no Build is sent, and the
+    /// Laborers are still re-sent to the mine (1,282 Gathers: nowhere to deliver, BUG-0574's guard).
+    /// </summary>
     [Fact]
     public void C_NoDropOffAndNoneItCanPay_AKnownMine_Measured()
     {
@@ -354,11 +364,15 @@ public class M6S15QaTests
         World w = sim.World;
         _out.WriteLine($"6,000 ticks: Trains {log.Count(c => c.Kind == CommandKind.Train)}, Builds {log.Count(c => c.Kind == CommandKind.Build)}, Gathers {log.Count(c => c.Kind == CommandKind.Gather)}; "
             + $"bank {w.Gold[0]} / {w.Wood[0]}; can train all along {alwaysCan}; PickNeverPayable ever {everNever}; drop-offs {w.Ledger.FinishedDropOffs[0]}");
-        Assert.Equal(40, w.Gold[0]);
-        Assert.Equal(74, w.Wood[0]);
-        Assert.True(alwaysCan);
-        Assert.False(everNever);
-        Assert.DoesNotContain(log, c => c.Kind == CommandKind.Train);
+        Assert.Equal(4, w.Gold[0]); // was 40
+        Assert.Equal(29, w.Wood[0]); // was 74
+        Assert.False(alwaysCan); // was True
+        Assert.False(w.CanStillTrain(0));
+        Assert.True(everNever); // was False
+        Command train = Assert.Single(log, c => c.Kind == CommandKind.Train); // was none
+        Assert.Equal(w.Data.FindUnit("malazan_crossbowman"), train.TypeId);
+        Assert.Equal(1, train.Tick);
+        Assert.DoesNotContain(log, c => c.Kind == CommandKind.Build);
     }
 
     /// <summary>

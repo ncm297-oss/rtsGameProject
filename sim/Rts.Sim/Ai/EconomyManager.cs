@@ -17,7 +17,8 @@ namespace Rts.Sim.Ai;
 /// <see cref="StalledThinks"/> thinks gets a worker sent to join it (a Build of its type at its anchor: the idle worker
 /// nearest it, else the nearest gatherer), and such a stalled house site does not hold the house rule off. M5-H2 (BUG-0650):
 /// after <see cref="MaxJoins"/> joins with no rise in the site's hit points (no worker ever got to work it) it is left
-/// alone until they rise. M5-4g: the gold share is <see cref="AiPlayer.WantedGoldShare"/>, shifted by <c>ai.reserveShift</c>
+/// alone until they rise; M6-S16 C (BUG-1934): never a drop-off site while the seat has no finished drop-off, which it
+/// keeps joining (one join a think at most, every <see cref="StalledThinks"/> thinks). M5-4g: the gold share is <see cref="AiPlayer.WantedGoldShare"/>, shifted by <c>ai.reserveShift</c>
 /// toward the kind the build order's reserved step lacks. M6-S5 (BUG-1045): until the reach lifts (M6-S7, BUG-1047 / 1048:
 /// the head ring round the hall seen, or the sweep ended with the scout alive: <see cref="AiPlayer.ReachLifted"/>), a node
 /// beyond <c>ai.gatherReach</c> of every own finished drop-off counts as unknown (<see cref="AiPlayer.InGatherReach"/>);
@@ -112,13 +113,15 @@ internal static class EconomyManager
             else if (board.SiteStill[slot] < byte.MaxValue) board.SiteStill[slot]++;
             if (sent || board.SiteStill[slot] < StalledThinks) continue;
             if (site.Hp > board.SiteJoinHp[slot]) board.SiteJoins[slot] = 0; // worked since the last join
-            if (board.SiteJoins[slot] >= MaxJoins) continue; // nobody gets there: left alone until it is worked
+            // Nobody gets there: left alone until it is worked. M6-S16 C (BUG-1934, docs/01 2026-11-28 (d) (4)): except a
+            // drop-off site while the seat has no finished drop-off: its last loaded worker otherwise waits beside it for good.
+            if (board.SiteJoins[slot] >= MaxJoins && (ai.HasDropOff || !ai.Data.Buildings[site.TypeId].DropOff)) continue;
             int worker = ai.PickBuilder(ai.BuildingCentre(site.TypeId, site.Cell), out int generation);
             if (worker < 0) continue;
             if (!ai.Send(Command.Build(ai.Player, new EntityHandle(worker, generation), site.TypeId, ai.CellCentre(site.Cell)))) return;
             ai.MarkOrdered(worker, generation, 0);
             board.SiteStill[slot] = 0;
-            board.SiteJoins[slot]++;
+            if (board.SiteJoins[slot] < byte.MaxValue) board.SiteJoins[slot]++; // M6-S16 C: past MaxJoins it may count on
             board.SiteJoinHp[slot] = site.Hp;
             sent = true;
         }

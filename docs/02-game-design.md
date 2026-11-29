@@ -522,7 +522,12 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   where the AI last saw an enemy unit (a worker counts) if that was at most `rules.json` `ai.huntMemory` (120 s) ago, else
   it sweeps the map (the centres and the corners of the scout's grid, every second pass the midpoints between them instead,
   plus the map's edges and corners, from the point nearest the army, then always the nearest one not yet walked to or seen;
-  once it reaches the map's edge it walks the whole border round once), and turns at once toward any enemy unit it sees.
+  once it reaches the map's edge it walks the whole border round once), and turns at once toward any enemy unit it sees,
+  except an enemy soldier within `rules.json` `ai.defendRadius` (48 m) of its own Town Hall: that one is its base
+  defense's to answer (the defense may still pull hunters home, or call the whole hunt home, as below), and the hunt keeps
+  its leg (M6-S16, BUG-1932, docs/01's 2026-11-28 (d) row (3): a side raided every few minutes used to walk its hunt home
+  after every raid). Enemy workers by its hall and enemy units anywhere else are still followed, and a side with no
+  building left has no defend radius and follows every sighting.
   From its second hunt of the match on, it first looks at the start locations no player holds (or a defeated player's),
   nearest first, where a beaten side's last depot and workers often stand, then an enemy's own start (M5-H6, BUG-1157 /
   BUG-1162). A hunt that begins within `ai.huntMemory` (120 s) of the last hunt's find going (a building it found and razed)
@@ -539,7 +544,9 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
 - A side that can no longer grow attacks with what it has: when it cannot pay for the unit it would train next (it waits
   for that one rather than buy a cheaper one; with no building free to train, for any unit of its army mix) and no income
   can close the gap (for a resource that unit lacks it knows no gold mine or forest it could send a worker to and has no
-  worker on it; a resource it can still gather does not help a unit that also lacks one it cannot), and it has at least
+  worker on it, or it has no finished drop-off of its own and none being built, so nothing a worker gathers can ever come
+  home: M6-S16, BUG-1935, docs/01's 2026-11-28 (d) row (2); a resource it can still gather does not help a unit that also
+  lacks one it cannot), and it has at least
   `rules.json` `ai.starvedMinArmy` (1) combat units free, then after `ai.starvedWaveAfter` (60 s) in that state it sends
   every free combat unit in a wave whatever the wave threshold (or hunts, if it knows no enemy building), again after each
   wave's cooldown, at every difficulty; a raid on its base resets the clock, and 0 turns the rule off (built in M5-9a
@@ -552,7 +559,9 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   those any unit of its faction a free building of its own can train now, the worker included (one a think, as usual).
   Money it is saving for a build-order step or the Town Hall holds these buys only while it could ever fill that saving (a
   resource it knows where to gather and somewhere to deliver it); a side that still knows a mine or forest of the resource
-  it lacks waits for its unit as before.
+  it lacks, and has a drop-off of its own (finished or being built) to bring it to, waits for its unit as before. One
+  meaning of income for both rules and the savings (M6-S16): a mine its workers are sent to with nowhere to deliver is no
+  income.
 - When its own gold is spent the AI expands to the far mines with a depot: short of gold for the unit it would train next,
   with no worker on gold and no gold mine it knows, it sends a worker to look at the start locations no player took, and
   once it has seen a free mine within `rules.json` `ai.farExpandReach` (384 m) of its Town Hall with no enemy drop-off by
@@ -570,7 +579,11 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   pay yet (army production spends only what is above its cost). If it cannot pay for the Town Hall yet and has no finished
   drop-off and none being built, it first builds its faction's cheapest drop-off it can pay for (the Depot, Supply Cache or
   Woodcutters' Lodge) by the nearest resource it knows, so its workers can deliver again while it saves for the hall
-  (M6-S15, docs/01's 2026-11-27-1857 row (3)). A lost expansion is not rebuilt yet (built in M5-4d
+  (M6-S15, docs/01's 2026-11-27-1857 row (3)). A building site nobody works gets a worker sent to it, but after three
+  such tries with no progress it is left alone (a site no worker can reach); a side with no finished drop-off never gives
+  up on a drop-off site (a Town Hall or small drop-off being built): its last worker, even one waiting with its load beside
+  the site, is sent to build it again (M6-S16, BUG-1934, docs/01's 2026-11-28 (d) row (4)). A lost expansion is not
+  rebuilt yet (built in M5-4d
   slice 2; [03 Implementation (M5-4d slice 2)](03-technical-design.md#implementation-m5-4d-slice-2)). A side left with
   fewer workers (alive and in training) than `rules.json` `ai.minWorkers` (4) trains one a think at a finished building
   that trains workers, when it has the gold for one and, with any worker left, the population room (counting the workers
