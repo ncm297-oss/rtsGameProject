@@ -1,583 +1,91 @@
 # Handoff: brief for the next session
 
-Written by the Producer at the ACCEPT of session **2026-11-28-1607** (session 2 / 8 of 2026-11-28; 16:07 to
-about 22:45). Sim **M6-S16** ACCEPT (feature, 0 fix rounds, QA full PASS with one S4), view **M6-V34** ACCEPT
-(feature, 0, QA standard PASS with two S3), data **D41** ACCEPT (feature, 0, QA light PASS).
-**M5 8 / 9 (criterion 6 owner-only), M6 5 / 10, M7 3 / 4, M8 0 / 3.** Counters: **sim 3 / 4, view 4 / 4 (its
-clean-up is next), data 2 / 4**. Bug ids next session: **sim 1971-1979, view 1980-1989, data 1966-1969 then
-1990-1994** (1938-1949 and 1959 unused). Open S1 / S2: none. The next session is **3 / 8 of 2026-11-28** (or
-1 / 8 of the 29th).
+Written by the Producer at the ACCEPT of session **2026-11-28-2357** (session 3 / 8 of 2026-11-28; 23:57 to
+about 08:15 on the 29th). Sim **M8-6** ACCEPT (feature, 1 fix round, QA full FAIL then PASS), view
+**M6-VH11** ACCEPT (hardening, 0 fix rounds, QA standard PASS with two S3 and one S4), data **D42** ACCEPT
+(feature, 0 fix rounds, QA standard PASS with two S3). **M5 8 / 9 (criterion 6 owner-only), M6 5 / 10, M7 3 /
+4 (left: the Rider and War-dog models, the owner's packs), M8 0 / 3.** Counters: **sim 4 / 4 (its clean-up is
+next), view 0 / 4, data 3 / 4**. Bug ids next session: **sim 1974-1979 then 1995-2009** (a pin move: 20 ids),
+**view 1983-1989 then 2010-2014**, **data 1968-1969 then 1990-1994**. Open S1 / S2: none. Open S3 34, S4 36.
+The next session is **1 / 8 of 2026-11-29**.
 
-**Next session in one line (proposal):** sim **M8-6** (Request 56 G6-G8 on test data with BUG-1936; feature,
-QA full; no AI-play change on shipped data) · view **M6-VH11, the clean-up** (hardening, QA standard: the
-bench alone, BUG-1956, BUG-1957, BUG-1952, BUG-1953, the import self-check) · data **D42** (the Teblor search
-per difficulty, the "Fast Age II" rule on Normal and Hard, BUG-1964 item 1; feature, QA standard; the
-session's one hash move). The session after: sim **M6-SH4** (its clean-up, due at 4 / 4: BUG-1933's cure as
-decided in docs/01 2026-11-28 (e) (1), BUG-1970, BUG-1958, two test re-statements; a pin move, D42's tables
-handed over as cells), view the Catapult's arm and the wreck, data shadow.md after M8-6.
+**Next session in one line (proposal):** sim **M6-SH4, the clean-up** (hardening, QA full, a pin move:
+BUG-1933's cure, BUG-1970, BUG-1958, two test re-statements, the two M8-5 "none ships" pins) · view **the
+machines' motion** (feature, QA standard: the Catapult's arm, the stone from the bucket, a wreck; first
+docs/04's sink sentence and `QaM6VH11Test`'s run time) · data **D43, the Shadow page after M8-6** (feature, QA
+light, no data byte: G6-G8 as built, BUG-1965, BUG-1966, the content rows made ready for a summoned row). The
+session after: data the Shadow roster (a hash move, a fourth faction: rules 54 / 55 at the PLAN), sim the save
+riders, view what the roster needs on screen.
 
-**The default loop.** The Producer ran it on the **sim branch** (`b4c22500`): 11,293 passed / 0 failed / 19 skipped of 11,312 in 24 m 35 s (sim branch, the developer's 11,284 plus QA's 9). Expected on `main`
-after the merge: the sim's rows plus the data track's 15 (12 + QA's 3), **11,308 passed / 0 failed / 19
-skipped of 11,327** (the 19 skips: last session's 20 less QA's BUG-1935 row). **No merged clone was run this session**
-(the three branches share no code file: the view changed no file under `sim/`, the data track one page and
-two test files), so the first thing the PLAN does is the loop on `main`. Scene loop **141 of 141** (QA, view
-branch; `RigidSlopeTest` and `QaM6V34Test` are new). Stress on the sim branch with QA's files: 1,137 / 0 / 8
-of 1,145; Perf alone 217 / 0 / 3.
+**The default loop.** The Producer ran it on a **merged scratch clone** (`prod2357-accept` in this session's
+scratchpad: sim `8a04af2f` + view `c5a14777` + data `8c8fd784`; the only merge conflicts were the append-only
+`studio/bugs/README.md` and `studio/qa/coverage.md`, resolved by union): build `--no-incremental` 0 errors /
+0 warnings; default loop **11,431 passed / 0 failed / 19 skipped of 11,450 in 25 m 17 s (the second run; the first had one flaky allocation row red, BUG-1973, green on every rerun)**; smoke **PASS**. Per branch (QA): sim 11,408 / 0 / 19 of 11,427,
+view 11,308 / 0 / 19 of 11,327 (no sim file), data 11,331 / 0 / 19 of 11,350. Stress on the sim branch 113 /
+113 (the task's set), Perf alone 27 / 27. Scene loop: 141 of 142 under load (`BenchTest` on time, green
+alone); `QaM6VH11Test` green alone (about 6 minutes).
 
 **At the PLAN, first:** (1) the inbox (waiting, none blocking: "ram ok", "catapult ok", "cadre_rush: 16 /
-18", the building answers, "review: archive before <date>"; tweaks come before roadmap work); (2) the default
-loop and smoke on `main`; (3) **the merge:** `studio/bugs/README.md` has rows BUG-1956, 1957 (view branch) and
-1958, 1965, 1970 (sim branch) each once, BUG-1932, 1934, 1935, 1954, 1955 "fixed" once each, S3 37 / S4 37;
-`studio/qa/coverage.md` by union; docs/03 carries both "Implementation (M6-S16)" and the view's M6-V34 lines;
-(4) **M8-6 (rule 78):** read `ProjectileSystem.Track` and the summon's resolve before wording BUG-1936's and
-G6's criteria; grep the shipped data for a summon ability (if one exists, G8 moves AI play and is a pin move:
-then G8 leaves M8-6, because D42 measures this session: rule 41); **M8-6 ships no byte under `game/data/**`**
-(D42 has the hash move); (5) **M6-VH11:** state BUG-1956 / 1957 as outcomes measured by QA's own rows
-(`QaM6V34Test` (J): the largest tilt change over a 1 cm step; (S): the largest sink against the joined
-ground), not as a method (rule 87); the bench is the task's first act, alone, ABBA against a base clone,
-before the other tracks' suites start (rule 77), and its last act again; (6) **D42 (rules 51 / 68 / 75):**
-a Teblor `ai.json` change moves the golden header and every sim-owned pin that seats a Teblor AI: hand the
-sim's pin classes over by name (the list in docs/03 "Implementation (M6-S16)" E, the rows that seat a Teblor
-side), name Easy, Normal and Hard in the scope, and write the default loop's exact command in every brief
-(rule 86).
+18", "teblor bar: ...", the building answers, "review: archive before <date>"; tweaks come before roadmap
+work); (2) the default loop and smoke on `main` (expect the merged figures above); (3) **the merge:**
+`studio/bugs/README.md` has BUG-1971, 1972 (sim), 1980-1982 (view), 1966, 1967 (data) each once and the six
+rows this ACCEPT set to fixed (BUG-1851, 1960-1964); `studio/qa/coverage.md` by union; docs/03 carries
+"Implementation (M8-6)" and the view's M6-VH11 lines; (4) **M6-SH4 (rules 41 / 43 / 45 / 68 / 71 / 83 /
+85):** a pin move; rehearse BUG-1933's cure on a scratch clone and sort the red rows before the criteria are
+written; hand D42's content classes over by name (the list is under "Sim track"); read the trace's lines
+first; rehearse item (f) on a copy that carries a teleport ability; (5) **the view's task:** state the arm's
+motion as what the player sees (rule 87's family), name the first three small items, and give
+`QaM6VH11Test` a run-time bound; (6) **D43:** page and tests only, no measurement (the sim moves AI play in
+the same session: rule 41); name the files (`docs/factions/shadow.md`, `docs/factions/teblor.md`, the
+content test folders).
 
-## Current session plan (2026-11-28-2357, session 3 / 8 of 2026-11-28; written at the PLAN)
+## Current session plan
 
-**Sim GO, view GO, data GO.** Base `93e88b22`. Sim **M8-6** (feature, QA full; counter to 4 / 4, its
-clean-up M6-SH4 is next), view **M6-VH11** (hardening, QA standard; counter back to 0), data **D42** (feature,
-QA standard; counter to 3 / 4). Bug ids: **sim 1971-1979 then 1995-1999**, **view 1980-1989**, **data
-1966-1969 then 1990-1994**. Decisions: docs/01, the 2026-11-28 (f) row; STATE "For your review", first entry.
-**One hash move at most, the data track's** (only if a Teblor plan ships); the sim ships no byte under
-`game/data/**` and no save-format step; the view changes no data. Inbox: no note under New. The Producer's
-list of test files that seat an AI (rules 74 / 83), 328 files, 62 under `Stress/`:
-`C:\Users\Nick\AppData\Local\Temp\claude\162c01fae57881b0\19308324-65dc-479a-93e1-b40171ed9e4e\scratchpad\prod2357-ai-match-grep.txt`
-(remake it with `grep -rlE "MapMatch|AiDifficulty|AddAi|AiScenes|AiPlayer" sim/Rts.Sim.Tests --include=*.cs | sort`).
-
-**The Producer's run at the PLAN** (scratch clone `prod2357-plan` of `93e88b22`, the first run of the merged
-tree; left in this session's scratchpad): build `--no-incremental` 0 errors / 0 warnings; default loop
-**11,308 passed / 0 failed / 19 skipped of 11,327 in 30 m 46 s (beside the D42 rehearsal's loop)**; smoke **PASS (after `git lfs pull` in the clone; the one known warning: four model files missing, the four capsule types)**. The bug index after the merge: BUG-1956, 1957, 1958, 1965, 1970 once
-each, BUG-1932, 1934, 1935, 1954, 1955 "fixed" once each. Verified against the code: M6-S16's (A) and (C)
-(`AiPlayer.cs` 448 / 868, `EconomyManager.cs` 118 / 124), the manifest's two `rigidModels`, the Ram's files.
-
-**Read at the PLAN for M8-6 (rules 78 / 85).** No shipped ability is a summon, a teleport or has a
-requirement (the shipped kinds: `targetGround` x 3, `selfAura` x 1; effects `applyStatus`, `damage`,
-`createZone`), so G8 moves no shipped play and stays in M8-6. `AbilityManager.Target` counts enemies within
-the ability's radius for a summon; the loader gives a spawn-only summon no radius, so it is never cast today.
-`ProjectileSystem.Track` re-leads on the victim's `Velocity` alone; `Strike` returns before the splash for a
-dead victim (the rule BUG-1936's cure copies). The slot tables are seven wide and saved
-(`Blackboard.SlotCount`, `CTRM`). **Autocast does not exist** (the loader refuses `autocast: true`): the
-brief names none. `AbilitySystem.CanUse` is the one cast door (a bool; no error value, so no `ui.json` text).
-
-**D42 rehearsal (rules 54 / 68; scratch clone `prod2357-d42`: `93e88b22` with the Breaker step 30 s sooner in
-all three Teblor lists):** default loop **181 red of 11,327**, sorted (rule 68): *sim-owned, handed to the data track by name (4):* the four
-golden-header rows (`FactionOrderTests.TheShippedContentHash_IsTheGoldenHeaders`,
-`QA/PackQaTests.TheShippedDataHash_IsTheGoldenHeaders`, `StillStealthLoaderTests.TheHash_*`,
-`MaxAliveLoaderTests.TheHash_*`); *the data track's own (177):* `QA/Content/D38QaTests` 153,
-`Content/D38ShippedOrdersTests` 11, `Content/TeblorRosterPinTests` 6, `Content/D37TeblorFixtureTests` 4,
-`Content/TeblorOpeningFixtureTests` 1, `QA/Content/D33QaTests` 1, `Content/AiContentTests` 1; *other:* none.
-Stress on the same copy, nine sim-owned classes that seat a Teblor AI (named in the data brief): **82 passed
-/ 0 failed / 1 skipped in 23 m 14 s**; the four Frenzy report classes were not run. No sim pin class that
-seats only the Malazan and the Whirlwind can move (rule 76). M8-6's new hash rows must read the golden's
-header (its criterion 8), so they follow D42's regenerated header at the merge.
-
-**Not rehearsed (said plainly, rule 80):** the view's bounds (1.5 degrees a frame, 0.20 m of sink) are aims
-from QA's M6-V34 figures and a hand calculation (a crest's error scales with the distance between the points
-the plane is fitted to: 0.41 m at the outline's 1.37 m half length, about 0.24 m at a 0.8 m half wheelbase,
-half of that when shared); the view brief carries a fallback for the sink bound. The sim-owned Stress classes
-that name the Teblor were run only as listed under the rehearsal.
-
-The three briefs, in full (the same text the builders get):
-
-### Sim track: M8-6, finish the Shadow's rules on test data: the summoned slot, ability requirements, the computer player's summon, and shots that miss a teleported unit (feature, QA full, no pin move)
-
-**Goal.** Three schema gaps (Request 56 G6-G8, `docs/factions/shadow.md` "Schema gaps") and one latent bug
-(BUG-1936) stand between the Shadow page and a roster in `game/data/`. Build all four as generic rules, proven
-on test data only, so the data track can write the Wraith and Summon Wraiths next. Nothing in the shipped
-game may change: no shipped ability is a summon, a teleport or names a requirement (checked at the PLAN: the
-shipped ability kinds are `targetGround` x 3 and `selfAura` x 1, their effects `applyStatus`, `damage`,
-`createZone`). Decisions: docs/01 2026-11-28 (f) (1) and (2), 2026-11-28 (c) (1) Q4.
-
-**Scope.**
-- **A. G6, `"slot": "summoned"` in `units.json`.** A unit row may carry it. Such a row is outside the
-  one-per-slot rule (a faction holds exactly one unit in each of the seven template slots as today, plus any
-  number of summoned rows). On it `trainedAt`, `cost`, `pop`, `trainTime`, `requires` and `maxAlive` are each
-  a load error naming the field; every other unit field is read as for any unit. A summoned row no `spawn`
-  effect of its own faction names is a load error (a dead row). A summoned type named by an `ai.json` train
-  step or a composition's `units` is a load error. `"summoned"` in `exceptSlots` (`forestStealth`, a
-  `teleport` effect) is a load error: those lists keep the seven template names. A `spawn` effect may still
-  name a template-slot unit, exactly as today. In play: the Train command refuses the type (say which
-  existing `TrainError`; add no value), `UnitDef.IsWorker` is false, the tech `siege` filter reads it as not
-  siege, a tech's `units` list may name it (a summon gets its owner's techs today). The seven-wide slot
-  tables stay seven wide (`Blackboard.SlotCount`, the saved counter memory, `ai.counters`,
-  `AiPlayer.CounterShare`): an enemy unit of a summoned-slot type is not counted in the counter memory.
-  Everything a summoned unit is today (no cost, no population, expiry, never stealthed, its part in the
-  defeat and draw rules) stays keyed on `UnitStore.IsSummoned`, not on the slot.
-- **B. G7, `requires` on an ability.** `abilities.json` `requires`: a list of ids resolved exactly as a
-  unit's `requires` (techs, and buildings of the ability's own faction; the same errors for an unknown id or
-  another faction's building), read through `Requirements.Met` for the caster's owner. Absent or empty is
-  today. While unmet: `AbilitySystem.CanUse` is false, so a `UseAbility` command and a queued cast are
-  refused as any refused cast is today, the computer player does not send it (read
-  through `PlayerView`: its own techs and buildings, no fog question), and no cooldown or resource is
-  touched. It is a start rule only: a cast under way when a required building dies finishes. Give the view a
-  public read ("is this ability unlocked for this player") outside `sim/Rts.Sim/ViewApi/` and name it in
-  docs/03 "For the view track (M8-6)"; do not edit ViewApi.
-- **C. G8, the computer player casts a spawn-only summon.** In `AbilityManager.Target`: a summon with no
-  radius (the loader gives it none when all its effects are `spawn`) is cast at the caster when at least
-  `ai.castMinTargets` enemy units the seat sees stand within the caster type's data `sight` of it. A summon
-  with a radius, a self aura and every ground ability keep today's rule to the byte; B's requirement and the
-  M8-5 teleport guard come first. No new data field, no saved field, no allocation in a think.
-- **D. BUG-1936.** From the tick a teleport moves a unit (the caster, a carried unit, a snapped unit), every
-  aimed shot in flight whose victim it is behaves as a shot whose target died in flight behaves today: its
-  aim point never changes again, it lands on its landing tick at that point, strikes nothing (no direct hit,
-  no splash) and its impact is recorded as a miss. It is never re-led on a later tick, whether the unit then
-  stands, walks slowly or is carried back. A unit the teleport left where it stood keeps its incoming shots
-  as before; lobs, shots at buildings and queued melee hits are untouched; a tower's shot follows the same
-  rule. **No new saved field and no save-format step:** a save taken between the carry and the landing loads
-  and lands the same. `QA/TeleportQaTests.Bug1936_AnAimedBoltInFlight_FollowsACarriedVictim_AndHits` is
-  flipped and renamed for what holds now, not deleted.
-- **E. Docs.** docs/02 (the abilities section: the summoned slot, ability requirements, shots in flight and
-  the teleport; "AI opponent": the summon cast rule). docs/03 "Implementation (M8-6)" with **"For the data
-  track (M8-6)"** (the exact JSON of a summoned unit row and of an ability with `requires`, every load error
-  the loader gives, written as "For the data track (M8-5)" is), **"For the view track (M8-6)"** (the
-  unlocked read; `game/scripts/SelectionController.cs` and `BenchRunner.cs` read a unit's slot: say what a
-  summoned-slot unit does there, from reading, without editing them) and **"Questions for the Producer
-  (M8-6)"** with a recommendation each (rule 67).
-
-**Out of scope.** Any byte under `game/data/**` (the data track moves the hash this session; your new rules
-ship in no file). `sim/Rts.Sim/ViewApi/**`, `game/**`, `docs/factions/**`, `sim/Rts.Sim.Tests/Content/` and
-`QA/Content/`. G9-G14, the Shadow roster, a teleport cast rule for the computer player. BUG-1933, BUG-1970,
-BUG-1958 (the sim's clean-up, next session). Any save-format, golden or pin change. Any change to how a
-shipped match plays.
-
-**Acceptance criteria.**
-1. A: a data copy with a summoned row named by a spawn effect loads; each refusal of scope A is one row that
-   fails with an error naming the file, the unit and the field (the six refused fields, the unnamed row, the
-   train step, the composition, each `exceptSlots` list; a second unit in a template slot is still refused).
-2. A: a summon of a summoned-slot type on test data: the units appear, fight, take the owner's techs, expire
-   at their lifetime, cost nothing, take no population; the Train command for the type is refused; an AI
-   seat that sees 20 of them has an unchanged counter memory (and the same seat seeing 20 of a template-slot
-   type does count them, as today).
-3. B: with the requirement unmet a `UseAbility` command and a Shift-queued cast do nothing and
-   the ability's ready tick does not move; once the tech is researched (or the building finished) the same
-   command casts; a cast started before a required building died finishes. The loader rows: an unknown id,
-   another faction's building, an empty list.
-4. C: an AI caster with a spawn-only summon casts it with `ai.castMinTargets` seen enemy units inside its
-   sight and does not with one fewer, with the enemies just beyond its sight, with enemies it cannot see
-   (fog), or with B's requirement unmet; rows on Easy, Normal and Hard. A summon with a radius and the self
-   aura keep their rows green with no edit.
-5. D: the flipped QA row plus: a bolt with 2 and with 10 ticks left; the unit carried 10 m, snapped a cell,
-   and carried there and back; a splash shot; a tower's shot; a unit the teleport left behind is still hit;
-   a save / load twin between the carry and the landing ends in the same state hash.
-6. Determinism: a twin run and a save-and-load run (hash equal at every tick sampled) for a match on test
-   data that uses A, B, C and D together; the golden replay's file is byte for byte the base's.
-7. **No shipped match moves and no pin is edited.** The default loop and the Stress classes below are green
-   with no expected value changed; a pin that moves is a finding to report, never a re-pin (rule 45).
-   `git diff 93e88b22...HEAD -- game sim/Rts.Sim/ViewApi sim/Rts.Sim/Save docs/factions` is empty.
-8. The shipped data hash is unchanged (the golden-header rows green with no edit); a row in the model of
-   `MaxAliveLoaderTests.TheHash_*` shows the hash unchanged without the new fields and moved by each of them
-   (ability `requires`, a summoned row). No test pins the shipped hash as a literal (rules 49 / 73): the data
-   track moves it this session and your rows must follow the golden's header without an edit.
-9. No allocation on any new per-tick or per-think path (the existing allocation rows' pattern); a think-cost
-   row for C and a per-tick cost row for D with 500 shots in flight, tagged Perf.
-10. Every helper that forges the new data tolerates shipped data that already carries it (look the id up,
-    then add or edit: rule 58), so the Shadow roster does not break these tests when it lands.
-11. Docs as scope E, in the same commits as the behaviour.
-12. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings after the last edit (rule 64). The
-    default loop, run as exactly
-    `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"` (never a bare
-    `dotnet test sim/Rts.Sim.Tests`: rule 86; the base gives 11,308 passed / 0 failed / 19 skipped of 11,327, about 25 minutes alone), green after the last edit (rule 62).
-    By name, after the last edit: `Stress/AbilityManagerFuzzStressTests`, `Stress/SummonFuzzStressTests`,
-    `Stress/SummonQaFuzzStressTests`, `Stress/SummonScaleQaTests`, `Stress/TeleportFuzzQaStressTests`,
-    `Stress/ProjectileScaleQaTests`, `AiDeterminismTests`, `HuntStressTests`.
-    `powershell -File tools/qa/smoke.ps1` prints PASS.
-
-**Design references.** `docs/factions/shadow.md` "Summoned unit", "Abilities", "Schema gaps (D-R38)" rows
-G6-G8 (read only); docs/03 "Implementation (M4-4b-3b)" (summons), "Implementation (M8-5)" and its Questions
-for the Producer 4; docs/02 "Faction template", the abilities and "AI opponent" sections; docs/01 2026-11-28
-(f); BUG-1936. In code: `Data/DataLoader.cs` (`CheckSlots`, `ResolveTrainedAt`), `DataLoader.Abilities.cs`,
-`Economy/Requirements.cs`, `Abilities/AbilitySystem.cs` (`CanUse`), `Abilities/SummonSystem.cs`,
-`Abilities/TeleportSystem.cs`, `Ai/AbilityManager.cs` (`Target`: today's summon rule counts enemies within
-the ability's radius, which is 0 for a spawn-only summon), `Combat/ProjectileSystem.cs` (`Track`, `Strike`: a
-dead victim returns before the splash).
-
-**Tests required.** Loader tests for A and B; `Abilities/` rows for A, B and D (`Abilities/TeleportScenes`
-and the summon tests' helpers are the models); `Ai/` rows for C; the determinism and save rows of criteria 5
-and 6; the hash row; an invariant fuzz that mixes summons of a summoned-slot type, teleports and shots at a
-full unit store (no exception, counts and the spatial hash consistent); the Perf rows of criterion 9.
-
-**Constraints.** No Godot type in `Rts.Sim`; no stat or id in C#; no wall clock, no unseeded randomness, no
-`Dictionary` / `HashSet` iteration that orders results; nothing allocated per tick or per think.
-`World.Neighbors` and `FlowFieldCache.BuildScratch` are borrowed at a summon's and a teleport's resolve
-(phase 6): a new phase-6 rule must not hold either across a resolve. Each of A, B, C, D is its own commit.
-Record the PID of every `dotnet test` / Godot you start and end only those (rules 52 / 69); if a loop runs
-past an hour, check what it is running. Scratch folders are new and named `m86-...` (rule 63); write only
-inside your worktree or your scratch folder, by absolute path (rule 87). Bug ids **1971-1979**, then
-1995-1999. You cannot write `studio/**`: bug-file changes (BUG-1936's "Fixed by") come as a patch made with
-`git diff` paths relative to the repo root, left in your scratch folder.
-
-**QA focus (full).** (1) The loader: every refused field on a summoned row one at a time and together; a
-summoned row in a second faction; a spawn effect naming another faction's summoned unit; a summoned unit
-that itself carries a summon ability; a faction with three summoned rows; the same id as a template unit.
-(2) `requires`: a queued cast behind a march when the tech finishes mid-walk; two casters of two players,
-one unlocked; a required building destroyed and rebuilt; a save between the research finishing and the
-cast; an ability on a summoned unit that needs a tech. (3) The computer player: the reach exactly at sight
-(inside, on, outside), enemies seen by an ally only, 50 casters at once at a full unit store, the tries
-rule (a refused summon is not re-sent every think for good), a hash-equal run of three shipped matches to
-tick 12,000 against the base (no shipped match may move). (4) BUG-1936 hardest: a shot fired on the very
-tick of the teleport, one with 1 tick left, 500 shots at one carried unit, a unit carried twice in two
-ticks, the victim dying after the carry, slot reuse of the victim's index before the shot lands, a replay
-and a two-process save between carry and landing; splash shots and tower shots; the view's projectile
-drawing needs nothing new (read `game/scripts` for uses of a projectile's victim). (5) Allocation and cost
-on the new paths. Suites: the default loop (exact command above) with Stress, then Perf alone (rule 42:
-after 30 s idle, say what else ran); the scene loop once (no `game/**` file changes, so a red scene is a
-finding); end with `dotnet build RtsGame.sln --no-incremental` on the commit that holds your files (rule
-65). Apply your track's developer's bug-file patch (rule 87).
-
-### View track: M6-VH11, the view's clean-up: the frame time on a quiet PC, the two tilt rough edges, and the small tooling debt (hardening, QA standard)
-
-**Goal.** The view's fourth session since its last clean-up. Work its debt, most valuable first: a frame
-time measured alone (none since M6-V33), a machine's tilt that pops beside a ramp's side wall (BUG-1956) and
-sinks at a ramp's crest (BUG-1957), two false "never jumps" sentences in the docs, and the kit builder's and
-the building scenes' small gaps (BUG-1952, BUG-1953, the import self-check). No new feature. Decisions:
-docs/01 2026-11-28 (f) (3), 2026-11-28 (e) (2).
-
-**Scope, in this order.**
-- **A. The bench, alone, as the task's first act (rule 77), before any edit and before the other tracks'
-  suites start.** `ModelShots --bench 30 --vsync off` at 1600 x 900, the rows of M6-V34's criterion 10: 400
-  figures; 400 figures + 60 building models; 400 capsules; 400 figures with 20 Catapults and 20 Rams on flat
-  ground; 40 machines standing on ramps; **40 machines on flat ground (new, the pair of the ramp row)**;
-  1,000 figures against the 16.7 ms line (the last quiet figure: 16.51, M6-V33). Say what else ran on the PC
-  (rule 42) and the capsule figure from the same window. These are the base's figures. Repeat the same rows
-  as the task's last act, ABBA against a base clone (`93e88b22`).
-- **B. BUG-1956, the tilt pops.** Stated as what the player sees; the method is yours (a sampling fix in
-  `UnitViews.ReachedHeight`, a tilt eased over a few frames, or both; an eased tilt is view state per slot,
-  allowed, cleared when the slot is reused). The outcome:
-  - a machine driven at its type's data speed, game speed 1, a fixed 1 / 60 s frame, along its own facing
-    every 15 degrees through every ramp of the seed-1 map at five offsets, and across each ramp: the shown
-    tilt (`UnitViews.ShownTilt`) changes by **less than 1.5 degrees from one frame to the next**, for both
-    rigid types (the straight drive up a ramp's middle gives 0.5 to 0.6 today; QA's pops are 3 to 7);
-  - standing still, the shown tilt is the rule's own plane within 0.5 s and then never changes; with the
-    tree paused it does not change;
-  - the first frame a machine is shown (spawned, out of fog, a reused slot, after a load) is the rule's
-    plane at once, never eased up from level;
-  - on flat ground the model's transform is exactly the base's (compared exactly, also 1 s after it drove
-    off a ramp); plateau edges and cliff feet stay exactly level; never a flip.
-- **C. BUG-1957, the crest.** Decided: a machine sits on its **contact points**, the lowest parts of its
-  mesh (its wheels), found from the model by a general rule and cached per type, never an id or a per-type
-  number in C#; the plane is fitted to the ground under those points instead of the footprint's corners, and
-  what error is left over a bend is shared between sinking and floating. The outcome, over QA's (S) sweep
-  (every ramp of the seed-1 map, 0.25 m a step from 3 m below to 3 m above, five offsets, four facings,
-  every mesh vertex against the joined ground): **the deepest sink is at most 0.20 m for both types** (today
-  0.393 m Ram, 0.243 m Catapult), no placement sinks more than 0.05 m deeper than it does today, and the
-  largest float is reported and at most 0.30 m (today 0.152 / 0.137). Mid-ramp, the contact points are
-  within 0.05 m of the ground (M6-V34's criterion 6, re-stated to the contact points).
-  **If the 0.20 m or the no-deeper clause cannot be reached,** the report says which of the three methods were tried with their
-  figures (the contact-point fit, a lift, a blend: rule 78) and the criterion becomes: strictly less sink
-  than today on both types with a float of at most 0.30 m; I rule on it at the ACCEPT.
-- **D. The docs.** docs/03 "Implementation (M6-V34)" and docs/04 "Unit models": the two "never jumps"
-  sentences replaced by what is measured now; the slope rule in plain words as built.
-- **E. The small debt.** BUG-1952 (a part that is not an object, or a role that is a list, fails with a line
-  naming the entry and the part; a `colours` that is a list says so; then `tools/qa/kit-errors-v32.ps1` and
-  `tools/qa/unit-kit-errors-v33.ps1` exit 0). BUG-1953 (`TeblorBuildingsTest` fails a boxed type's own rows
-  by name and runs on, as BUG-1912 did for the Whirlwind scene; the same guard before `ModelPixels(slot)` in
-  `QaM6VH9Test` and `MalazanBuildingsTest`). `tools/import-assets.ps1` checks every `.import` it wrote
-  before it prints PASS (a missing or stub file is a FAIL line naming it and a non-zero exit). **Only if A
-  to D are done and green:** the building scenes' (3) summary lines count models as drawn, not by file
-  presence; `MalazanBuildingsTest` reads its type list from the manifest.
-
-**Out of scope.** The Catapult's arm, wheels, a wreck (the next view task). The mounted units and the
-War-dog. BUG-1951, BUG-1910 (the owner's to ask). BUG-1958 (the sim's). Any file under `sim/` (a read-only
-accessor under `sim/Rts.Sim/ViewApi/` only if C cannot read the ground otherwise, with its test under the
-ViewApi tests). Any byte under `game/data/**`. The click-pick body, bars, marks and ring of a machine (they
-stay level and upright as today). Loosening any existing check to make B or C pass.
-
-**Acceptance criteria.**
-1. A: the seven rows at the start (before any edit) and at the end (ABBA against the base clone), each with
-   the time of day, what else was running and the capsule row of the same window. Pass / fail: at the end,
-   400 figures within 0.3 ms of the base and 40 machines on ramps within 0.5 ms of the base. Reported, not
-   judged: the 1,000-figure row against 16.7 ms (say plainly on which side it is, alone).
-2. B: `QaM6V34Test` (J) moves from `KNOWN BUG-1956` to a check of the frame-to-frame bound above (both
-   types, the drives and the crossings), and it names the four worst points of BUG-1956 as rows: Ram (155.22,
-   77.51) driving at 60 degrees and (166.30, 63.00) facing 45; Catapult (181.28, 96.01) driving at 210 and
-   (199.74, 139.00) facing 135. Red on the base, green on your branch.
-3. B: rows for standing still (settled within 0.5 s, then constant for 5 s), a paused tree, the first shown
-   frame in the four cases, flat ground exact (also after a ramp), plateau edge and cliff foot exact, no
-   flip (the existing 10-degree and turn checks stay).
-4. B, measure and report (no pass / fail: rule 48): the still-picture figure of BUG-1956 (the plane against
-   position, 1 cm a step: how many of the 3.5 M steps still change it by 1 degree or more, and the largest),
-   and the frame-to-frame figure at the game's fastest speed setting.
-5. C: `QaM6V34Test` (S) moves from `KNOWN BUG-1957` to a check of the sink bound (or of the fallback, said
-   in the report's first lines); `RigidSlopeTest` (R) and `QaM6V33Test` (G) are re-stated to the contact
-   points, not deleted; `RigidModelTest` (B)'s forged scale-1.5 Ram no longer has its centre 0.31 m under
-   the ground (say the new figure).
-6. C: the contact points come from the mesh (a forged third rigid model with other wheels in a scene gets
-   its own, with no code change); nothing is allocated per frame (the existing per-frame allocation row's
-   pattern, with 40 machines on ramps).
-7. Pictures in a new scratch folder, looked at before reporting: `m6vh11-crest-ram-20m.png` and
-   `m6vh11-crest-catapult-20m.png` (each machine across a ramp's top lip, before and after side by side),
-   `m6vh11-foot-20m.png` (both at a ramp's foot), `m6vh11-sidewall-20m.png` (the Ram at (155.22, 77.51)).
-8. D: no sentence in docs/03 or docs/04 says the tilt never jumps; both say the measured bound.
-9. E: the two kit scripts exit 0; `tools/art/test-kit-errors.ps1` and `test-unit-kit-errors.ps1` PASS;
-   `TeblorBuildingsTest`, `QaM6VH9Test` and `MalazanBuildingsTest` on a clone with one model replaced by its
-   LFS pointer text print FAIL lines naming the type and run every later row (no exception); the import
-   script fails by name on a deleted and on a stub `.import` and passes untouched (`git status` clean and
-   the committed hashes after a full import: BUG-1831's lesson). Say which of E's last two items were done.
-10. No file changes under `sim/` (except a ViewApi accessor as allowed) or `game/data/**`; no model binary
-    changes (the art pass's binaries stay 42,050,075 bytes).
-11. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings after the last edit; the default loop,
-    run as exactly `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"`
-    (never a bare `dotnet test sim/Rts.Sim.Tests`: rule 86; the base gives 11,308 passed / 0 failed / 19 skipped of 11,327, about 25 minutes alone), green;
-    `powershell -File tools/qa/smoke.ps1` prints PASS; the scene loop (141 scenes on the base plus yours)
-    all green, the rows that flake under load re-run alone.
-12. Your questions for the Producer with a recommendation each in docs/04 (rule 67); patches for BUG-1952,
-    BUG-1953, BUG-1956 and BUG-1957's bug files, made with `git diff` paths relative to the repo root, in
-    your scratch folder.
-
-**Design references.** BUG-1956 and BUG-1957 (their Notes hold QA's measurements and fix ideas), BUG-1952,
-BUG-1953; docs/03 "Implementation (M6-V34)"; docs/04 "Unit models" (M6-V33, M6-V34) and its bench
-paragraphs; docs/01 2026-11-28 (e) (2), (f) (3); `game/tests/QaM6V34Test.cs` rows (J) and (S),
-`RigidSlopeTest`, `QaM6V33Test` (G); `game/scripts/UnitViews` (`Tilt`, `GroundPlane`, `ReachedHeight`,
-`TiltBasis`, `ShownTilt`), `UnitModels.MeshBounds`; `sim/Rts.Sim/ViewApi/TerrainHeight.cs`.
-
-**Tests required.** The re-stated (J) and (S) rows; the new B rows of criterion 3; the forged third rigid
-model of criterion 6; the pointer-text rows of criterion 9 as a script or scene rows; all in the scene loop
-except the Blender scripts.
-
-**Constraints.** Views hold no gameplay state and never write the sim (an eased tilt is drawing state
-only: it may not be read by picking, bars or anything the sim sees); no unit id and no player-facing text
-in C#; nothing allocated per frame. `tools/asset-manifest.json`, `tools/import-assets.ps1`, `tools/art/**`
-and the kit-error scripts under `tools/qa/` are yours; the rest of `tools/**` is the sim's. An import needs
-Blender 5.2 and writes only inside your worktree; a Godot `--import` can hang under load: time it out and
-re-run alone. Record the PID of every `dotnet test` / Godot / Blender you start and end only those (rules
-52 / 69). Write only inside your worktree or your scratch folder, by absolute path; never change directory
-into the owner's main checkout (rule 87). Scratch folders are new and named `m6vh11-...` (rule 63). Bug ids
-**1980-1989**. You cannot write `studio/**`.
-
-**QA focus (standard).** (1) The pops: your own drive sweep at a 1 / 60 s frame over every ramp, plus 30
-and 144 frames a second and game speeds 2 and 4; a machine pushed sideways by a crowd beside a ramp's side
-wall; one that stops exactly on a worst point; one turning on a crest; does an eased tilt lag visibly
-behind a machine that drives off a ramp (measure the largest gap between the shown tilt and the rule's
-plane, and for how long); pause, fog and re-show, death, slot reuse by a figure and by the other machine,
-a load. (2) The crest: the (S) sweep re-run from your own code, the top lip, the foot, straddling the bend
-between a ramp's end and middle cells, across the ramp, at data scale 1.5 on a forged copy; does any vertex
-now go through a cliff or a plateau edge that it did not before; a forged model with three wheels, with
-none (a sled), with one very low part. (3) Bars, marks, ring, queued-order markers and click pick of a
-tilted machine are where they were. (4) BUG-1952's two inputs and five neighbours of your own; the building
-scenes with two models as pointer text at once; the import self-check on a file truncated to half.
-(5) The bench last, alone, after the other tracks' suites have ended when you can (rule 77); say what else
-ran. Suites: the default loop (exact command above), the scene loop, the kit-error scripts; end with
-`dotnet build RtsGame.sln --no-incremental` on the commit that holds your files. Apply your track's
-developer's bug-file patch (rule 87).
-
-### Data track: D42, search the three Teblor computer-player plans once per difficulty and re-state the "Fast Age II" wave-size rule on Normal and Hard (feature, QA standard; the session's one hash move, if a plan ships)
-
-**Goal.** On today's computer player the three shipped Teblor plans miss 10 of the bar's 20 figures (Easy
-2, Normal 4, Hard 4: BUG-1960, BUG-1961, BUG-1962; teblor.md "The unit mix, re-measured (D40)"), and the
-Malazan `cadre_rush` wave-size rule picks 18 where the file ships 16, a recommendation measured on Normal
-only (BUG-1851, BUG-1963). Search one plan per difficulty against the whole bar, re-state and apply the
-rule on Normal and Hard together, and ship what meets the bar. The sim does not touch the computer player
-this session, so you measure on `main` (`93e88b22`). Decisions: docs/01 2026-11-28 (f) (4), (c) (3) and (4).
-
-**Scope.**
-- **A. Baseline.** Run `Content/D38ShippedOrdersReportTests` by name on `93e88b22` once (Stress; 192 matches,
-  about 5 minutes on six threads): it must give teblor.md's D40 table cell for cell (it was green on
-  M6-S16's final tree). If a cell differs, stop and say so before searching.
-- **B. The search, one per difficulty, Normal's Breaker first** (2 of 64, bar 12: the largest shortfall).
-  The bar is docs/01 2026-11-24 ACCEPT (3)(c), every figure, on the full row of 64 seats (the D38 row: four
-  maps, seeds 1-8, the Teblor against the Malazan on seat 0 and the Whirlwind on seat 1, the same
-  difficulty on both seats, to 15:00): **Easy** defeated <= 2, Shaman >= 25, Breaker >= 20, Rider >= 20,
-  War-dog >= 40, Anointing >= 20; **Normal** defeated <= 10, 2nd Longhouse >= 18, Shaman >= 20, Breaker >=
-  12, Rider >= 22, War-dog >= 37, Anointing >= 17; **Hard** defeated <= 12, 2nd Longhouse >= 18, Shaman >=
-  22, Breaker >= 35, Rider >= 40, War-dog >= 46, Anointing >= 20.
-  **The levers (rule 78), each varied or named as not varied in the report:** per list: the Breaker step's
-  time, position and `throughReserve`; the expand step's position against the Age II train steps (Normal's
-  second Longhouse rose from 23 to 37 seats while its Breaker fell from 18 to 2); the Shaman step's count,
-  position and switch; the Rider's and the War-dog's switch; the Shamans' Circle's, the Carver's and the
-  Anointing's time and position; `noReserve` on `armor_1`; the Hut steps' pop marks (Easy's eight Raraku
-  defeats). Shared by all three difficulties, to be touched only when no list alone meets a difficulty's
-  bar, and then all three rows are measured again with it: the opening's `attack` block and the Age II
-  composition's weights. **Not levers:** the `difficulties` block, any unit, building or tech number, any
-  file but `teblor/ai.json`. Reduced rows (seeds 1-2) choose candidates and are labelled reduced; only full
-  rows are evidence.
-  **What ships:** a difficulty's new list ships only if its full row meets every figure of its bar. A
-  difficulty with no such list keeps its shipped list; its bug stays open with the nearest list's row and
-  seats short. `game/data/factions/teblor/ai.json` changes only in the `standard` opening's `buildOrder`
-  (Normal's list) and `buildOrders` (`easy`, `hard`), plus the shared levers if used; if the opening's
-  description no longer says what the plan does, its sentence changes too (quoted in the review table).
-- **C. The "Fast Age II" rule (BUG-1851 / BUG-1963).** Measure thresholds 14, 16 and 18 (with their
-  `minArmyCost` at 74 a pop, on copies) on the threshold table's seeds and on the nine pairing seeds (13,
-  16, 17 / 7, 8, 14 / 20, 24, 27) at Normal v Normal **and** Hard v Hard, on `main`. Write the re-stated
-  rule into malazan.md "The rule" in the words of docs/01 2026-11-28 (f) (4): a threshold passes when seed
-  8 waves at it, Age II comes on every seed of the threshold table no more than 60 s later than at 18, and
-  over the nine pairing seeds on Normal and on Hard (18 matches) at most one more Malazan side is destroyed
-  than at 18; the shipped threshold stays while it passes; when it fails, the lowest threshold of 16 or
-  less that passes; else 18. **If the rule keeps 16:** the three BUG-1851 rows
-  (`Content/AiOpeningPairsReportTests.Bug0982_*` with `Bug1851RuleAgainstFile`, QA's
-  `QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*`, `QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*`)
-  assert "the rule's pick is the shipped value" and the named allowance is removed; BUG-1851 and BUG-1963
-  close with no data byte. **If it picks another value:** no Malazan byte ships in D42 (that change moves
-  every test match that seats a `cadre_rush` side and gets a task of its own); the allowance stays, named,
-  with the new tables, and the report's first lines say so.
-- **D. BUG-1964 item 1:** teblor.md's "One to seven seats fewer" for Hard reads "five to seven".
-- **E. The pages.** teblor.md: a new dated section "The unit mix, third search (D42)" with the levers table
-  (lever, values tried, full rows, what the rows show), every full row with "!" on a miss, the verdict per
-  difficulty; "AI build order (Normal)" and the Easy / Hard notes equal the shipped file after the task;
-  the page's other Teblor figures quote the new table. malazan.md: the rule, both difficulties' tables,
-  the verdict. Your questions for the Producer with a recommendation each (rule 67).
-- **F. The owner's review table** (written into your scratch file `d42-report.md` and returned in your
-  report: rule 80): per difficulty, the plan before and after in plain words, the seven figures before and
-  after against the bar, one line of why; any changed description sentence quoted; "older saves and
-  recordings stop loading once" if the hash moves, "your saves still load" if it does not.
-
-**Out of scope.** Any C# outside `sim/Rts.Sim.Tests/Content/` and `sim/Rts.Sim.Tests/QA/Content/` except
-the sim-owned rows handed over by name below. Any file under `game/data/` but
-`game/data/factions/teblor/ai.json`. `docs/factions/shadow.md` (the next data task, after the sim's M8-6).
-The Malazan and Whirlwind data. Changing the bar. A new rule for the computer player (a need goes to the
-page's questions as a Request for the sim track).
-
-**If a byte of `teblor/ai.json` changes: the hash move (rules 51 / 68 / 76).** Regenerate the golden
-replay's header and say why in the `GatherWedgeQaTests` comment (BUG-0750). Rows you own or are handed, from
-the Producer's rehearsal at the PLAN (a copy of `93e88b22` with the Breaker step 30 s sooner in all three
-lists; the default loop's red rows, sorted):
-- *Sim-owned, handed to you by name (4; they read the golden's header and turn green with it, no edit of
-  an expected value):* `FactionOrderTests.TheShippedContentHash_IsTheGoldenHeaders`,
-  `QA/PackQaTests.TheShippedDataHash_IsTheGoldenHeaders`,
-  `StillStealthLoaderTests.TheHash_IsUnchangedWithoutTheField_MovesWithIt_AndWithEachField`,
-  `MaxAliveLoaderTests.TheHash_IsUnchangedWithoutTheField_MovesWithIt_AndWithItsValue`.
-- *Yours, in the content folders (177):* `QA/Content/D38QaTests` (153: the step and table-row theories and
-  `TheShippedHash_IsWrittenOnlyInTheGoldenAndItsComment`), `Content/D38ShippedOrdersTests` (11),
-  `Content/TeblorRosterPinTests` (6), `Content/D37TeblorFixtureTests` (4),
-  `Content/TeblorOpeningFixtureTests` (1), `QA/Content/D33QaTests.TeblorStepTable_IsTheFile_BothWays`,
-  `Content/AiContentTests.A_EachPage_IsItsAiFile_BothWays`. Re-point them at what ships (a row that pins an
-  older dated fixture keeps pinning that fixture; it is the "shipped opening is this fixture" rows that
-  move), never delete one.
-- *Other:* none. 181 red of 11,327 in all; every other default-loop row stayed green.
-Sim-owned Stress classes that seat a Teblor computer player on shipped data, run by name after your last
-data edit. Nine were green on the rehearsal copy (82 passed / 0 failed / 1 skipped, the skip older, 23 m 14 s),
-so a red row there after your change is reported, not edited: `Stress/M78ShippedDigestQaStressTests`,
-`Stress/ShippedDigestReportTests`, `Stress/ReserveSwitchReportTests`, `Stress/M78ReserveSwitchQaStressTests`,
-`QA/M79PerDifficultyAiQaTests`, `QA/M79OffIdenticalProbeTests`, `Stress/FarExpandProbeQaStressTests`,
-`Stress/WorkerCarryQaStressTests`, `QA/FactionOrderQaTests`. Four were not run at the PLAN:
-`Stress/FrenzyCastReportTests`, `Stress/FrenzyCastReportQaStressTests`, `Stress/M7H2FrenzyReportQaStressTests`,
-`Stress/FrenzyAftermathFuzzStressTests`; a row of these that pins shipped Teblor play and moves is re-pinned
-with the old value in a "was" comment and named in the report, any other red row is reported and not
-edited. Your own `Content/` and `QA/Content/` Stress classes that read the Teblor opening are yours to
-re-measure. **Cannot move, not run:**
-every pin class that seats only the Malazan and the Whirlwind (`Ai/MatchCriterionTests`, the Hard v Normal
-tally, the four-seat Pale Hills rows, `HuntStressTests`, `AiDeterminismTests`, the `Draw/` classes): no seat
-of this faction (rule 76). The sim adds test rows this session that read the golden's header; they follow
-your regenerated header without an edit.
-
-**Acceptance criteria.**
-1. A: the baseline equals the D40 table, or the report's first lines say which cells differ.
-2. B: for each difficulty the report and the page name every lever with the values tried and the levers not
-   varied; at least the nearest candidate's full row per difficulty is in the page; reduced rows are
-   labelled reduced.
-3. B: each difficulty either ships a list whose full row meets every figure of its bar, or keeps its
-   shipped list with its bug open and the nearest row; nothing else ships. The shipped file is what was
-   measured: a test loads the shipped `teblor/ai.json` and compares each difficulty's list with the
-   measured candidate step for step (the D38 rows are the model), and the D38 / D40 table rows are
-   re-pointed at the new dated table, not deleted.
-4. C: both difficulties' tables for 14, 16 and 18 are in malazan.md; the rule's text there is docs/01 (f)
-   (4)'s; the rule's pick is computed by a test from the tables (not typed in); the three BUG-1851 rows
-   state the outcome as scope C says; `git diff 93e88b22...HEAD -- game/data/factions/malazan` is empty.
-5. D and E: `Content/AiContentTests.A_EachPage_IsItsAiFile_BothWays` and the page pins green; no sentence
-   on either page states a figure the new tables contradict (the dated older sections stay as records).
-6. If the hash moved: the golden's header regenerated with its reason, the golden-header rows green with no
-   literal (rules 49 / 73), every handed row green, the named Stress classes run with a line each
-   ("unchanged" / "re-pinned: was ... now ..." / "red, reported"); the report says older saves and
-   recordings stop loading. If it did not: `git diff 93e88b22...HEAD -- game` is empty and the report says
-   so.
-7. F: the review table is in `d42-report.md` and in the report.
-8. No C# changes outside the two content test folders and the handed rows; no file under `game/data/`
-   changes but `teblor/ai.json`.
-9. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings after the last edit; the default
-   loop, run as exactly `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"`
-   (never a bare `dotnet test sim/Rts.Sim.Tests`: rule 86; the base gives 11,308 passed / 0 failed / 19 skipped of 11,327, about 25 minutes alone), green after the last
-   edit; `powershell -File tools/qa/smoke.ps1` prints PASS if a data byte changed.
-
-**Design references.** `docs/factions/teblor.md` "AI build order (Normal)", "Opening 1: `standard`", "The
-unit mix" sections of D-H10, D36 ("The levers"), D37, D38 and D40, "Difficulty"; `docs/factions/malazan.md`
-"Fast Age II against the raider rush", "The rule", "What 16 and 18 cost on the `cadre_rush` pairings",
-D40's recommendation; docs/02 "AI opponent"; docs/03 "For the data track (M7-9)" (`buildOrders`), "(M7-8)"
-(`throughReserve`, `noReserve`: file order is behaviour; a step behind a waiting expand step spends only
-above the reserve); docs/01 2026-11-24 ACCEPT (3)(c), 2026-11-28 (c) (3) / (4), (f) (4); BUG-1960, 1961,
-1962, 1851, 1963, 1964; `studio/qa/2026-11-28-0327-D40.md` (QA's Hard rows).
-
-**Tests required.** The search as report classes in `Content/` (Stress, by name; `D36TeblorOrderSearchReportTests`
-and `D37TeblorNormalOrderReportTests` are the models; an environment switch narrows a run as `D38_DIFFS`
-does); the shipped-is-measured rows; the rule's pick from the tables on both difficulties; fixtures for any
-shipped list under `Content/Fixtures/`.
-
-**Constraints.** Numbers live in data, text in data; you change no schema (a need is a Request for the sim
-track). A list with an entry for all three difficulties in `buildOrders` does not load (the loader's ruling
-(a)): `buildOrder` is Normal's, `buildOrders` holds `easy` and `hard`. A test that replaces a list removes
-`buildOrders` or reads `AiOpening.BuildOrderFor(difficulty)` (BUG-1771 / BUG-1840). The hour-long Teblor
-report classes run by name only. Record the PID of every `dotnet test` you start and end only those (rules
-52 / 69); if a run goes past an hour, check what it is running. Scratch folders are new and named
-`d42-...` (rule 63); write only inside your worktree or your scratch folder, by absolute path (rule 87).
-Bug ids **1966-1969**, then 1990-1994. You cannot write `studio/**`: bug-file patches (BUG-1960 to 1964,
-1851, 1963) are made with `git diff` paths relative to the repo root and left in your scratch folder.
-
-**QA focus (standard).** (1) Re-play every full row the page calls evidence through your own loop
-(`QA/Content/D38ShippedOrdersQaStressTests` is the model) and compare cell for cell; re-count the bar's
-verdict per figure yourself. (2) If the developer reports "none meets the bar" for a difficulty, try an
-order of your own from the levers it did not vary before agreeing (rule 75; BUG-1641 and BUG-1721 were
-found this way). (3) What the bar does not cover: for every list that ships, the first wave's time, the
-seat's army value at 10:00 and 15:00 and its worker count against the shipped list on the same seats; a
-plan that meets the bar by starving something else is a finding. (4) The rule: re-run both difficulties'
-tables; is the pick the same when the nine seeds are replaced by the next three smallest seeds of each
-pairing (reported, not judged); does the rule's test really compute the pick. (5) The shipped file against
-the fixtures, step for step; every page sentence that names a figure against the tables; the review table
-against the diff. (6) If the hash moved: the golden-header rows, a save from `main` refused cleanly by the
-branch, and the named Stress classes' lines re-run for three of them. Suites: the task's classes by name,
-the Stress rows the task touches, and the default loop (exact command above; never the full suite: rule
-53); end with `dotnet build RtsGame.sln --no-incremental` on the commit that holds your files. Apply your
-track's developer's bug-file patch (rule 87).
+None yet: the next PLAN writes it here.
 
 ## Where things stand
 
-- **`main` after this session = sim b4c22500 + view 2efb085d + data b3c7ef7c** (plus this ACCEPT's studio and
+- **`main` after this session = sim 8a04af2f + view c5a14777 + data 8c8fd784** (plus this ACCEPT's studio and
   docs files).
-- **No data hash move, no save-format step, no golden change.** Data hash 3BB926FD74795B9E, save format 11.
-  **A pin move on the sim** (docs/03 "Implementation (M6-S16)" E is the current pin list, one class a line).
-- **The sim after M6-S16:** (A) `AiPlayer.Obtainable` needs `HasDropOff || HasDropOffSite()` for both of its
-  terms, so `PickNeverPayable` and `Starved` call a seat with no drop-off and none being built "never
-  payable" / starved; (B) in the census, while `Board.WaveActive && Board.Hunting`, an enemy non-worker unit
-  within `ai.defendRadius` of the hall (`HasHall`) is no candidate for `Board.EnemyUnitPoint`; the intruder
-  count, the defense and `MarkCut` are unchanged; (C) `EconomyManager.Sites`: the `MaxJoins` guard does not
-  hold a drop-off site while `!ai.HasDropOff`; `SiteJoins` saturates at 255. Pins that moved: the 2v2
-  criterion row 49,535 (was 42,301), `MatchCriterionSweepQaStressTests` Pale Hills seed 2 out of `Known`
-  (ends 55,278), malazan.md one cell (`crossbow_push` v `holy_war` seed 71 "defeated 17:30"). Tally **32 / 5 /
-  0 / 5**, unchanged; the five that do not end are the Pale Hills Hard-seat-0 rows (BUG-1933's family).
-  `Stress/TallyHardSeatStallTraceTests` is the trace (Stress, by name). **No content row was skipped:** the
-  D38 / D40 / Bug0982 rows all stayed green.
-- **The view after M6-V34:** `rigidModels` has two entries (`malazan_catapult`, `whirlwind_battering_ram`).
-  `UnitModels.MeshBounds(type)`; `UnitViews.Tilt` / `GroundPlane` / `ReachedHeight` / `TiltBasis` /
-  `ShownTilt`: each frame a shown rigid model's child node is laid on the least-squares plane through the
-  ground under its footprint's four corners, a corner beyond a wall reading the wall's near side; the slot
-  node stays an upright yaw. `build_building.py` `UNIT_REACH` 10 m on the unit path. **17 of 21 unit types
-  are models; four capsules:** `malazan_wickan_lancer`, `teblor_destrier_rider`, `teblor_war_dog`,
-  `whirlwind_horse_raider`. **141 scenes.** Binaries 42,050,075 bytes. `tools/qa/unit-kit-errors-v33.ps1` and
-  `tools/qa/kit-errors-v32.ps1` still exit 1 on BUG-1952's two rows; `tools/qa/unit-kit-errors-v34.ps1` (QA,
-  11 rows, needs Blender) passes. **docs/03 and docs/04 say the tilt "never jumps": false (BUG-1956).**
-- **The data track after D41:** only `docs/factions/shadow.md` (Shadow-step's fields as docs/03 "For the data
-  track (M8-5)", "Shadow-step as built", G5 "Built", BUG-1964 item 3, three questions, answered in docs/01
-  2026-11-28 (e) (3)) and two test classes (`Content/ShadowStepPagePinTests`, QA's
-  `QA/Content/D41ShadowStepPageQaTests`).
-- **Requests:** 56: G1-G5 built, G6-G8 open (M8-6, with BUG-1936); 60 open (with the next save-format step,
-  with BUG-1490).
-- **Bug patches this session:** no track's QA applied its developer's patch (rule 85's default failed three
-  times); the Producer applied all at the ACCEPT (the view's two patches carried absolute scratch paths and
-  did not apply: the patched files were copied instead). Say in each QA brief: "apply the developer's
-  bug-file patch".
-- **Scratch folders left** (the owner's housekeeping list): in this session's scratchpad `prod1607-plan`,
-  `prod1607-accept`, `m6s16-*`, `m6v34-*`, `d41-*`, `qa1607s`, `qa-m6v34`, `tr-trace`. The stray empty
+- **The data hash moved once: 3BB926FD74795B9E -> 4A5DDEA4C39B9623** (D42, `teblor/ai.json`; the golden
+  header regenerated, reason in the `GatherWedgeQaTests` comment). Save format **11**, unchanged. Older saves
+  and recordings stop loading once. No sim pin moved; the data track re-pinned
+  `QA/Content/TeblorOpeningQaTests` (defeat 21129 -> 22769, with a "was").
+- **The sim after M8-6** (docs/03 "Implementation (M8-6)"): `"slot": "summoned"` (`UnitDef.SummonedSlot` = 7,
+  outside the enum; six training fields refused; must be named by an own-faction `spawn`; never in an AI
+  train step, a composition or an `exceptSlots` list; Train refuses it as `NotTrainedHere`; not counted in
+  the counter memory; left out of the draw rule's "can still train"); ability `requires`
+  (`AbilitySystem.CanUse` / `IsUnlocked`, public `World.IsAbilityUnlocked(player, abilityId)`,
+  `PlayerView.IsAbilityUnlocked`; a start rule only; hashed only when present); `AbilityManager.Target`: a
+  radius-0 summon counts seen enemies within the caster type's data sight; `ProjectileSystem.LoseMovedVictims`
+  (a moved victim's handle gets generation 0; no saved field). No shipped data uses any of it.
+- **The view after M6-VH11** (docs/04 "Unit models", M6-VH11): `UnitModels.Contacts` / `Overhang` (from the
+  mesh, per type), `UnitViews.GroundPlane` with `CrestShare` 0.5 and the overhang clearance, capped at
+  `SteepestGround`, level at once beyond `RampDistance`; `EaseTilt` (72 degrees and 2 m a second of game
+  time; snaps on a unit's first shown frame); `tools/import-assets.ps1 -CheckOnly`;
+  `tools/art/test-import-check.ps1`. Measured: 1.200 degrees a frame at most (60 fps, speed 1); (S) sink
+  0.048 m Catapult / 0.092 m Ram; float 0.098 / 0.114 m. Open: BUG-1981, BUG-1982 (S3), BUG-1980 (S4).
+- **The data track after D42:** `teblor/ai.json` Normal = Nc (expand 525 s, Breakers Hall and Shamans'
+  Circle 570 s, Carver 630 s), Easy = EH12 (second Hut at 12 pop), Hard = HST9H (Stables 540 s, second Hut at
+  12 pop). Full rows (defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing): Easy 0 / 0 /
+  35 / 30 / 33 / 47 / 28; Normal 7 / 19 / 22 / 19 / 37 / 42 / 19; Hard 5 / 21 / 27 / 39 / 44 / 49 / 33.
+  `Content/CadreRushRule` computes the wave-size rule's pick from malazan.md's tables (16).
+- **Requests:** 56: G1-G8 built; G9-G13 (the Shadow computer player) and G14 open. 60 open (with the next
+  save-format step, with BUG-1490).
+- **Producer rulings at this ACCEPT:** docs/01 2026-11-29 (a). The brief's "each of A, B, C, D is its own
+  commit" was not met and cannot be (the conductor makes one implement commit a task): not asked again.
+- **Not verified by the Producer (said plainly):** the frame-time bench was not run a third time (the
+  developer's quiet ABBA and QA's loaded ABBA agree inside the bounds); the scene loop was not rerun on the
+  merged tree; D42's 129-candidate search was not replayed (QA replayed the shipped and base rows through
+  its own loops).
+- **Scratch folders left** (the owner's housekeeping list): in this session's scratchpad `prod2357-plan`,
+  `prod2357-d42`, `prod2357-accept`, `m86-*`, `m6vh11-*`, `d42-*`, `d42qa-*`. The stray empty
   `C:\Dev\rtsGameProject\ModelShots.cs` and the file named with a yellow-circle emoji are still untracked in
-  the owner's main checkout (verified at the ACCEPT: nothing else is).
-- **Usage at the ACCEPT:** 13 % of the week (stop at 95 %).
+  the owner's main checkout, whose local `main` is far behind `origin/main` (a `git pull` there is the
+  owner's).
+- **Usage at the ACCEPT:** 19 % of the week (stop at 95 %).
 
-## Standing rules (1-87)
+## Standing rules (1-89)
 
 
 Unchanged 1-51 (38: the Producer runs every suite on a scratch `git archive` / clone, never in a worktree; 39: generated map content
@@ -783,8 +291,30 @@ rule replaced it). **Rule 85's patch line:** each QA brief says "apply your trac
 patch"; a patch is made with paths relative to the repo root (`git diff` in the worktree), never against a
 scratch copy.
 
+**88 (new, 2026-11-28-2357):** a criterion stated over a fixed sweep ("every ramp, 0.25 m a step, four
+facings") is paired with a seeded random-placement row of the same bound, and a bound on something eased or
+blended is measured while it is on its way, not only at rest (M6-VH11: the (S) grid passed at 0.092 m while
+400,000 random placements found 0.28 m, BUG-1982; the eased tilt met its frame-to-frame bound while the Ram
+dipped 0.33 m during the lag, BUG-1981).
+**89 (new, 2026-11-28-2357):** a rule written into docs/01 for a builder to apply names, clause by clause,
+the table, seeds and difficulty each clause reads, and the PLAN checks that the rule's own fallback value
+passes the rule on today's figures (D42: "the threshold table" could be read on Hard, where no value
+passes, 18 included; ruled at the ACCEPT). A bar a search must meet ("ship only if ...") says which off-bar
+figures are reported beside it (army worth, wins), so a plan that meets the bar by giving something else up
+is seen before it ships (BUG-1967). **Dropped:** "each item its own commit" in a brief (the conductor makes
+one implement commit a task); ask for "measured apart" instead (rule 70).
+
 
 ## Watch-outs (all tracks)
+- **New this session (2357): the data hash is 4A5DDEA4C39B9623.** A save or recording fixture made before
+  D42 is refused (`DataMismatch`); the view's save scenes make their saves at run time, so none pins the
+  old hash (checked by grep at the ACCEPT: no `3BB926FD` outside comments and dated records).
+- **New this session: `UnitDef.Slot` may be 7 (summoned)** and a projectile's victim handle may carry
+  generation 0 (lost to a teleport). See "Sim track" watch-outs.
+- **New this session: a machine's drawn tilt is eased.** See "View track" watch-outs. The scene loop is
+  **143 scenes** (`TiltEaseTest`, `QaM6VH11Test` new; the second takes about 6 minutes).
+- **Session length:** 2357 ran about eight hours (the sim's QA full with a fix round and a rehearsal loop;
+  default loops 31 to 42 m beside the other tracks).
 - **New this session (1607): the computer player changed in three places** (see "Where things stand"): a seat
   with nowhere to deliver spends and waves; a hunting seat leaves soldiers inside its 48 m defend radius to
   the defense; a seat with no finished drop-off rejoins its drop-off site for good. A staged AI scene that
@@ -1070,141 +600,131 @@ scratch copy.
 ## Sim track
 
 ### Current session plan
-See "Current session plan (2026-11-28-2357)" at the top of this file.
+None yet: written at the next PLAN.
 
 ### Where we are
-M6-S16 accepted: three AI cures (BUG-1935, 1932, 1934), BUG-1933 traced, one pin move. Counter **3 / 4**
-(one more feature session, then the clean-up M6-SH4). Open sim debt that changes AI play or match ends:
-BUG-1933 (S3, cure decided), BUG-1970 (S4), BUG-1930 (S3, needs a design), BUG-1931 (S4), BUG-1894 (S4);
-that does not: BUG-1936 (S3, latent, decided, with M8-6), BUG-1958 (S4, the drawn ramp ends), BUG-1490,
-Request 60, BUG-1149's strict row.
+M8-6 accepted (1 fix round, tests and docs only): Request 56 G6-G8 and BUG-1936 on test data; no shipped
+match, pin, hash, save format or golden moved. Counter **4 / 4: the next sim session is the clean-up
+(M6-SH4).** Open sim debt that changes AI play or match ends: BUG-1933 (S3, cure decided), BUG-1970 (S4),
+BUG-1930 (S3, needs a design), BUG-1931 (S4), BUG-1894 (S4); that does not: BUG-1958 (S4), BUG-1490, Request
+60, BUG-1149's strict row, the two M8-5 "none ships" pins.
 
 ### Next task candidates
-1. **M8-6 (proposal; feature, QA full; test data only, no byte under `game/data/**`):** Request 56 G6
-   (`"slot": "summoned"` with no `trainedAt`: the Wraith), G7 (ability `requires` a tech), G8 (the AI casts a
-   summon), with **BUG-1936** (decided: a carried victim's shots keep their course; a small change in
-   `ProjectileSystem.Track`, its own test, `QA/TeleportQaTests.Bug1936_*` flipped). Check at the PLAN that no
-   shipped ability is a summon (then G8 moves no shipped AI play); if one is, G8 waits (D42 measures in the
-   same session). Write "For the data track (M8-6)" in docs/03 as M8-5 did: the next Shadow page task reads
-   it.
-2. **M6-SH4, the clean-up (due after candidate 1; hardening, QA full, a pin move, 20 bug ids):** (a)
-   **BUG-1933's cure** as decided (docs/01 2026-11-28 (e) (1); about 15 lines in `BuildOrderExecutor.Run`
-   plus a census count; no saved field); measure on `Stress/TallyHardSeatStallTraceTests` and the tally (the
-   hope: the five Pale Hills Hard-seat-0 rows end; rule 85: read the trace's `may reserve` and Build lines
-   first, they are in docs/03 "Implementation (M6-S16)" D); (b) BUG-1970 (a drop-off site whose joins are
-   past `MaxJoins` with no hit-point rise is not somewhere to deliver, in `Obtainable` and `ReserveFillable`);
-   (c) `SittingSeatOracleQaStressTests` re-stated (skip a seat whose match is over or whose population is at
-   its cap; count the seats of matches that do not end); (d) one row for a hunting seat with a base
-   interrupted by sightings outside its radius, on a map with such a point; (e) BUG-1958: decide between
-   evening the drawn ramp cells and re-wording docs/02 (the second is the default: every ramp-height pin
-   moves otherwise). Each item its own commit, measured apart (rule 70). D42's tables are handed over as
-   cells (rule 68).
-3. The save riders (BUG-1490, Request 60): one format step, rules 50 / 82.
-4. BUG-1930 / 1931 (a short design first). BUG-1894 with the "can produce" question (check on shipped prices
-   first: rule 84). "Press the attack while the draw clock runs" (needs a design).
+1. **M6-SH4, the clean-up (due; hardening, QA full, a pin move, 20 bug ids):** (a) **BUG-1933's cure** as
+   decided (docs/01 2026-11-28 (e) (1); about 15 lines in `BuildOrderExecutor.Run` plus a census count; no
+   saved field); measure on `Stress/TallyHardSeatStallTraceTests` and the tally (rule 85: read the trace's
+   `may reserve` and Build lines first, docs/03 "Implementation (M6-S16)" D); (b) BUG-1970; (c)
+   `SittingSeatOracleQaStressTests` re-stated; (d) one row for a hunting seat with a base interrupted by
+   sightings outside its radius; (e) BUG-1958 (default: re-word docs/02 as a mean slope); (f) **the two M8-5
+   pins re-stated to tolerate a shipped teleport / still-stealth** (`Data/TeleportLoaderTests.TheTestTeleports_Load_AndNoneShips`,
+   the pin in `Vision/StealthTests`; BUG-1972's pattern: read `TestSim.TwoFactionData`, plus a shape check
+   over all shipped data), rehearsed on a copy that carries a teleport ability (rule 58); (g) **BUG-1973** (the flaky 0-byte "spend" row: an unmeasured twin run first, the first allocating tick printed, as BUG-0914). Measured apart
+   (rule 70); the conductor makes one implement commit, so "each item its own commit" is not asked again.
+   **The content rows this task can move (rules 41 / 68), handed over by name:** D42's tables
+   (`Content/D38ShippedOrdersReportTests`, `QA/Content/D38ShippedOrdersQaStressTests`, `QA/Content/D42OffBarQaStressTests`,
+   Stress, by name: the Teblor Normal row's second Longhouse stands 1 seat over its bar),
+   `Content/D42CadreRushRuleReportTests` and `QA/Content/D42RuleNextSeedsQaStressTests` (the rule's tables:
+   if the pick moves off 16 that is a finding, BUG-1851 reopens), plus rule 68's seven classes. The data
+   track does page work only in that session (no measurement beside a pin move: rule 41).
+2. The save riders (BUG-1490, Request 60): one format step, rules 50 / 82.
+3. BUG-1930 / 1931 (a short design first). BUG-1894 with the "can produce" question (rule 84). "Press the
+   attack while the draw clock runs" (needs a design). Then Request 56 G9-G13 (the Shadow computer player)
+   once the roster is on `main`.
 
 ### Watch-outs
-- **A hunting AI seat ignores an enemy soldier within `ai.defendRadius` (48 m) of its hall as a sighting.** A
-  test on a 128 m flat map has almost no point near the middle outside that radius: stage the sighting more
-  than 48 m from the hall, give the seat no building, or use a worker (three rows were re-staged this
-  session).
-- **A seat with no finished drop-off and no drop-off site is "never payable" / starved:** it trains the best
-  unit its bank pays at once and waves after `ai.starvedWaveAfter`. A staged seat that must wait needs a
-  drop-off or a drop-off site. A drop-off site with no finished drop-off gets a Build every `StalledThinks`
-  thinks for good.
-- `Stress/SittingSeatOracleQaStressTests` has 98 rows and counts winners at the population cap: not a
-  measure of "a seat that sits" until re-stated.
-- `Stress/M6S14FourSeatQaStressTests`, `Stress/M6Sh3RarakuQaReportTests`, `TeamAiSoakStressTests` are
-  Soak-tagged: by name only. The trace classes (`PaleHillsStallTraceTests`, `GoldLeftTraceTests`,
-  `VatharStallTraceTests`, `TallyHardSeatStallTraceTests`) assert only that they ran.
-- A teleport ability on test data makes the AI's ground rule skip it; `World.Neighbors` and
-  `FlowFieldCache.BuildScratch` are borrowed at a teleport's resolve (phase 6), as a summon borrows the
-  second: a new phase-6 rule (G6 / G8) must not hold either across a resolve.
+- **`UnitDef.Slot` can be 7 (`UnitDef.SummonedSlot`), outside the `UnitSlot` enum.** Every table indexed by
+  slot is seven wide: guard an index (`(uint)slot < Blackboard.SlotCount`) or rely on a loader refusal (a
+  composition may not name a summoned type, so `ProductionManager`'s `CounterShare[(int)def.Slot]` is safe).
+  A new reader of a slot as an index or a bit must do the same.
+- **A shot's victim handle with generation 0 (`ProjectileSystem.LostVictimGeneration`) is "lost to a
+  teleport":** never alive, saved and hashed as any handle.
+- A summoned-slot unit has cost 0, pop 0, `TrainedAtTypeId` -1 and is worth 0 in the AI's worth sums; the
+  draw rule's "can still train" list leaves it out; `SimConfig.ProjectileSlots` counts a ranged one as the
+  smallest pop.
+- A hunting AI seat ignores an enemy soldier within `ai.defendRadius` (48 m) of its hall as a sighting; a
+  seat with no finished drop-off and no drop-off site is "never payable" / starved (M6-S16).
+- `Stress/SittingSeatOracleQaStressTests` counts winners at the population cap until re-stated. The
+  Soak-tagged and trace classes run by name only.
+- `World.Neighbors` and `FlowFieldCache.BuildScratch` are borrowed at a summon's and a teleport's resolve
+  (phase 6); the teleport now also walks the shots in flight there.
 
 ## View track
 
 ### Current session plan
-See "Current session plan (2026-11-28-2357)" at the top of this file.
+None yet: written at the next PLAN.
 
 ### Where we are
-M6-V34 accepted: the Ram as the second kit machine, rigid models tilted to the ground, the unit kit's reach
-bound. Counter **4 / 4: the next view session is the clean-up.** 17 of 21 unit types are models. 141 scenes.
-**No quiet-window bench this session:** under load (ABBA, the sim's Stress host running) 400 figures 13.04
-base / 13.09 head, with 60 building models 13.41 / 13.37, 400 capsules 1.78, 400 figures with 20 Catapults
-and 20 Rams 12.30, 40 machines on ramps 13.71, 1,000 figures 32.54 / 32.58. Last quiet figures (M6-V33):
-400 figures 6.40 ms, 1,000 figures 16.51.
+M6-VH11 accepted (the clean-up, 0 fix rounds): the eased tilt, contact points from the mesh, the crest's
+share, the overhang clearance, BUG-1952 / 1953, the import self-check. Counter **0 / 4**. 17 of 21 unit types
+are models. **142 scenes** (141 + `TiltEaseTest`) plus QA's `QaM6VH11Test` = 143 in the loop. Quiet bench
+(developer, ABBA, base / head ms): 400 figures 6.47 / 6.40, 40 on ramps 6.46 / 6.40, 40 on flat 6.49 / 6.42,
+1,000 figures 16.46 / 16.46. E's two optional items were not done (the building scenes' (3) summary lines
+count by file presence; `MalazanBuildingsTest` reads four literal type ids).
 
 ### Next task candidates
-1. **M6-VH11, the clean-up (proposal; hardening, QA standard):** (a) the bench alone, first and last (rule
-   77): the 1,000-figure row against 16.7 ms and "40 machines on ramps" against "40 on flat ground"; (b)
-   **BUG-1956:** the largest tilt change over a 1 cm step on the seed-1 map is under a bound the brief
-   names (QA measured 7.06 degrees; a figure near 1 degree is the aim) with no machine ever flipped and
-   plateau edges and cliff feet still exactly level; the method is the developer's (a tilt eased over a few
-   frames is view state, allowed; or a sampling fix); `QaM6V34Test` (J) moves from KNOWN to a check; (c)
-   **BUG-1957:** the largest sink of a tilted machine against the joined ground under a named bound (QA:
-   0.39 m at the crest; mid-ramp 0.128 m), (S) from KNOWN to a check; (d) docs/03 and docs/04's "never
-   jumps" sentences say what is measured; (e) BUG-1952 (then `tools/qa/kit-errors-v32.ps1` and
-   `tools/qa/unit-kit-errors-v33.ps1` exit 0), BUG-1953, the import script's `.import` self-check, the (3)
-   summary lines that count by file presence, `MalazanBuildingsTest`'s type list. If (b) and (c) do not fit
-   beside (e), (e)'s last three items wait.
-2. **The machines' motion (docs/01 2026-11-28 (c) (2)):** the Catapult's arm as a second node of the same
-   file, swung by the view over the windup and back over the cooldown; the stone leaves from the bucket; a
-   wreck marker for the corpse's time. The Ram's log may swing the same way. Wheels only if the owner asks.
-3. Owner-asked only: BUG-1951, BUG-1910, "corral: add a hide tent", "cairn: lighter stone", "catapult: ...",
-   "ram: ...".
-4. Mounted units and the War-dog once the owner's packs are on disk; the limit count on a button with the
-   Shadow roster; BUG-1790's three-sided half after Request 60.
+1. **The machines' motion (feature, QA standard; docs/01 2026-11-28 (c) (2)):** the Catapult's arm as a
+   second node of the same file, swung by the view over the windup and back over the cooldown; the stone
+   leaves from the bucket; a wreck marker for the corpse's time. The Ram's log may swing the same way.
+   **First, small, in the same task:** (a) docs/04's "no part sinks more than 0.10 m" re-worded to what is
+   measured (at rest on the (S) grid; BUG-1981 / 1982 named); (b) `QaM6VH11Test` takes about 6 minutes
+   against the scene loop's 600 s timeout: split it or cut its sample so it runs under 3 minutes alone, with
+   the long sweeps behind a flag; (c) BUG-1981 only if its cure stays a few lines (QA's idea: lift the eased
+   plane clear of the contact corners each frame), else it waits for the clean-up with BUG-1982 and
+   BUG-1980.
+2. Owner-asked only: BUG-1951, BUG-1910, "corral: add a hide tent", "cairn: lighter stone", "catapult: ...",
+   "ram: ...", "machines: ...".
+3. Mounted units and the War-dog once the owner's packs are on disk; the limit count on a button and the
+   greyed ability button (`World.IsAbilityUnlocked`) with the Shadow roster; BUG-1971 when a scaled Shadow
+   unit makes it visible; BUG-1790's three-sided half after Request 60.
 
 ### Watch-outs
-- **A rigid model's child node may be tilted; the slot node never is.** A scene that reads a machine's model
-  transform on sloped ground reads `UnitViews.ShownTilt` or expects the tilt; on flat ground the transform
-  is exactly the base's. `QaM6V34Test` prints `KNOWN BUG-1956` / `KNOWN BUG-1957` on purpose; its (J) row
-  takes about 3 minutes under load.
-- **A builder writes only inside its own worktree, by absolute path** (rule 87: this session the developer
-  created and deleted an empty `game\tests\RigidModelTest.cs` in the owner's main checkout through a relative
-  path).
-- `ModelViewTest` reads the capsule set from the manifest (`models` plus `rigidModels`); a count of model
-  types is never a literal. "The 1.8 m figure" rows apply to skinned types only.
-- A rigid slot has no `AnimationPlayer`. The click-pick body of a machine is still the capsule at the sim
-  radius (the Ram's head and the Catapult's bucket are outside it): by ruling, no change.
-- `BenchTest`, `QaV3Test`, `QaM6V28Test`, `QaM6VH9FixTest` fail on wall clock or the 600 s timeout under load
-  and pass alone. A Godot `--import` can hang under load; time it out and re-run alone.
+- **A rigid model's drawn tilt is eased** (`UnitViews.EaseTilt`, 72 degrees and 2 m a second of game time):
+  a scene that reads `ShownTilt` right after a move reads a tilt on its way; call `Sync` with delta 0 (no
+  frame time) or wait until it settles to read the rule's plane (`UnitViews.RulePlane`). It snaps on the
+  first shown frame of a unit generation. The footprint is the contact rectangle (`UnitModels.Contacts`),
+  not the mesh bounds.
+- The rule's plane pops more often than before (2,419 / 2,843 of 3.5 M 1 cm steps); only the drawn tilt is
+  bounded (1.2 degrees a frame at 60 fps and speed 1; 2.4 at 30 fps or speed 2).
+- `tools/qa/kit-errors-vh11.ps1` exits 1 on 2 of 13 cases (BUG-1980), in no gate.
+- `BenchTest`, `QaV3Test`, `QaM6V28Test`, `QaM6VH9FixTest` and now `QaM6VH11Test` fail on wall clock or the
+  600 s timeout under load and pass alone. A Godot `--import` can hang under load.
+- A builder writes only inside its own worktree, by absolute path (rule 87).
 
 ## Data track
 
 ### Current session plan
-See "Current session plan (2026-11-28-2357)" at the top of this file.
+None yet: written at the next PLAN.
 
 ### Where we are
-D41 accepted: shadow.md after the teleport as built; no data byte. Counter **2 / 4**. The three Teblor
-orders miss 10 of the bar's 20 figures (BUG-1960 / 1961 / 1962, measured on `bb17bf3b`; M6-S16 moved no
-content row but one malazan.md cell, so those tables are probably still today's: D42's first run says).
-BUG-1851 is open on one exact allowance (the rule picks 18, the file ships 16); the re-statement reads
-Normal and Hard together (BUG-1963). No row skipped.
+D42 accepted (0 fix rounds): the three Teblor plans ship (Normal Nc, Easy EH12, Hard HST9H), each full row
+meets its bar; **data hash 4A5DDEA4C39B9623** (was 3BB926FD74795B9E), golden header regenerated. The "Fast
+Age II" rule keeps 16 ("the threshold table" is Normal's: docs/01 2026-11-29 (a) (3)); BUG-1851, 1963,
+1960-1962, 1964 closed. Counter **3 / 4** (one more feature session, then the clean-up D-H12). Open: BUG-1966
+(S3, words), BUG-1967 (S3, the smaller Easy / Hard armies; no cure planned unless the owner adds an army
+floor to the bar), BUG-1965 (S4), BUG-1856 (S4, kept).
 
 ### Next task candidates
-1. **D42 (proposal; QA standard; the session's one hash move):** first re-run the D40 tables on `main`
-   (they pin; say what M6-S16 moved, if anything); one search per difficulty for the Teblor orders against
-   the bar on every figure (rule 75; levers named, rule 78: D36 / D37's tables), Normal's Breaker first; the
-   BUG-0982 rule re-stated on Normal **and** Hard over the nine pairing seeds, then either the rule's pick
-   ships or the allowance closes; BUG-1964 item 1 (teblor.md "one to seven" -> "five to seven"); owner
-   review table. Files: `game/data/factions/teblor/ai.json` (and `malazan/ai.json` only if the rule's pick
-   ships), `docs/factions/teblor.md`, `malazan.md`, the content test folders. The sim's pin classes that
-   seat a Teblor AI are handed over by name (rule 51).
-2. **shadow.md after M8-6:** G6 / G7 re-read, the Summon Wraiths row rewritten ("Spawn: 3 Wraiths beside
-   the caster for 20 s, own units; needs Wraith-binding. No effect on buildings") with a load-and-compare
-   pin as `Content/ShadowStepPagePinTests` has, the G12 row and AI section ("skips a teleport ability
-   (M8-5's guard)"), BUG-1965.
-3. The Shadow roster once G6-G8 and BUG-1936 are on `main`.
+1. **D43, the Shadow page after M8-6 (feature, QA light; no byte under `game/data/**`):** shadow.md G6 / G7 /
+   G8 as built (docs/03 "For the data track (M8-6)": the Wraith's row with no training fields, Summon
+   Wraiths with `requires`), the Summon Wraiths row rewritten and pinned by a load-and-compare row, the G12
+   wording, "Decided, not built" for BUG-1936 becomes built (`Content/ShadowStepPagePinTests.TheRuleAsBuilt_*`
+   re-pinned), BUG-1965; **BUG-1966** (teblor.md lines 443-444 and 482, the `AiContentTests` F summary); and
+   **the content rows made ready for a summoned row** (docs/03's "Content tests" row: `UnitContentTests.A_*`,
+   `PagePinReadinessTests`, `BuildingContentTests.E_*`, `QA/Content/UnitRosterQaTests.EveryUnit_TrainsAt*`
+   filter `UnitDef.IsSummonedSlot`; `QA/Content/DR38ShadowPageQaTests.SummonWraithsRow_*` look the id up
+   first), proven on a forged copy.
+2. **The Shadow roster as data** (`game/data/factions/shadow/**`; a hash move; rules 54 / 55: the PLAN
+   rehearses a copy with every hook: both stealth kinds, the first shot, the pack bonus, the limit, the
+   teleport, the summoned row, `requires`). After the sim's M6-SH4 (the two M8-5 pins) and D43. The roster
+   needs a simple `ai.json` (G9-G13, the ambush AI, come later).
+3. D-H12, the data's clean-up, at 4 / 4.
 
 ### Watch-outs
-- Owner review tweaks from the inbox come first, always ("cadre_rush: 16" or "cadre_rush: 18" may come: it
-  settles BUG-1851 as the owner's decision; 18 is a data change and a hash move, 16 closes the allowance by
-  re-stating the rule).
-- A brief that asks for a recommendation names every difficulty that plays the content in its scope
-  (BUG-1963).
-- The hour-long Teblor report classes run by name; say the filter in the brief (a light or standard QA never
-  runs the full suite: rule 53), and the default loop's exact command (rule 86).
-- **A test host crashed once in D41's QA** ("Test host process crashed" after 9,575 passed / 0 failed,
-  three tracks running; clean on the rerun with `--blame-crash`). Not reproduced, no bug. If it happens
-  again, keep the blame dump and file it.
+- Owner review tweaks from the inbox come first, always ("cadre_rush: 16 / 18", "teblor bar: add an army
+  floor", a step by name).
+- **The next sim session changes how the computer player plays (BUG-1933's cure):** D42's rows are handed to
+  the sim by name; no data measurement in that session (rule 41). If the Teblor Normal row falls under its
+  bar there (2nd Longhouse 19 against 18), a bug reopens and the data track's task after is one lever.
+- The hour-long Teblor report classes run by name (rule 53); every brief writes the default loop's exact
+  command (rule 86).
+- A test host crashed once in D41's QA (not reproduced). If it happens again, keep the blame dump and file it.
