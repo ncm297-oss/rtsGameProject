@@ -49,6 +49,7 @@ namespace Rts.Game.Tests;
 /// the crowd in place of figures, spread evenly over both sides.
 /// M6-V34: <c>--bench-ramp N</c> also stands N rigid model units (the rigid types in turn) on the map's ramp cells, held out of
 /// the fight, so each frame tilts N machines to the slope (<see cref="UnitViews.GroundPlane"/>).
+/// M6-VH11: <c>--bench-flat N</c>, that row's pair: N rigid model units held on open flat ground (no ramp within 4 cells).
 /// </remarks>
 public partial class ModelShots : Node
 {
@@ -182,6 +183,10 @@ public partial class ModelShots : Node
         int rampCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-ramp") ?? "0", CultureInfo.InvariantCulture);
         var held = new System.Collections.Generic.HashSet<int>();
         if (rampCount > 0 && rigid.Length > 0) await PlaceRampMachines(data, rigid, rampCount, held);
+        // M6-VH11: --bench-flat N, the ramp row's pair: N rigid units standing on open flat ground (no ramp within 4 cells), one
+        // a cell in map order, held, so the two rows differ only in the tilt.
+        int flatCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-flat") ?? "0", CultureInfo.InvariantCulture);
+        if (flatCount > 0 && rigid.Length > 0) await PlaceRampMachines(data, rigid, flatCount, held, flat: true);
         bool IsHeld(int slot) => held.Contains(slot);
         // M6-V26: the bench's buildings round the crowds, on the ground the bench camera shows.
         int buildings = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-buildings") ?? "0", CultureInfo.InvariantCulture);
@@ -267,7 +272,7 @@ public partial class ModelShots : Node
 
     // M6-V34: `count` rigid units on the map's ramp cells (one a cell, passable, in map order), the types and sides in turn,
     // each held (it never leaves the ramp); prints how many are drawn tilted after a frame.
-    private async Task PlaceRampMachines(GameData data, int[] rigid, int count, System.Collections.Generic.HashSet<int> held)
+    private async Task PlaceRampMachines(GameData data, int[] rigid, int count, System.Collections.Generic.HashSet<int> held, bool flat = false)
     {
         World w = _sim.World;
         UnitStore u = w.Units;
@@ -281,7 +286,8 @@ public partial class ModelShots : Node
         for (int y = 2; y < g.Height - 2 && placed < count; y++)
             for (int x = 2; x < g.Width - 2 && placed < count; x++)
             {
-                if (!w.Heightmap.IsRamp(x, y) || !g.IsPassable(x, y)) continue;
+                if (!g.IsPassable(x, y)) continue;
+                if (flat ? !LevelAround(w.Heightmap, g, x, y) : !w.Heightmap.IsRamp(x, y)) continue;
                 Spawn(placed % 2, rigid[placed % rigid.Length], g.CellCenter(x, y));
                 placed++;
             }
@@ -296,7 +302,20 @@ public partial class ModelShots : Node
         await Frames(2);
         int tilted = 0;
         foreach (int i in held) if (_views.ShownTilt(i) != Vector3.Zero) tilted++;
-        GD.Print($"bench: {held.Count} rigid model units standing on ramp cells ({placed} placed), {tilted} drawn tilted");
+        GD.Print($"bench: {held.Count} rigid model units standing on {(flat ? "flat ground" : "ramp cells")} ({placed} placed), {tilted} drawn tilted");
+    }
+
+    // M6-VH11: cell (x, y) and its eight neighbours open and on one level, and no ramp cell within 4 cells (a flat stand for
+    // --bench-flat; a scan of its own, so the flag runs on a base clone too).
+    private static bool LevelAround(Rts.Sim.Map.Heightmap hm, Rts.Sim.Map.NavGrid g, int x, int y)
+    {
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (!g.IsPassable(x + dx, y + dy) || hm.LevelAt(x + dx, y + dy) != hm.LevelAt(x, y)) return false;
+        for (int dy = -4; dy <= 4; dy++)
+            for (int dx = -4; dx <= 4; dx++)
+                if ((uint)(x + dx) < (uint)hm.Width && (uint)(y + dy) < (uint)hm.Height && hm.IsRamp(x + dx, y + dy)) return false;
+        return true;
     }
 
     // The local player's starting workers sent to work as a player would: the first half to the nearest gold mine, the

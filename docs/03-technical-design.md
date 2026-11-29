@@ -5501,8 +5501,11 @@ The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models,
   level. **Why not the brief's bound** ("a corner that differs from the centre by more than `MaxRampSlope` times its
   distance is read at the centre's height"): built first and measured, it flipped a machine 18-19 degrees in one frame
   where a corner crossed the bound beside a ramp's side wall (which grows from 0 m), and a corner crossing a low side wall
-  jumped by the wall's step; reading the near side never jumps (the near side's height at the crossing is where the corner
-  was when it reached the wall). The bound is not needed: a joined path is never steeper than the ramp it crosses.
+  jumped by the wall's step. Reading the near side does not jump as a corner crosses a wall (the near side's height at the
+  crossing is where the corner was when it reached the wall), **but it does jump where a corner's line from the centre
+  passes a wall cell's vertex** (the walk crosses the x edge or the y edge first, through a joined cell or a wall cell:
+  BUG-1956, QA measured 3-7 degrees in 1 cm). M6-VH11 eases the shown tilt over those pops; see "Implementation (M6-VH11)"
+  for the measured bound. The bound is not needed: a joined path is never steeper than the ramp it crosses.
 - **Tests.** New `game/tests/RigidSlopeTest` (headless, in the loop; the types are the manifest's `rigidModels`): (R) on
   the ramp holding the seed-1 map's first open ramp cell, facing along it, across it and at 45 degrees, every footprint
   corner on the ground (0.000 m; tolerance 0.05), tilted 21.8 degrees, the front 0.00 degrees off the sim facing, the node an
@@ -5540,6 +5543,83 @@ The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models,
   0.07 under the base. A machine's tilt costs 2.4 microseconds a frame (`RigidSlopeTest` (H)) and writes its model only when
   the tilt changes. The 1,000-figure row is far over the 16.7 ms line in this window for the base and the change alike (the
   base read 16.51 alone at M6-V33): where it stands alone is for QA's bench, run last and alone (rule 77).
+
+### Implementation (M6-VH11)
+
+The view's clean-up: a machine's tilt eased over the rule's pops (BUG-1956), the plane fitted to its wheels instead of its
+outline (BUG-1957), the kit builder's and the building scenes' small gaps (BUG-1952, BUG-1953) and an import self-check.
+No sim, `ViewApi`, data, save or replay format changed; no model binary changed.
+
+- **The slope rule, in plain words, as built.** A machine stands on its **contact points**, the lowest parts of its mesh:
+  `UnitModels` reads them once per model file from the drawn mesh (every vertex within `ContactBand` 2 cm of the lowest one,
+  the bottoms of the wheels; an axis they span less than `ContactLeastSpan` a quarter of the mesh on takes the mesh's
+  bounds on it) as a rectangle, `UnitModels.Contacts(type)` (Catapult x +-0.58 m, z -0.69..0.47; Ram x +-0.68, z
+  -0.23..1.01). No unit id, no per-type number. Each frame `GroundPlane` reads the ground under the rectangle's four corners
+  (as before, each `ReachedHeight` from the centre, so walls are read on the near side) and fits the plane through them.
+  Over a crest that plane passes under the ground between the wheels: it is raised by `CrestShare` (a half) of the most the
+  ground stands over it at the rectangle's centre and edge middles, so the wheels float and the middle sinks by the same
+  amount (a hollow is left alone: lowering the plane would sink the wheels). The parts beyond the wheels (its **overhang
+  points**: in each of the eight directions round the rectangle, near and far, the lowest vertex, repeated across the
+  rectangle's width there; a part higher than `OverhangSlope` times its distance out is dropped as one that can't dip) must
+  not dip into a slope the wheels have not reached (a ramp's foot): the plane is raised clear of the deepest. The tilt never
+  leans past the steepest ground the map draws (`SteepestGround`, measured once per map). With no ramp cell within reach
+  of any point read (`RampDistance`, a per-map table) the plane is level at once, exactly, with no reading.
+- **The shown tilt is eased** (`UnitViews.EaseTilt`): per slot the drawn up (in the world, so a turn on a ramp never lags) turns
+  toward the rule's plane by at most `TiltEaseDegrees` (72 degrees a second of game time: 1.2 degrees a 60 Hz frame at game
+  speed 1) and its lift by `TiltEaseLift` (2 m a second), together; once within reach it is the rule's plane exactly. The
+  time is the game's own clock (tick + alpha since the last `Sync`), so nothing moves while paused, between two syncs of the
+  same moment, or on a stopped replay, and Fast eases faster. It is the rule's plane at once on the first frame a unit is
+  shown in its slot (spawned, out of the fog, a reused slot, a new `Bind` after a load: the slot remembers the unit
+  generation it eased) and on a `Sync` with no frame time (a test's placement). Once it has reached the plane and the
+  machine stands still, the plane is not read again. Drawing state only: picking, bars, marks and the ring read the sim.
+- **Measured** (`QaM6V34Test`, `TiltEaseTest`). Shown tilt, driven at the data speed with 1 / 60 s frames every 15 degrees
+  through every ramp of the seed-1 map at five offsets and across each: **at most 1.20 degrees a frame at game speed 1**
+  (Catapult 1,002,622 frames, Ram 917,505), 1.80 at the setup's fastest (1.5x); the shown up lags the rule's plane by at
+  most 24.5 degrees (right after a pop of the rule, for at most a third of a second). BUG-1956's four worst points driven
+  through by the real view: 1.20, 0.00, 1.20, 0.00 degrees a frame (the base: 7.37, 6.40, 8.43, 3.04). **The rule itself
+  still pops** (it is not continuous where a corner's line passes a wall cell's vertex): of the 3,542,789 1 cm steps of the
+  still-picture drive, 2,419 (Catapult) and 2,843 (Ram) change it by a degree or more, the largest 4.47 / 10.34 degrees
+  (the base: 1,132 / 2,230, largest 5.51 / 7.06; the smaller rectangle and the overhang's readings meet more vertices).
+  Sinking over the (S) sweep (every mesh vertex against the joined ground): **deepest 0.048 m Catapult, 0.092 m Ram** (was
+  0.243 / 0.393), no placement more than 0.025 m deeper than M6-V34 drew it, floating at most 0.098 / 0.114 m (was 0.137 /
+  0.152); within 1 m of a ramp's middle the contact points are within 0.018 m of the ground. `RigidModelTest` (B)'s forged
+  scale-1.5 Ram: feet 0.0000 m (was -0.3142).
+- **Cost.** A moving machine near a ramp reads its four corners, five crest points and its overhang points (12 Catapult, 9
+  Ram): `RigidSlopeTest` (H) 15.8 microseconds a call in the Debug build turning on a ramp (M6-V34's four corners: 4.3 in the
+  same build), 0 bytes; a machine standing still once settled, or with no ramp in reach, reads nothing.
+- **Bench** (rules 61 / 77; 1600 x 900, `ModelShots --bench 30 --vsync off`, full-crowd frames, ms). At the task's start
+  (01:00-01:04, before any edit, the base; **not quiet**: another track's `testhost` and six `dotnet` ran): 400 figures 7.74,
+  + 60 building models 7.89, 400 capsules 0.99, with 20 Catapults and 20 Rams on flat ground 7.00, + 40 machines on ramps
+  7.95, 1,000 figures 19.16 (the flat-ground pair did not exist yet). At the end, **a quiet window** (03:19-03:36, nothing else
+  running, checked before each run), ABBA against a clone of the base (`93e88b22` with this task's `ModelShots` for the new
+  flag):
+
+  | Row | Base (A1, A2) | This change (B1, B2) |
+  | --- | --- | --- |
+  | 400 figures | 6.58, 6.36 (6.47) | 6.44, 6.35 (6.40) |
+  | 400 figures + 40 machines on ramps (`--bench-ramp 40`, 40 tilted) | 6.45, 6.47 (6.46) | 6.34, 6.46 (6.40) |
+  | 400 figures + 40 machines on flat ground (`--bench-flat 40`, new) | 6.45, 6.52 (6.49) | 6.41, 6.42 (6.42) |
+  | 400 capsules (`--placeholder-art`) | 0.82, 0.83 | 0.83, 0.82 |
+  | 400 figures + 60 building models, zoom 60 | 6.50, 6.54 (6.52) | 6.44, 6.49 (6.47) |
+  | 400 figures with 20 Catapults and 20 Rams on flat ground (`--bench-rigid 40`) | 5.98, 5.99 | 5.99, 5.99 |
+  | 1,000 figures (`--per-side 500`) | 16.47, 16.44 (16.46) | 16.48, 16.43 (16.46) |
+
+  The 400-figure row is 0.07 under the base, the ramp row 0.06 under (machines standing still read nothing once settled);
+  the 1,000-figure row is under the 16.7 ms line, alone, for both.
+- **Tests.** New `TiltEaseTest` (in the loop): (W) settled within 0.5 s (0.317 s from a 20.6-degree gap) then 0 changes in 5
+  s; (Q) paused 30 frames and a sync of the same moment move nothing; (N) the first shown frame is the rule's plane when
+  spawned, out of the fog, in a reused slot and after a load; (L) flat ground exact, also 1 s after driving off a ramp; (E)
+  plateau edge and cliff foot exact; (V) no flip; (A) 40 machines on ramps moving and turning, 120 syncs, 0 bytes; (C) a
+  forged three-wheeled rigid model built in the test (its `PackedScene` placed in the resource cache under a model path, a
+  forged data copy pointing the first rigid type at it) gets its own contact rectangle with no code change and stands on
+  its wheels. `QaM6V34Test` (J) and (S) moved from KNOWN to checks (plus the four worst points), `RigidSlopeTest` (R) and
+  `QaM6V33Test` (G) re-stated to the contact points (the same 0.05 m tolerances), (H)'s
+  cost to the full rule. `ModelShots --bench-flat N` stands N machines on flat ground (the ramp row's pair).
+- **Tooling.** `build_building.py` `check_kit` names the entry and the part for a part that is not an object and a role that
+  is not one name, and says a `colours` of the wrong kind is that (BUG-1952). `TeblorBuildingsTest`, `QaM6VH9Test` and
+  `MalazanBuildingsTest` fail a type drawn as its box by name and run on (BUG-1953). `tools/import-assets.ps1` reads back
+  every `.import` it wrote after the Godot import (`Test-Imports`; `-CheckOnly` alone): missing, a stub, an imported file not
+  there or a lost setting is a FAIL line naming it and exit 1 (`tools/art/test-import-check.ps1`).
 
 ## Vision, detection, fog
 

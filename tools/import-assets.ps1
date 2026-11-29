@@ -12,7 +12,7 @@
 # tools/art/build_building.py --unit), imported like a building model (no animations, its atlas extracted beside it); the
 # summary prints its size in meters as kitted (a unit is never fitted).
 #
-# Usage: powershell -File tools/import-assets.ps1 [-SourceRoot <dir>] [-Blender <blender.exe>] [-Only <model, building or rigid model id>|library] [-NoGodot]
+# Usage: powershell -File tools/import-assets.ps1 [-SourceRoot <dir>] [-Blender <blender.exe>] [-Only <model, building or rigid model id>|library] [-NoGodot] [-CheckOnly]
 #   Blender: -Blender, else $env:BLENDER (process, then user), else C:\Program Files\Blender Foundation\Blender 5.2\blender.exe.
 #   Sources: -SourceRoot, else <repo>/asset-sources, else (in a git worktree) the main checkout's asset-sources.
 #   Godot import: $env:GODOT (process, then user); without it the Blender outputs are written and the import is left to you.
@@ -24,11 +24,16 @@
 #   the library .glb: imported as an AnimationLibrary, every clip looping (root motion is off: in-place sources).
 # Exit 0 on success; 1 when a build or import fails (M6-VH10: a Godot import that exits non-zero or is killed fails too;
 # tools/art/test-import-exit.ps1 proves it with stand-in exes); 2 when Blender, the manifest or the sources are missing.
+# M6-VH11: after the Godot import, every .import the run wrote is read back (Test-Imports): missing, a stub Godot never
+# filled in or one cut short, an imported file it names that is not there, or a setting written into it that is gone, is a
+# FAIL line naming the file and exit 1, before PASS. -CheckOnly runs that check alone on the files as they are (no Blender,
+# no sources, no Godot; prints IMPORT ASSETS CHECK PASS); tools/art/test-import-check.ps1 proves both ways.
 param(
     [string]$SourceRoot = '',
     [string]$Blender = '',
     [string]$Only = '',
-    [switch]$NoGodot
+    [switch]$NoGodot,
+    [switch]$CheckOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,14 +45,14 @@ $buildingBuilder = Join-Path $PSScriptRoot 'art\build_building.py'
 if (-not $Blender) { $Blender = $env:BLENDER }
 if (-not $Blender) { $Blender = [Environment]::GetEnvironmentVariable('BLENDER', 'User') }
 if (-not $Blender) { $Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' }
-if (-not (Test-Path -LiteralPath $Blender -PathType Leaf)) {
+if (-not $CheckOnly -and -not (Test-Path -LiteralPath $Blender -PathType Leaf)) {
     Write-Host "FAIL: Blender not found at '$Blender' (install Blender 5.2, or set `$env:BLENDER / -Blender to blender.exe)"
     exit 2
 }
 if (-not (Test-Path -LiteralPath $manifestPath)) { Write-Host "FAIL: no manifest at $manifestPath"; exit 2 }
 $m = Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json
 
-if (-not $SourceRoot) {
+if (-not $SourceRoot -and -not $CheckOnly) {
     $SourceRoot = Join-Path $root $m.sourceRoot
     # asset-sources/ is gitignored, so a git worktree (the studio's) has none: use the main checkout's.
     if (-not (Test-Path -LiteralPath $SourceRoot)) {
@@ -58,12 +63,12 @@ if (-not $SourceRoot) {
         }
     }
 }
-if (-not (Test-Path -LiteralPath $SourceRoot)) { Write-Host "FAIL: sources not found at '$SourceRoot' (pass -SourceRoot)"; exit 2 }
+if (-not $CheckOnly -and -not (Test-Path -LiteralPath $SourceRoot)) { Write-Host "FAIL: sources not found at '$SourceRoot' (pass -SourceRoot)"; exit 2 }
 Write-Host "blender: $Blender"
 Write-Host "sources: $SourceRoot"
 
 # Every pack's licence is read at import time: a pack whose licence file is gone or no longer says CC0 stops the run.
-foreach ($rel in $m.licences) {
+foreach ($rel in @(if (-not $CheckOnly) { $m.licences })) {
     $file = Join-Path $SourceRoot $rel
     if (-not (Test-Path -LiteralPath $file)) { Write-Host "FAIL: licence file missing: $rel"; exit 2 }
     $line = Get-Content -LiteralPath $file | Where-Object { $_ -match 'CC0' } | Select-Object -First 1
@@ -92,9 +97,15 @@ function Invoke-Build([string]$what, [string[]]$extra, [string]$script = $builde
     return ($result.Substring(7) | ConvertFrom-Json)
 }
 
+# M6-VH11: every .import this run writes (or, with -CheckOnly, would write), with the settings written into it; checked
+# after the Godot import by Test-Imports before the script may print PASS.
+$written = New-Object System.Collections.Generic.List[object]
+
 # Writes a minimal .import (importer, the uid Godot gave the file before, the given params); Godot fills in the rest.
 function Set-Import([string]$file, [string]$importer, [string]$type, [string[]]$params) {
     $import = "$file.import"
+    $written.Add([pscustomobject]@{ Import = $import; Params = $params })
+    if ($CheckOnly) { return }
     $uid = $null
     if (Test-Path -LiteralPath $import) {
         $hit = Select-String -LiteralPath $import -Pattern '^uid="([^"]+)"' | Select-Object -First 1
@@ -117,6 +128,7 @@ function Set-Import([string]$file, [string]$importer, [string]$type, [string[]]$
 function Set-ModelImport($r) {
     Set-Import (Join-Path $root $r.destination) 'scene' 'PackedScene' @(
         'animation/import=false', 'meshes/ensure_tangents=false', 'gltf/embedded_image_handling=1')
+    if ($CheckOnly) { return }
     $dir = Split-Path (Join-Path $root $r.destination) -Parent
     $keep = @($r.textures.PSObject.Properties | ForEach-Object { "$($r.id)_$($_.Name).png" })
     foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter "$($r.id)_*.png" -File)) {
@@ -129,10 +141,11 @@ function Set-ModelImport($r) {
 }
 
 $results = @()
+$verb = if ($CheckOnly) { 'checking' } else { 'building' }
 foreach ($model in $m.models) {
     if ($Only -and $Only -ne $model.id) { continue }
-    Write-Host "building $($model.id) ..."
-    $r = Invoke-Build $model.id @('--model', $model.id)
+    Write-Host "$verb $($model.id) ..."
+    $r = if ($CheckOnly) { [pscustomobject]@{ id = $model.id; destination = $model.destination } } else { Invoke-Build $model.id @('--model', $model.id) }
     $results += $r
     Set-ModelImport $r
 }
@@ -140,23 +153,23 @@ foreach ($model in $m.models) {
 $buildingResults = @()
 foreach ($b in @($m.buildings)) {
     if (-not $b -or ($Only -and $Only -ne $b.id)) { continue }
-    Write-Host "building $($b.id) ..."
-    $r = Invoke-Build $b.id @('--building', $b.id) $buildingBuilder
+    Write-Host "$verb $($b.id) ..."
+    $r = if ($CheckOnly) { [pscustomobject]@{ id = $b.id; destination = $b.destination } } else { Invoke-Build $b.id @('--building', $b.id) $buildingBuilder }
     $buildingResults += $r
     Set-ModelImport $r
 }
 # M6-V33: the rigid unit models (kit parts alone, by the building builder; their files are a building's).
 foreach ($u in @($m.rigidModels)) {
     if (-not $u -or ($Only -and $Only -ne $u.id)) { continue }
-    Write-Host "building $($u.id) (rigid unit model) ..."
-    $r = Invoke-Build $u.id @('--unit', $u.id) $buildingBuilder
+    Write-Host "$verb $($u.id) (rigid unit model) ..."
+    $r = if ($CheckOnly) { [pscustomobject]@{ id = $u.id; destination = $u.destination } } else { Invoke-Build $u.id @('--unit', $u.id) $buildingBuilder }
     $buildingResults += $r
     Set-ModelImport $r
 }
 $library = $null
 if (-not $Only -or $Only -eq 'library') {
-    Write-Host "building the animation library ..."
-    $library = Invoke-Build 'library' @('--library')
+    Write-Host "$verb the animation library ..."
+    if (-not $CheckOnly) { $library = Invoke-Build 'library' @('--library') }
     # Every clip loops: the builder names each glTF animation <name>_loop, which Godot's importer reads as the loop flag
     # and drops from the name (per-clip _subresources would write every default slice, a 400 KB .import).
     Set-Import (Join-Path $root $m.library.destination) 'animation_library' 'AnimationLibrary' @('animation/fps=30')
@@ -189,6 +202,48 @@ function Invoke-GodotImport {
         exit 1
     }
 }
+# M6-VH11: every .import this run wrote, read back after the Godot import: there, with the uid it keeps, the imported files
+# its dest_files names present under game/.godot/imported, and every setting written into it still in it. A missing file or
+# a stub (Godot never filled it in, or it was cut short) is a FAIL line naming it and exit 1, before any PASS.
+function Test-Imports {
+    $bad = 0
+    $seen = @{}
+    foreach ($w in $written) {
+        if ($seen.ContainsKey($w.Import)) { continue }
+        $seen[$w.Import] = $true
+        $rel = $w.Import.Substring($root.Length + 1).Replace('\', '/')
+        $why = $null
+        if (-not (Test-Path -LiteralPath $w.Import -PathType Leaf)) { $why = 'is missing' }
+        else {
+            $text = [IO.File]::ReadAllText($w.Import)
+            $dest = [regex]::Match($text, '(?m)^dest_files=\[(.*)\]\s*$')
+            if ($text -notmatch '(?m)^uid="uid://[^"]+"') { $why = 'has no uid (a stub: cut short, or never imported)' }
+            elseif (-not $dest.Success) { $why = 'has no dest_files (a stub: Godot did not import it)' }
+            else {
+                foreach ($d in [regex]::Matches($dest.Groups[1].Value, '"res://([^"]+)"')) {
+                    if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $root 'game') $d.Groups[1].Value) -PathType Leaf)) { $why = "names res://$($d.Groups[1].Value), which is not there"; break }
+                }
+                if (-not $why) { foreach ($p in $w.Params) { if (-not $text.Contains("`n$p`n") -and -not $text.EndsWith("`n$p")) { $why = "lost the setting $p"; break } } }
+            }
+        }
+        if ($why) { Write-Host "FAIL: $rel $why"; $bad++ }
+    }
+    if ($bad -gt 0) { Write-Host "FAIL: $bad of $($seen.Count) .import file(s) not as written and imported"; exit 1 }
+    Write-Host "checked $($seen.Count) .import files: each there, imported, with its settings"
+}
+if ($CheckOnly) {
+    # The textures each model's import extracted beside it, with the settings the full run writes for them.
+    foreach ($r in @($results) + @($buildingResults)) {
+        $dir = Split-Path (Join-Path $root $r.destination) -Parent
+        foreach ($png in @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Filter '*.png' })) {
+            Set-Import $png.FullName 'texture' 'CompressedTexture2D' @('compress/mode=2', 'mipmaps/generate=true', 'detect_3d/compress_to=0', 'process/fix_alpha_border=false')
+        }
+    }
+    Test-Imports
+    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+    Write-Host "IMPORT ASSETS CHECK PASS"
+    exit 0
+}
 if ($NoGodot -or -not $godot -or -not (Test-Path -LiteralPath $godot)) {
     Write-Host "note: Godot import skipped; run: & `$env:GODOT --headless --path game --import, then this script again"
 } else {
@@ -218,6 +273,7 @@ if ($NoGodot -or -not $godot -or -not (Test-Path -LiteralPath $godot)) {
         }
     }
     Invoke-GodotImport
+    Test-Imports
 }
 
 # Summary: every generated file with its size, the triangles and textures of each model, the library's clips.

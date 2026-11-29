@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Rts.Sim.Data;
+using Rts.Sim.Map;
 
 namespace Rts.Game;
 
@@ -76,6 +77,9 @@ public sealed class UnitModels
     // model at scale 1 (m): the top lifts the overlays, the ground plan is the footprint a rigid model is tilted on.
     private readonly bool[] _rigid;
     private readonly Aabb[] _meshBounds;
+    // M6-VH11 (BUG-1957): per rigid type the ground plan of its contact points (its wheels' bottoms), scale 1.
+    private readonly Vector4[] _contacts;
+    private readonly Vector3[][] _overhang;
 
     /// <summary>Types with a model.</summary>
     public int ModelTypes { get; }
@@ -98,6 +102,9 @@ public sealed class UnitModels
         _oneShot = new float[n][];
         _rigid = new bool[n];
         _meshBounds = new Aabb[n];
+        _contacts = new Vector4[n];
+        _overhang = new Vector3[n][];
+        Array.Fill(_overhang, Array.Empty<Vector3>());
         Shader shader = _teamShader ??= GD.Load<Shader>(TeamShaderPath);
         var missing = new List<string>();
         for (int t = 0; t < n; t++)
@@ -106,10 +113,12 @@ public sealed class UnitModels
             _oneShot[t] = new float[ClipNames.Length];
             string path = PathFor(data.Units[t].Model);
             PackedScene? scene = Load(path, missing);
-            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out Aabb meshBounds)) continue;
+            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang)) continue;
             _scenes[t] = scene;
             _rigid[t] = rigid;
             _meshBounds[t] = meshBounds;
+            _contacts[t] = contacts;
+            _overhang[t] = overhang;
             if (!rigid) SkinnedTypes++;
             _clipMap[t] = clipMap;
             _meshPath[t] = meshPath;
@@ -216,6 +225,22 @@ public sealed class UnitModels
     /// for a capsule type.
     /// </summary>
     public Aabb MeshBounds(int type) => Has(type) ? _meshBounds[type] : default;
+
+    /// <summary>
+    /// A rigid type's contact rectangle (M6-VH11, BUG-1957) at scale 1: (min x, max x, min z, max z) in its model's frame, m, of
+    /// the vertices within <see cref="ContactBand"/> of its lowest (its wheels' bottoms), the points <see cref="UnitViews"/>
+    /// fits its slope plane to; zero for a skinned or capsule type.
+    /// </summary>
+    public Vector4 Contacts(int type) => IsRigid(type) ? _contacts[type] : default;
+
+    /// <summary>
+    /// A rigid type's overhang points (M6-VH11, BUG-1957) at scale 1, in its model's frame: beyond its contact rectangle, in each
+    /// of the eight directions round it and in the near and far half of the mesh's reach there, the lowest vertex (of those
+    /// within <see cref="ContactBand"/> of it, the farthest out); one ahead, behind or to a side is repeated across the
+    /// rectangle's width there (its two edges and middle). At most 32; empty for a skinned or capsule type. The shared
+    /// array; don't write it.
+    /// </summary>
+    public Vector3[] Overhang(int type) => IsRigid(type) ? _overhang[type] : Array.Empty<Vector3>();
 
     /// <summary>Milliseconds spent finding the types' highest bones since the program started (a test counter: the first Bind of a run samples, later ones read the cache).</summary>
     public static double TopBoneMs { get; private set; }
@@ -589,12 +614,14 @@ public sealed class UnitModels
     // The model's first mesh with a "team" surface: its path from the root, the surface, and the texture the team shader
     // shades; and its clip map (M6-V21): per Clip, the library clip its extras name, else the state's own name. M6-V33:
     // whether the scene has no skeleton (rigid), and that mesh's bounds in the model (through its parents' transforms).
-    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out Aabb meshBounds)
+    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang)
     {
         meshPath = new NodePath();
         surface = -1;
         texture = null;
         meshBounds = default;
+        contacts = default;
+        overhang = Array.Empty<Vector3>();
         Node probe = scene.Instantiate();
         rigid = probe.FindChildren("*", "Skeleton3D", true, false).Count == 0;
         Godot.Collections.Dictionary? extras = ReadExtras(probe);
@@ -614,6 +641,7 @@ public sealed class UnitModels
                 for (Node? x = n; x != null && x != probe; x = x.GetParent())
                     if (x is Node3D n3) toRoot = n3.Transform * toRoot;
                 meshBounds = toRoot * mesh.GetAabb();
+                if (rigid) contacts = ContactsOf(path, mesh, toRoot, meshBounds, out overhang);
                 break;
             }
             if (surface >= 0) break;
@@ -629,6 +657,119 @@ public sealed class UnitModels
     }
 
     private static readonly HashSet<string> NoTeamWarned = new();
+
+    /// <summary>
+    /// How far over a rigid model's lowest vertex (m, at scale 1) a vertex still counts as one of its contact points
+    /// (M6-VH11, BUG-1957): the bottoms of its wheels. A wheel's next ring of vertices is several centimetres up, so only the
+    /// parts that touch the ground are in.
+    /// </summary>
+    public const float ContactBand = 0.02f;
+
+    /// <summary>
+    /// The least share of the mesh's own length (or width) the contact points must span; under it that axis takes the mesh's
+    /// whole ground plan instead (M6-VH11: one low part, or a single axle, would give a plane with no base on that axis).
+    /// </summary>
+    public const float ContactLeastSpan = 0.25f;
+
+    /// <summary>
+    /// The steepest the ground can rise against a machine's plane under an overhanging part (rise a meter, M6-VH11): twice the
+    /// steepest ramp a map may have (<see cref="MapConstants.MaxRampSlope"/>, a machine tilted down one slope with a part over
+    /// one rising the other way) with a tenth more for the ramps' steeper drawn end cells (BUG-1958). A part higher than this
+    /// times its distance out from the contact rectangle can't dip and is not read.
+    /// </summary>
+    public const float OverhangSlope = 2.2f * MapConstants.MaxRampSlope;
+
+    // Adds `p` unless a point at the same ground position is there; then keeps the lower.
+    private static void AddOnce(List<Vector3> list, Vector3 p)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].X != p.X || list[i].Z != p.Z) continue;
+            if (p.Y < list[i].Y) list[i] = p;
+            return;
+        }
+        list.Add(p);
+    }
+
+    // Per model file, its contact rectangle and overhang points: read once per run (FindTeam runs at every Bind).
+    private static readonly Dictionary<string, (Vector4 Rect, Vector3[] Overhang)> ContactCache = new();
+
+    /// <summary>Contact rectangles read from a mesh since the program started (a test counter: one per rigid file per run).</summary>
+    public static int ContactReads { get; private set; }
+
+    // A rigid model's contact rectangle (M6-VH11, BUG-1957): the ground plan (min x, max x, min z, max z in the model's frame,
+    // m, scale 1) of its vertices within ContactBand of its lowest one, the parts it stands on (a machine's wheel bottoms);
+    // an axis they span less than ContactLeastSpan of the mesh on takes the mesh's bounds on it. And its overhang points:
+    // beyond the rectangle, in each of the eight directions round it (ahead, behind, the sides, the corners), the lowest
+    // vertex there (the parts that would dip into a slope the wheels have not reached). A general rule over the file's
+    // vertices, never a unit id or a per-type number.
+    private static Vector4 ContactsOf(string path, Mesh mesh, Transform3D toRoot, Aabb bounds, out Vector3[] overhang)
+    {
+        if (ContactCache.TryGetValue(path, out var known))
+        {
+            overhang = known.Overhang;
+            return known.Rect;
+        }
+        ContactReads++;
+        float lowest = float.MaxValue;
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                lowest = Math.Min(lowest, (toRoot * v).Y);
+        float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+            {
+                Vector3 p = toRoot * v;
+                if (p.Y > lowest + ContactBand) continue;
+                (x0, x1, z0, z1) = (Math.Min(x0, p.X), Math.Max(x1, p.X), Math.Min(z0, p.Z), Math.Max(z1, p.Z));
+            }
+        if (!(x1 - x0 >= ContactLeastSpan * bounds.Size.X)) (x0, x1) = (bounds.Position.X, bounds.End.X);
+        if (!(z1 - z0 >= ContactLeastSpan * bounds.Size.Z)) (z0, z1) = (bounds.Position.Z, bounds.End.Z);
+        var rect = new Vector4(x0, x1, z0, z1);
+        // Each of the eight regions round the rectangle split in two by the distance out from it (the near and the far half of
+        // the mesh's reach there): per part the lowest vertex, of those within ContactBand of it the farthest out.
+        float reachX = Math.Max(x0 - bounds.Position.X, bounds.End.X - x1), reachZ = Math.Max(z0 - bounds.Position.Z, bounds.End.Z - z1);
+        float reach = Math.Max(Math.Max(reachX, reachZ), 1e-6f);
+        var low = new Vector3[18];
+        var lowOut = new float[18];
+        var have = new bool[18];
+        for (int pass = 0; pass < 2; pass++)
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                {
+                    Vector3 p = toRoot * v;
+                    int ix = p.X < x0 ? 0 : p.X > x1 ? 2 : 1, iz = p.Z < z0 ? 0 : p.Z > z1 ? 2 : 1;
+                    if (ix == 1 && iz == 1) continue;
+                    float outward = Math.Max(Math.Max(x0 - p.X, p.X - x1), Math.Max(z0 - p.Z, p.Z - z1));
+                    int k = (iz * 3 + ix) * 2 + (outward > reach / 2f ? 1 : 0);
+                    if (pass == 0)
+                    {
+                        if (have[k] && p.Y >= low[k].Y) continue;
+                        (low[k], lowOut[k], have[k]) = (p, outward, true);
+                    }
+                    else if (p.Y <= low[k].Y + ContactBand && outward > lowOut[k])
+                        (low[k], lowOut[k]) = (new Vector3(p.X, low[k].Y, p.Z), outward);
+                }
+        // A part ahead, behind or to a side is sampled across the rectangle's whole width there (its two edges and its middle):
+        // a wheel's rim at one side may stand over a ramp the side's own sample is walled off from.
+        // A part higher over the ground than OverhangSlope times its distance out from the rectangle can never dip into it
+        // (no slope under it rises that fast against the plane) and is not read; the same point twice is read once.
+        var list = new List<Vector3>();
+        for (int k = 0; k < low.Length; k++)
+        {
+            if (!have[k]) continue;
+            int region = k / 2, ix = region % 3, iz = region / 3;
+            Vector3 p = low[k];
+            float dx = Math.Max(Math.Max(x0 - p.X, p.X - x1), 0f), dz = Math.Max(Math.Max(z0 - p.Z, p.Z - z1), 0f);
+            if (p.Y - lowest >= OverhangSlope * MathF.Sqrt(dx * dx + dz * dz)) continue;
+            if (ix == 1) foreach (float x in new[] { x0, (x0 + x1) / 2f, x1 }) AddOnce(list, new Vector3(x, p.Y, p.Z));
+            else if (iz == 1) foreach (float z in new[] { z0, (z0 + z1) / 2f, z1 }) AddOnce(list, new Vector3(p.X, p.Y, z));
+            else AddOnce(list, p);
+        }
+        overhang = list.ToArray();
+        ContactCache[path] = (rect, overhang);
+        return rect;
+    }
 
     /// <summary>The name of the glTF extras key that holds a model's clip map (M6-V21, tools/art/build_unit.py).</summary>
     public const string ClipMapKey = "clips";

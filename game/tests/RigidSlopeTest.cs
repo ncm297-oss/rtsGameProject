@@ -24,8 +24,8 @@ namespace Rts.Game.Tests;
 /// TEST PASS" or FAIL lines. The seed-1 map's ramp is the one holding its first open ramp cell (scanned as
 /// <c>QaM6V33Test</c> row (G) scans), the machine stood at the ramp's middle. Rows, per rigid type:
 /// <list type="bullet">
-/// <item>(R) on the ramp facing along it, across it and at 45 degrees: every footprint corner (the mesh's ground plan times the
-/// data scale) within 0.05 m of the ground under it; the front still along the sim facing; the slot's node (bars, marks,
+/// <item>(R) on the ramp facing along it, across it and at 45 degrees: every contact point (M6-VH11: the corners of its contact
+/// rectangle, the wheels' bottoms, <see cref="UnitModels.Contacts"/>; M6-V34 measured the mesh's ground plan) within 0.05 m of the ground under it; the front still along the sim facing; the slot's node (bars, marks,
 /// cargo) upright with a pure yaw; the hp bar at the ground + line + gap and the selection ring the sim radius, each level
 /// (windowed: their drawn instances).</item>
 /// <item>(E) at the plateau edge row (G) uses, its front over the drop, and (K) at the foot of a cliff facing it: level (no
@@ -290,8 +290,8 @@ public partial class RigidSlopeTest : Node
             float wantBar = ground + _units.OverlayLine(type) + CombatViews.BarGap * barScale;
             (float barY, bool barLevel, bool ringLevel) = DrawnOverlays(slot);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(R) {id} on the ramp facing {label} ({Mathf.RadToDeg(facing):F0} deg): footprint corners at most {over:F3} m over the ground and {under:F3} m under it; tilted {slopeDeg:F1} deg (slopes {tilt.X:F3} / {tilt.Y:F3}, lift {tilt.Z:F3}); heading {headingDeg:F2} deg off the facing; node upright {upright}; ring {rings.ShownRadius(0):F3} m; bar {(float.IsNaN(barY) ? "(headless)" : barY.ToString("F3", CultureInfo.InvariantCulture))} want {wantBar:F3}, bar level {barLevel}, ring level {ringLevel}"));
-            Check(over <= CornerTolerance && under <= CornerTolerance, $"(R) {id} facing {label}: a footprint corner {over:F3} m over / {under:F3} m under the ground, want within {CornerTolerance}");
+                $"(R) {id} on the ramp facing {label} ({Mathf.RadToDeg(facing):F0} deg): contact points at most {over:F3} m over the ground and {under:F3} m under it; tilted {slopeDeg:F1} deg (slopes {tilt.X:F3} / {tilt.Y:F3}, lift {tilt.Z:F3}); heading {headingDeg:F2} deg off the facing; node upright {upright}; ring {rings.ShownRadius(0):F3} m; bar {(float.IsNaN(barY) ? "(headless)" : barY.ToString("F3", CultureInfo.InvariantCulture))} want {wantBar:F3}, bar level {barLevel}, ring level {ringLevel}"));
+            Check(over <= CornerTolerance && under <= CornerTolerance, $"(R) {id} facing {label}: a contact point {over:F3} m over / {under:F3} m under the ground, want within {CornerTolerance}");
             Check(slopeDeg > 1f, $"(R) {id} facing {label}: drawn level ({slopeDeg:F2} deg) on a ramp");
             Check(headingDeg < 0.05f, $"(R) {id} facing {label}: its front is {headingDeg:F3} deg off the sim facing");
             Check(upright, $"(R) {id} facing {label}: the slot's node (bars, marks, cargo) is not an upright yaw: {view.Transform.Basis}");
@@ -302,14 +302,17 @@ public partial class RigidSlopeTest : Node
         Free(slot);
     }
 
-    // The highest and lowest of the model's four footprint corners against the ground under each (m; over >= 0, under >= 0).
+    // The highest and lowest of the model's four contact points (M6-VH11: the corners of its contact rectangle, the wheels'
+    // bottoms, at its lowest vertex; M6-V34 measured the outline's corners) against the ground under each (m; over >= 0,
+    // under >= 0).
     private (float Over, float Under) CornerGaps(int slot, int type)
     {
         Aabb box = _units.Models!.MeshBounds(type);
+        Vector4 rect = _units.Models.Contacts(type);
         Transform3D x = _units.ModelOf(slot)!.GlobalTransform;
         float over = 0f, under = 0f;
-        foreach (float cx in new[] { box.Position.X, box.End.X })
-            foreach (float cz in new[] { box.Position.Z, box.End.Z })
+        foreach (float cx in new[] { rect.X, rect.Y })
+            foreach (float cz in new[] { rect.Z, rect.W })
             {
                 Vector3 c = x * new Vector3(cx, box.Position.Y, cz);
                 float d = c.Y - TerrainHeight.At(W.Heightmap, c.X, c.Z);
@@ -372,14 +375,15 @@ public partial class RigidSlopeTest : Node
         }
     }
 
-    // As CornerGaps, for the two footprint corners on the machine's own (back) side of an edge ahead along `dir`.
+    // As CornerGaps, for the two contact points on the machine's own (back) side of an edge ahead along `dir`.
     private (float Over, float Under) InnerGaps(int slot, int type, NVector2 at, NVector2 dir)
     {
         Aabb box = _units.Models!.MeshBounds(type);
+        Vector4 rect = _units.Models.Contacts(type);
         Transform3D x = _units.ModelOf(slot)!.GlobalTransform;
         float over = 0f, under = 0f;
-        foreach (float cx in new[] { box.Position.X, box.End.X })
-            foreach (float cz in new[] { box.Position.Z, box.End.Z })
+        foreach (float cx in new[] { rect.X, rect.Y })
+            foreach (float cz in new[] { rect.Z, rect.W })
             {
                 Vector3 c = x * new Vector3(cx, box.Position.Y, cz);
                 if ((c.X - at.X) * dir.X + (c.Z - at.Y) * dir.Y > 0f) continue; // ahead: over the drop or in the wall
@@ -469,10 +473,8 @@ public partial class RigidSlopeTest : Node
             Place(machine, _rampMid, facing);
             _units.Sync(W, 1f);
             (over, under) = CornerGaps(machine, next);
-            Aabb box = _units.Models!.MeshBounds(next);
-            float s = _data.Units[next].Scale;
-            Vector3 want = UnitViews.GroundPlane(W.Heightmap, UnitViews.GroundPoint(W, machine, 1f), new Basis(Vector3.Up, UnitViews.Yaw(facing)),
-                new Vector4(box.Position.X * s, box.End.X * s, box.Position.Z * s, box.End.Z * s));
+            // M6-VH11: the rule's plane on its own contact points and overhang (UnitViews.RulePlane).
+            Vector3 want = _units.RulePlane(W.Heightmap, UnitViews.GroundPoint(W, machine, 1f), new Basis(Vector3.Up, UnitViews.Yaw(facing)), next);
             ownTilt = _units.ShownTilt(machine) == want && want != Vector3.Zero;
         }
         GD.Print(string.Create(CultureInfo.InvariantCulture,
@@ -523,22 +525,22 @@ public partial class RigidSlopeTest : Node
         Check(dropWorst == 0f && dropGround < plateau - 1f, $"(H) over the drop: {dropWorst} m off the plateau (ground down to {dropGround})");
         Check(worstStep < 0.01f && rawStep > 1f, $"(H) the reached ground jumps {worstStep} m in a 1 cm step (the ground {rawStep} m)");
 
-        // The per-frame cost and allocation of one machine's tilt (GroundPlane: four walks from the centre), on the ramp.
-        Aabb box = _units.Models!.MeshBounds(_rigid[0]);
-        var foot = new Vector4(box.Position.X, box.End.X, box.Position.Z, box.End.Z);
+        // The per-frame cost and allocation of one machine's tilt on the ramp (M6-VH11: the rule's plane on the contact points
+        // with the crest's and the overhang's readings, UnitViews.RulePlane, what Sync reads for a moving machine).
+        int costType = _rigid[0];
         var ground = new Vector3(_rampMid.X, TerrainHeight.At(hm, _rampMid.X, _rampMid.Y), _rampMid.Y);
         Vector3 sum = Vector3.Zero;
-        for (int k = 0; k < 1000; k++) sum += UnitViews.GroundPlane(hm, ground, new Basis(Vector3.Up, k * 0.01f), foot); // warm
+        for (int k = 0; k < 1000; k++) sum += _units.RulePlane(hm, ground, new Basis(Vector3.Up, k * 0.01f), costType); // warm
         var watch = new System.Diagnostics.Stopwatch(); // made before the count: the Stopwatch itself is 40 bytes
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         watch.Start();
         const int calls = 100_000;
-        for (int k = 0; k < calls; k++) sum += UnitViews.GroundPlane(hm, ground, new Basis(Vector3.Up, k * 0.001f), foot);
+        for (int k = 0; k < calls; k++) sum += _units.RulePlane(hm, ground, new Basis(Vector3.Up, k * 0.001f), costType);
         watch.Stop();
         long allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"(H) cost: {calls} GroundPlane calls on the ramp (turning) in {watch.Elapsed.TotalMilliseconds:F1} ms, {watch.Elapsed.TotalMilliseconds * 1000.0 / calls:F2} us a machine a frame, {allocated} bytes allocated (checksum {sum.Length():F0})"));
-        Check(allocated == 0, $"(H) GroundPlane allocated {allocated} bytes over {calls} calls");
+            $"(H) cost: {calls} RulePlane calls on the ramp (turning) in {watch.Elapsed.TotalMilliseconds:F1} ms, {watch.Elapsed.TotalMilliseconds * 1000.0 / calls:F2} us a machine a frame, {allocated} bytes allocated (checksum {sum.Length():F0})"));
+        Check(allocated == 0, $"(H) RulePlane allocated {allocated} bytes over {calls} calls");
     }
 
     // ---- (D) driving over the ramp ----

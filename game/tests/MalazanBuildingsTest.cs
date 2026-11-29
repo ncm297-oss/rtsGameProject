@@ -177,6 +177,9 @@ public partial class MalazanBuildingsTest : Node
             W.Units.Free(new EntityHandle(unit, W.Units.Generation[unit])); // staging between ticks
             _sim.Tick();
             _views.Sync(W);
+            // M6-VH11 (BUG-1953, BUG-1912's guard): a type drawn as its box (its file missing or an LFS pointer) has no model
+            // pixels and no drawn top: it fails here, once by name, and the scene goes on to its other types and rows.
+            if (!Check(_views.ModelOf(slot) != null, $"(P) {def.Key}: not drawn as its model, so no model pixels or bar over a drawn top")) continue;
             _camera.SetZoom(CameraLimits.DefaultZoom);
             _camera.SetFocus(c.X, c.Y);
             await Frames(2);
