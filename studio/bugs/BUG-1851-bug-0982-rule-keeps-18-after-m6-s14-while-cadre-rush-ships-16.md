@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (a balance claim on malazan.md and two pins no longer hold; no rule is broken) |
-| Status | open (re-measured by D40 on `bb17bf3b`: the rule picks 18, the file ships 16; one named allowance in the tests; recommendation for the owner on malazan.md; no data ships until a session where the match pins move, docs/01 2026-11-28 (b) (3)) |
+| Status | fixed (D42, 2026-11-29: the rule re-stated to read Normal and Hard together, docs/01 2026-11-28 (f) (4), picks 16, the shipped value; no data change) |
 | Found | 2026-11-26-1847, task M6-S14 (the pin move) |
 | System | data balance: Malazan `cadre_rush` `attack.minArmyPop`; tests `Content/AiOpeningPairsReportTests.Bug0982_*`, `QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*`, `QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*` |
-| Fixed by | |
+| Fixed by | D42: `Content/CadreRushRule` (the re-stated rule), `Content/D42CadreRushRuleReportTests` (both difficulties' tables), `Content/D42CadreRushRuleTests`; the three rows `Content/AiOpeningPairsReportTests.Bug0982_*`, `QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*`, `QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*` assert that the rule's pick is the shipped value; the allowance `Bug1851RuleAgainstFile` is gone |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~Bug0982"` (the two skipped rows: remove the Skip first).
@@ -43,3 +43,11 @@ this id (both handed to it, rule 68) and re-printed the table; `QA/Content/DH6Th
 - Recommendation (malazan.md, under the threshold table): keep 16 and re-state the rule's "no seed lost" test over the
   nine pairing seeds ("no more Malazan sides destroyed than at 18"), which picks 16 on today's tables (14 loses three).
   The alternative ships 18 / 1,332 and the description's "18" in a pin-move session.
+
+## Fix (D42, 2026-11-29)
+Measured on `93e88b22` at 18, 16 and 14 pop, Normal v Normal and Hard v Hard: Normal's two tables equal D40's; at Hard
+the pairings fall on the same seeds. The re-stated rule (malazan.md "The rule"): 16 passes (seed 8 waves at 7:02, Age II
+no later than at 18 on the three seeds, 5 Malazan sides destroyed over the 18 pairing matches against 4 at 18), so the
+shipped 16 stays; 14 fails (6 against 4). No Malazan byte changed (`git diff 93e88b22 -- game/data/factions/malazan` is
+empty). One reading question is left to the Producer (malazan.md D42 section, Question 1): read with Hard's threshold
+table too, seed 8 waves at no threshold at Hard (18 included), and the rule falls to "else 18".

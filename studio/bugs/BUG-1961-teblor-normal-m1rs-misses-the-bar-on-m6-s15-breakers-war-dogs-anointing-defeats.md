@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (a balance bar from docs/01 2026-11-24 ACCEPT (3)(c) is not met; no rule is broken) |
-| Status | open (for a data session where the match pins move; D40 shipped no data, docs/01 2026-11-28 (b) (3)) |
+| Status | fixed (D42, 2026-11-29: Normal ships Nc, which meets every Normal figure on the full row) |
 | Found | 2026-11-28-0327, task D40 (BUG-1853's re-measure) |
 | System | data balance: Teblor `standard` opening, `buildOrder` (M1RS, Normal's list); the computer player (sim M6-S14 / M6-S15) |
-| Fixed by | |
+| Fixed by | D42: `game/data/factions/teblor/ai.json` `buildOrder` = Nc (M1RS with the expand step at 8:45, the Breakers Hall and the Shamans' Circle at 9:30, the Bloodwood Carver at 10:30); `Content/D42TeblorPlanSearchReportTests`, `Content/D42TeblorFixtureTests`, teblor.md "The unit mix, third search (D42)" |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~D38ShippedOrdersReportTests"` (Stress; `D38_DIFFS=Normal`
@@ -26,3 +26,11 @@ the same Normal figures, so M6-S14 moved them; M6-S15 did not.
 ## Notes
 Not traced. teblor.md "Questions for the Producer (D40)" 1 recommends searching once after the sim's next computer-player
 task, Normal's Breaker first (the largest shortfall).
+
+## Fix (D42, 2026-11-29)
+Searched on `93e88b22` (the computer player of the sim's M6-S16). With the expansion due at 8:00, M1RS paid it in 37 of
+64 matches and the Breakers Hall, due at 9:00 beside the cheaper Shamans' Circle, lost the bank (Breakers 2). Nc moves
+the expand step to 8:45, the Breakers Hall and the Circle to 9:30 and the Carver to 10:30 (no step moved in the file, no
+switch changed): Normal 7 / 19 / 22 / 19 / 37 / 42 / 19 on the full 64 seats, every figure met (the 2nd Longhouse one
+seat above its bar of 18). Five other candidates also met the bar (Na, Nb, Nh, Nch, Nc615); Nc has every figure but the
+2nd Longhouse at least two seats inside the bar. Shipped as `buildOrder` (`Fixtures/teblor_standard_d42_normal.json`).

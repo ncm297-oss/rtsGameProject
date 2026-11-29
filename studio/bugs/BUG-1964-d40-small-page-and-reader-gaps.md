@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (item 1: D42, 2026-11-29; item 2: not a bug, docs/01 2026-11-28 (c) (5); item 3: D41) |
 | Found | 2026-11-28-0327, task D40 (QA) |
 | System | docs (teblor.md, docs/03), test tooling (`Content/UnitLimitText`) |
-| Fixed by | item 3: D41 (2026-11-28-1607, page only); item 2: not a bug (docs/01 2026-11-28 (c) (5)); item 1: D42 |
+| Fixed by | item 3: D41 (2026-11-28-1607, page only); item 2: not a bug (docs/01 2026-11-28 (c) (5)); item 1: D42 (teblor.md "What moved", Hard: "Five to seven seats fewer") |
 
 ## Repro
 1. teblor.md "The unit mix, re-measured (BUG-1853, D40, 2026-11-28)", "What moved": "**Hard.** One to seven seats fewer
@@ -38,3 +38,7 @@ As in Repro.
   and the reader reads none with no unit name or on the War-dog, 7 on the Hound of Shadow).
 - Also seen, pre-existing (not D40): `QA/Content/DH6ThresholdQaTests` prints a Whirlwind defeat as "defeated 0:00"
   (`Sec(IsDefeated ? 0 : -1)`), which reads as a time; a print-only quirk.
+
+## Fix, item 1 (D42, 2026-11-29)
+teblor.md "The unit mix, re-measured (BUG-1853, D40)", "What moved": the Hard bullet reads "Five to seven seats fewer on
+every unit figure and on the Anointing", with a note that D42 corrected it.

@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (the recommendation the owner is asked to decide on rests on one of the two difficulties that play `cadre_rush`; no rule or criterion is broken) |
-| Status | open |
+| Status | fixed (D42, 2026-11-29: both tables measured on Hard; the rule re-stated on Normal and Hard together picks 16) |
 | Found | 2026-11-28-0327, task D40 (QA, rule 75) |
 | System | data balance: Malazan `cadre_rush` `attack.minArmyPop`; malazan.md "What 16 and 18 cost on the `cadre_rush` pairings" |
-| Fixed by | |
+| Fixed by | D42: malazan.md "The Fast Age II wave size on Normal and Hard (BUG-1851, BUG-1963, D42, 2026-11-29)"; `Content/D42CadreRushRuleReportTests` |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~D40CadreRushHardPairsQaStressTests"` (Stress, about 50 s
@@ -38,3 +38,8 @@ On Hard (head a1aa8ae9, the game and sim files of `6db9701e`):
 - Normal's table on the page is right (QA re-ran it cell for cell on a clean clone); the gap is the second difficulty.
 - The re-stated rule would need to say which difficulty (or both) it reads before the owner adopts it.
 - Full Hard rows are in the QA report `studio/qa/2026-11-28-0327-D40.md`.
+
+## Fix (D42, 2026-11-29)
+D42 measured the threshold table and the nine pairing seeds at Hard v Hard on `93e88b22` (pinned on malazan.md). At
+Hard, 16 loses one more Malazan side than 18 (`holy_war` seed 27, 18:06), as QA found; read together with Normal (5
+against 4 over 18 matches) that is the one side in eighteen the re-stated rule allows, so 16 stays.
