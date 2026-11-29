@@ -47,6 +47,8 @@ namespace Rts.Game.Tests;
 /// M6-V33: the bench's crowd is the skinned figure types only (a model file with a skeleton), so its mix is the one before
 /// the rigid Catapult; <c>--bench-rigid N</c> puts N rigid model units (the types whose file has no skeleton, in turn) among
 /// the crowd in place of figures, spread evenly over both sides.
+/// M6-V34: <c>--bench-ramp N</c> also stands N rigid model units (the rigid types in turn) on the map's ramp cells, held out of
+/// the fight, so each frame tilts N machines to the slope (<see cref="UnitViews.GroundPlane"/>).
 /// </remarks>
 public partial class ModelShots : Node
 {
@@ -175,6 +177,12 @@ public partial class ModelShots : Node
                 Spawn(p, type, c + new NVector2(side * (14f + (k / columns) * 1.3f), (k % columns - columns / 2) * 1.3f));
             }
         if (rigidCount > 0) GD.Print($"bench: {rigidPlaced} rigid model units ({string.Join(' ', Array.ConvertAll(rigid, t => data.Units[t].Key))}) among the {2 * perSide}");
+        // M6-V34: --bench-ramp N stands N rigid model units (the rigid types in turn, the two sides in turn) on the map's ramp
+        // cells, one a cell in map order, held there, so each frame tilts N machines to the slope; they stay out of the fight.
+        int rampCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-ramp") ?? "0", CultureInfo.InvariantCulture);
+        var held = new System.Collections.Generic.HashSet<int>();
+        if (rampCount > 0 && rigid.Length > 0) await PlaceRampMachines(data, rigid, rampCount, held);
+        bool IsHeld(int slot) => held.Contains(slot);
         // M6-V26: the bench's buildings round the crowds, on the ground the bench camera shows.
         int buildings = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-buildings") ?? "0", CultureInfo.InvariantCulture);
         float benchZoom = float.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-zoom") ?? CameraLimits.DefaultZoom.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
@@ -193,6 +201,7 @@ public partial class ModelShots : Node
         {
             if (!u.Alive[i]) continue;
             alive++;
+            if (IsHeld(i)) continue;
             _sim.Enqueue(Command.AttackMove(u.Owner[i], new EntityHandle(i, u.Generation[i]), c + new NVector2(u.Owner[i] == 0 ? 30f : -30f, 0f)));
         }
         _camera.SetZoom(benchZoom);
@@ -254,6 +263,40 @@ public partial class ModelShots : Node
         GD.Print($"bench: crowd animation (M6-VH7) last frame: {_views.Crowd.AdvancedLastFrame} of {_views.Crowd.EligibleLastFrame} shown players advanced ({CrowdAnimator.FullRateCount} nearest every frame, the rest 1 frame in {CrowdAnimator.StaggerFrames})");
         GD.Print($"bench: unit views {_views.NodeCount} slot nodes, {_views.ModelNodeCount} model instances, team materials {_views.Models?.TeamMaterialCount ?? 0}");
         if (buildings > 0) PrintBenchBuildings(data); // at the end: the buildings the fight razed are gone
+    }
+
+    // M6-V34: `count` rigid units on the map's ramp cells (one a cell, passable, in map order), the types and sides in turn,
+    // each held (it never leaves the ramp); prints how many are drawn tilted after a frame.
+    private async Task PlaceRampMachines(GameData data, int[] rigid, int count, System.Collections.Generic.HashSet<int> held)
+    {
+        World w = _sim.World;
+        UnitStore u = w.Units;
+        Rts.Sim.Map.NavGrid g = w.NavGrid;
+        // The crowd's spawns land first, so only the machines placed here are held.
+        long at = _sim.TickNumber;
+        while (_sim.TickNumber < at + 2) await Frames(1);
+        var before = new bool[u.Capacity];
+        for (int i = 0; i < u.Capacity; i++) before[i] = u.Alive[i];
+        int placed = 0;
+        for (int y = 2; y < g.Height - 2 && placed < count; y++)
+            for (int x = 2; x < g.Width - 2 && placed < count; x++)
+            {
+                if (!w.Heightmap.IsRamp(x, y) || !g.IsPassable(x, y)) continue;
+                Spawn(placed % 2, rigid[placed % rigid.Length], g.CellCenter(x, y));
+                placed++;
+            }
+        at = _sim.TickNumber;
+        while (_sim.TickNumber < at + 2) await Frames(1);
+        for (int i = 0; i < u.Capacity; i++)
+        {
+            if (!u.Alive[i] || before[i]) continue;
+            held.Add(i);
+            _sim.Enqueue(Command.HoldPosition(u.Owner[i], new EntityHandle(i, u.Generation[i])));
+        }
+        await Frames(2);
+        int tilted = 0;
+        foreach (int i in held) if (_views.ShownTilt(i) != Vector3.Zero) tilted++;
+        GD.Print($"bench: {held.Count} rigid model units standing on ramp cells ({placed} placed), {tilted} drawn tilted");
     }
 
     // The local player's starting workers sent to work as a player would: the first half to the nearest gold mine, the

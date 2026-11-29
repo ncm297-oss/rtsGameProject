@@ -3,6 +3,7 @@ using Godot;
 using Rts.Sim;
 using Rts.Sim.Data;
 using Rts.Sim.Entities;
+using Rts.Sim.Map;
 using Rts.Sim.ViewApi;
 
 namespace Rts.Game;
@@ -44,6 +45,13 @@ namespace Rts.Game;
 /// as that model with no <see cref="AnimationPlayer"/>: it stands, moves and turns with the slot's node (the same
 /// interpolated position and facing as a figure) and plays no clip in any state; its overlay line is the drawn mesh's top
 /// (<see cref="RigidOverlayLine"/>). Everything else (team material, flash, fog, death, slot reuse) is a figure's.
+/// Slopes (M6-V34, BUG-1955): each frame a shown rigid model is pitched and rolled to the ground under the four corners of its
+/// footprint (its mesh's ground plan times the data scale, turned by its drawn facing, at its drawn position:
+/// <see cref="GroundPlane"/>), about its own origin and lifted to that plane; a corner beyond a wall (a cliff, a ramp's side)
+/// reads the ground on the centre's side of it (<see cref="ReachedHeight"/>), so a cliff edge never tips it. Only the model
+/// child is tilted: the slot's node (bars, marks, cargo marker) keeps its upright yaw, the ring and the pick keep the sim's
+/// point and radius, figures and capsules are never tilted, and a slot's next model starts upright. The model is written only
+/// when its tilt changed (on flat ground never).
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -140,6 +148,12 @@ public partial class UnitViews : Node3D
     // clip); such a slot is put on the same seek list as a caster (its time in _castAt).
     private float[] _shotLength = Array.Empty<float>();
     private float[] _shotRelease = Array.Empty<float>();
+    // M6-V34 (BUG-1955): per type whether its model is tilted to the ground (a rigid model) and its footprint, the mesh's
+    // ground plan times the data scale (min x, max x, min z, max z in the model's frame, m); per slot the tilt its model shows
+    // (the plane's slopes along the model's x and z and its height over the centre's ground; all 0: the upright base).
+    private bool[] _tilts = Array.Empty<bool>();
+    private Vector4[] _footprint = Array.Empty<Vector4>();
+    private Vector3[] _shownTilt = Array.Empty<Vector3>();
 
     /// <summary>The models of the last <see cref="Bind"/>, or null when <see cref="UseModels"/> was off.</summary>
     public UnitModels? Models => _models;
@@ -280,6 +294,17 @@ public partial class UnitViews : Node3D
         _crowd = new CrowdAnimator(unitCapacity);
         _shotLength = new float[unitCapacity];
         _shotRelease = new float[unitCapacity];
+        _shownTilt = new Vector3[unitCapacity];
+        _tilts = new bool[data.Units.Length];
+        _footprint = new Vector4[data.Units.Length];
+        for (int t = 0; t < _tilts.Length && _models != null; t++)
+        {
+            if (!_models.IsRigid(t)) continue;
+            Aabb box = _models.MeshBounds(t);
+            float s = data.Units[t].Scale;
+            _footprint[t] = new Vector4(box.Position.X * s, box.End.X * s, box.Position.Z * s, box.End.Z * s);
+            _tilts[t] = box.Size.X > 0f && box.Size.Z > 0f && float.IsFinite(box.Size.X) && float.IsFinite(box.Size.Z);
+        }
         _overlayLine = new float[data.Units.Length];
         for (int t = 0; t < _overlayLine.Length; t++)
             _overlayLine[t] = _models?.IsRigid(t) == true
@@ -501,7 +526,10 @@ public partial class UnitViews : Node3D
             }
             Vector3 ground = GroundPoint(world, i, alpha);
             float facing = BlendFacing(u.PrevFacing[i], u.Facing[i], alpha);
-            view.Transform = new Transform3D(new Basis(Vector3.Up, Yaw(facing)), ground + new Vector3(0f, _halfHeight[type], 0f));
+            var yaw = new Basis(Vector3.Up, Yaw(facing));
+            view.Transform = new Transform3D(yaw, ground + new Vector3(0f, _halfHeight[type], 0f));
+            // M6-V34 (BUG-1955): a rigid model lies on the ground under its footprint; its node (bars, ring, pick) stays level.
+            if (_tilts[type] && _model[i] is Node3D rigid) Tilt(i, type, rigid, world.Heightmap, ground, yaw);
 
             UnitState tint = TintStateFor(u.State[i]);
             bool lit = Flash.IsLit(i);
@@ -706,7 +734,106 @@ public partial class UnitViews : Node3D
         // base figure, the size comes from the data alone).
         float s = _modelScale[type];
         _model[slot]!.Transform = new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), new Vector3(0f, -_halfHeight[type], 0f));
+        // M6-V34: the model starts upright; a rigid one is tilted by Sync's next lines (a figure that reuses the slot never is).
+        _shownTilt[slot] = Vector3.Zero;
     }
+
+    /// <summary>
+    /// The plane a rigid model lies on (M6-V34, BUG-1955), in its node's frame: the ground heights under the four corners of
+    /// <paramref name="footprint"/> (min x, max x, min z, max z in the model's frame, m, at the data scale), turned by
+    /// <paramref name="yaw"/> about <paramref name="ground"/> (the centre's ground point, <see cref="TerrainHeight.At"/>);
+    /// returns (slope along the model's x, slope along its z, the plane's height over <paramref name="ground"/> at the centre),
+    /// the least-squares plane through the four (it passes through all four on one ramp). A cliff never tips it: each corner is
+    /// read as <see cref="ReachedHeight"/> from the centre, so a corner beyond a wall (a cliff, a ramp's side wall: the disc
+    /// sampler's rule, BUG-0223 / 0224) reads the ground on the centre's side of that wall, where the wall begins; over a
+    /// plateau's drop or against a cliff's foot that is the centre's own level, so the machine stays level. On flat ground
+    /// exactly (0, 0, 0). Allocation-free.
+    /// </summary>
+    public static Vector3 GroundPlane(Heightmap map, Vector3 ground, Basis yaw, Vector4 footprint)
+    {
+        float x0 = footprint.X, x1 = footprint.Y, z0 = footprint.Z, z1 = footprint.W;
+        float h00 = CornerRise(map, ground, yaw, x0, z0), h10 = CornerRise(map, ground, yaw, x1, z0);
+        float h01 = CornerRise(map, ground, yaw, x0, z1), h11 = CornerRise(map, ground, yaw, x1, z1);
+        if (h00 == 0f && h10 == 0f && h01 == 0f && h11 == 0f) return Vector3.Zero;
+        float b = (h10 + h11 - h00 - h01) / (2f * (x1 - x0));
+        float c = (h01 + h11 - h00 - h10) / (2f * (z1 - z0));
+        float mean = (h00 + h10 + h01 + h11) / 4f;
+        return new Vector3(b, c, mean - b * (x0 + x1) / 2f - c * (z0 + z1) / 2f);
+    }
+
+    // The ground's rise over the centre's under the footprint corner (x, z) of the model's frame, as reached from the centre.
+    private static float CornerRise(Heightmap map, Vector3 ground, Basis yaw, float x, float z)
+    {
+        Vector3 off = yaw.X * x + yaw.Z * z;
+        return ReachedHeight(map, ground.X, ground.Z, ground.X + off.X, ground.Z + off.Z) - ground.Y;
+    }
+
+    /// <summary>
+    /// The ground height (m) under sim point (<paramref name="x1"/>, <paramref name="y1"/>) as reached over the drawn surface
+    /// from (<paramref name="x0"/>, <paramref name="y0"/>) in a straight line (M6-V34): <see cref="TerrainHeight.At"/> there when
+    /// the surface is joined all the way, else the height on the near side of the first wall the line meets, at the point it
+    /// meets it. A wall is <c>TerrainHeight.MaxUnder</c>'s (BUG-0223 / 0224): a cell edge where the two cells' surfaces don't
+    /// meet. Drawn surfaces that join meet exactly (<see cref="TerrainHeight.CellCorners"/>), and the two cells are compared on
+    /// the edge's own coordinate, so any step is a wall and no tolerance is needed; as a corner crosses a wall its reading
+    /// does not jump (the near side's height at the crossing is where it was). Points off the map are clamped onto it, as
+    /// <see cref="TerrainHeight.At"/> does. Allocation-free.
+    /// </summary>
+    public static float ReachedHeight(Heightmap map, float x0, float y0, float x1, float y1)
+    {
+        const float cs = MapConstants.CellSize;
+        int ix = ClampCell(x0 / cs, map.Width), iy = ClampCell(y0 / cs, map.Height);
+        int tx = ClampCell(x1 / cs, map.Width), ty = ClampCell(y1 / cs, map.Height);
+        float dx = x1 - x0, dy = y1 - y0;
+        int sx = Math.Sign(tx - ix), sy = Math.Sign(ty - iy);
+        // Each step moves one cell toward the target, so the guard is never reached on a finite segment.
+        for (int guard = Math.Abs(tx - ix) + Math.Abs(ty - iy); guard > 0 && (ix != tx || iy != ty); guard--)
+        {
+            float px = ix != tx && dx != 0f ? ((sx > 0 ? ix + 1 : ix) * cs - x0) / dx : float.PositiveInfinity;
+            float py = iy != ty && dy != 0f ? ((sy > 0 ? iy + 1 : iy) * cs - y0) / dy : float.PositiveInfinity;
+            if (float.IsPositiveInfinity(px) && float.IsPositiveInfinity(py)) break; // clamped off the map
+            int nx = ix, ny = iy;
+            float ex, ey;
+            // The crossing on the edge's own coordinate (an exact multiple of the cell size), so both cells read it exactly.
+            if (px <= py) { ex = (sx > 0 ? ix + 1 : ix) * cs; ey = y0 + dy * px; nx = ix + sx; }
+            else { ey = (sy > 0 ? iy + 1 : iy) * cs; ex = x0 + dx * py; ny = iy + sy; }
+            float here = TerrainHeight.InCell(map, ix, iy, ex, ey);
+            if (here != TerrainHeight.InCell(map, nx, ny, ex, ey)) return here;
+            ix = nx;
+            iy = ny;
+        }
+        return TerrainHeight.InCell(map, ix, iy, x1, y1);
+    }
+
+    // TerrainHeight's cell clamp: in float before the cast (an out-of-range cast is int.MinValue); NaN lands on cell 0.
+    private static int ClampCell(float f, int size) => f >= 0f ? (int)MathF.Min(f, size - 1) : 0;
+
+    /// <summary>
+    /// The rotation (M6-V34) that lays a model's upright frame on a plane rising <paramref name="slopeX"/> per meter along its
+    /// x and <paramref name="slopeZ"/> along its z: its up the plane's normal, its forward (-Z) kept in the vertical plane of
+    /// its heading, so the tilt never turns where it points. Identity for (0, 0).
+    /// </summary>
+    public static Basis TiltBasis(float slopeX, float slopeZ)
+    {
+        var up = new Vector3(-slopeX, 1f, -slopeZ).Normalized();
+        var back = new Vector3(0f, slopeZ, 1f).Normalized();
+        return new Basis(up.Cross(back).Normalized(), up, back);
+    }
+
+    // Lays slot `slot`'s rigid model on the ground under its footprint (GroundPlane), turned about its own origin (the ground
+    // point under its centre) and lifted to the plane's height there. Writes the model only when its tilt changed, so a
+    // machine on flat ground keeps the base transform SetType gave it.
+    private void Tilt(int slot, int type, Node3D model, Heightmap map, Vector3 ground, Basis yaw)
+    {
+        Vector3 plane = GroundPlane(map, ground, yaw, _footprint[type]);
+        if (plane == _shownTilt[slot]) return;
+        _shownTilt[slot] = plane;
+        float s = _modelScale[type];
+        Basis basis = plane.X == 0f && plane.Y == 0f ? Basis.Identity : TiltBasis(plane.X, plane.Y);
+        model.Transform = new Transform3D(basis.Scaled(new Vector3(s, s, s)), new Vector3(0f, plane.Z - _halfHeight[type], 0f));
+    }
+
+    /// <summary>Slot <paramref name="slot"/>'s shown tilt (M6-V34): <see cref="GroundPlane"/>'s slopes and lift as last drawn; zero while upright.</summary>
+    public Vector3 ShownTilt(int slot) => (uint)slot < (uint)_shownTilt.Length ? _shownTilt[slot] : Vector3.Zero;
 
     /// <summary>The clip a model shows for slot <paramref name="slot"/>'s sim state (M6-V20): standing, moving, attacking, a worker's three states, and casting (M6-V23; played as idle by a type whose library lacks the cast clip).</summary>
     public static UnitModels.Clip ClipFor(World world, int slot)

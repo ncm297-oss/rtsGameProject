@@ -147,12 +147,21 @@ public class HuntCutResumeTests
         Assert.NotEqual(c.Leg, ai.Board.HuntSweep);
     }
 
-    /// <summary>A fresh sighting (the raiders, last seen within <c>ai.huntMemory</c>) still comes first; the marks and the pass are kept for the sweep after it.</summary>
+    /// <summary>
+    /// A fresh sighting (the raiders, last seen within <c>ai.huntMemory</c>) still comes first; the marks and the pass are kept
+    /// for the sweep after it. M6-S16 B (re-staged, BUG-1932): the raiders stand inside the defend radius, which a hunting
+    /// seat no longer takes as its sighting, and on the base they were recorded at the cut's think, while the hunt was still
+    /// on; so the row lets one think pass after the cut with the raiders still standing (the seat no longer hunting records
+    /// them, as before) before they go.
+    /// </summary>
     [Fact]
     public void AFreshSighting_StillComesFirst_TheMarksKept()
     {
         Cut c = ToTheCut();
         AiPlayer ai = c.Sim.AiOf(0)!;
+        NextThink(c.Sim);
+        Assert.False(ai.Board.Hunting);
+        Assert.Equal(c.Sim.TickNumber - 1, ai.Board.EnemyUnitTick);
         ToTheNextHunt(c, forgetSighting: false);
         Assert.Equal(-1, ai.Board.HuntSweep);
         Assert.True(MilitaryManager.Resumes(ai));

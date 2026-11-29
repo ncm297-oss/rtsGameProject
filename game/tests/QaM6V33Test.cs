@@ -34,8 +34,10 @@ namespace Rts.Game.Tests;
 /// <item>(P) pause and speed: frames at rate 0, 1 and 2: the machine never gains a player, its pose is unchanged while paused.</item>
 /// <item>(L) save and load mid-match: a moving machine saved at tick 40 and loaded into a fresh simulation and fresh views is
 /// drawn as the same rigid model at the same place and yaw as the uninterrupted run, 60 ticks on.</item>
-/// <item>(G) ground: on a ramp and on a plateau edge, how far the drawn wheels sit over or under the ground (the model is level;
-/// measured and printed, no threshold); windowed with <c>-- --shots &lt;dir&gt;</c> it saves both.</item>
+/// <item>(G) ground: on a ramp and on a plateau edge, how far the footprint's corners sit over or under the ground. M6-V34
+/// (BUG-1955 fixed): re-stated from a printed known bug (the level model, the Catapult's wheels as literals) to a check: within
+/// 0.05 m on the ramp (tilted), 0.00 at the edge (level; a corner over the drop is the cliff rule's, counted apart); windowed
+/// with <c>-- --shots &lt;dir&gt;</c> it saves both.</item>
 /// </list>
 /// </remarks>
 public partial class QaM6V33Test : Node
@@ -232,7 +234,9 @@ public partial class QaM6V33Test : Node
         int alive = 0;
         foreach (int m in machines) if (U.Alive[m]) alive++;
         GD.Print($"(K) {id}: 40 machines among {n - 40} figures, 300 ticks x 2 frames: machine-frames moving {moving}, attacking {attacking}; {barsOnMachines} machine bars drawn; {alive} machines alive; {bad} slot problems, {crowdBad} crowd count problems");
-        Check(moving > 0 && attacking > 0, $"(K) {id}: the machines were never seen moving ({moving}) and attacking ({attacking})");
+        // M6-V34: a machine whose attack takes buildings only (the Battering Ram) has nothing to attack in this crowd.
+        bool attacksUnits = _data.Units[rigid].Attack.Targets != AttackTargets.Buildings;
+        Check(moving > 0 && (attacking > 0 || !attacksUnits), $"(K) {id}: the machines were never seen moving ({moving}) and attacking ({attacking})");
         Check(bad == 0 && crowdBad == 0, $"(K) {id}: {bad} slot problems, {crowdBad} crowd count problems");
         await EndMatch();
     }
@@ -304,12 +308,12 @@ public partial class QaM6V33Test : Node
         for (int i = 0; i < 6; i++) _sim.Tick();
         int players = 0, localMoves = 0, pausedMoves = 0;
         _units.Sync(W, 0.5f, 0f);
-        Transform3D local = _units.ModelOf(machine)!.Transform;
+        float s = _data.Units[rigid].Scale, half = UnitViews.DrawnHeight(_data.Units[rigid]) / 2f;
         foreach (float rate in new[] { 0f, 1f, 2f })
         {
             _units.Sync(W, 0.5f, 0f);
             await Frames(1);
-            Transform3D last = _units.ViewOf(machine)!.GlobalTransform;
+            Transform3D last = _units.ViewOf(machine)!.GlobalTransform, lastLocal = _units.ModelOf(machine)!.Transform;
             for (int f = 0; f < 10; f++)
             {
                 if (rate > 0f && f % 3 == 0) _sim.Tick();
@@ -318,12 +322,16 @@ public partial class QaM6V33Test : Node
                 await Frames(1);
                 Node3D m = _units.ModelOf(machine)!;
                 if (_units.AnimatorOf(machine) != null || m.FindChildren("*", "AnimationPlayer", true, false).Count != 0) players++;
-                // Nothing on a rigid model moves against its slot's node, at any rate.
-                if (!m.Transform.IsEqualApprox(local)) localMoves++;
-                // Paused: the slot's node holds still frame to frame (the Match's own sync reads the same alpha).
+                // Nothing on a rigid model moves against its slot's node but its lie on the ground (M6-V34: the path east
+                // crosses a ramp's lip, where the model tilts), at any rate.
+                Vector3 tilt = _units.ShownTilt(machine);
+                Basis lie = tilt.X == 0f && tilt.Y == 0f ? Basis.Identity : UnitViews.TiltBasis(tilt.X, tilt.Y);
+                if (!m.Transform.IsEqualApprox(new Transform3D(lie.Scaled(new Vector3(s, s, s)), new Vector3(0f, tilt.Z - half, 0f)))) localMoves++;
+                // Paused: the slot's node and the model's lie hold still frame to frame (the Match's own sync reads the same alpha).
                 Transform3D now = _units.ViewOf(machine)!.GlobalTransform;
-                if (rate == 0f && !now.IsEqualApprox(last)) pausedMoves++;
+                if (rate == 0f && (!now.IsEqualApprox(last) || !m.Transform.IsEqualApprox(lastLocal))) pausedMoves++;
                 last = now;
+                lastLocal = m.Transform;
             }
         }
         GD.Print($"(P) {id}: rates 0 / 1 / 2, 10 frames each: {players} frames with a player on the machine, {localMoves} with its model moved against its node, {pausedMoves} paused frames where its node moved");
@@ -423,17 +431,32 @@ public partial class QaM6V33Test : Node
             for (int i = 0; i < 80 && (U.State[m] == UnitState.Moving || i < 3); i++) _sim.Tick();
             _units.Sync(W, 1f);
             Node3D model = _units.ModelOf(m)!;
+            // M6-V34 (BUG-1955 fixed): re-stated from a printed known bug to a check. The points are the footprint's four
+            // corners (the mesh's ground plan, where its wheels stand; was the Catapult's four wheel bottoms as literals). A
+            // corner whose ground is farther from the centre's than a ramp gives (over the plateau's drop) is the cliff
+            // rule's: the machine is level there, so it is counted apart, not measured.
             float worstUnder = 0f, worstOver = 0f;
-            foreach (Vector3 wheel in new[] { new Vector3(-0.53f, 0f, -0.58f), new Vector3(0.53f, 0f, -0.58f), new Vector3(-0.53f, 0f, 0.58f), new Vector3(0.53f, 0f, 0.58f) })
-            {
-                Vector3 w = model.GlobalTransform * wheel;
-                float d = w.Y - TerrainHeight.At(hm, w.X, w.Z);
-                worstOver = Math.Max(worstOver, d);
-                worstUnder = Math.Min(worstUnder, d);
-            }
+            int overDrop = 0;
+            Aabb box = _units.Models!.MeshBounds(rigid);
+            float centre = UnitViews.GroundPoint(W, m, 1f).Y;
+            foreach (float cx in new[] { box.Position.X, box.End.X })
+                foreach (float cz in new[] { box.Position.Z, box.End.Z })
+                {
+                    Vector3 w = model.GlobalTransform * new Vector3(cx, box.Position.Y, cz);
+                    float ground = TerrainHeight.At(hm, w.X, w.Z);
+                    Vector3 off = w - _units.ViewOf(m)!.GlobalPosition;
+                    if (Math.Abs(ground - centre) > MathF.Sqrt(off.X * off.X + off.Z * off.Z) * MapConstants.MaxRampSlope) { overDrop++; continue; }
+                    float d = w.Y - ground;
+                    worstOver = Math.Max(worstOver, d);
+                    worstUnder = Math.Min(worstUnder, d);
+                }
             NVector2 at = U.Position[m];
+            Vector3 tilt = _units.ShownTilt(m);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(G) {id} on a {label} at ({at.X:F1}, {at.Y:F1}) facing {Mathf.RadToDeg(U.Facing[m]):F0} deg: its wheels' bottoms are at most {worstOver:F2} m over the ground and {-worstUnder:F2} m under it"));
+                $"(G) {id} on a {label} at ({at.X:F1}, {at.Y:F1}) facing {Mathf.RadToDeg(U.Facing[m]):F0} deg: its footprint corners are at most {worstOver:F2} m over the ground and {-worstUnder:F2} m under it ({overDrop} over a drop, not measured); tilt slopes {tilt.X:F3} / {tilt.Y:F3}"));
+            Check(worstOver <= 0.05f && -worstUnder <= 0.05f, $"(G) {id} on a {label}: footprint corners {worstOver:F3} m over / {-worstUnder:F3} m under the ground, want within 0.05");
+            if (label == "edge") Check(worstOver < 0.005f && -worstUnder < 0.005f, $"(G) {id} at the plateau edge: corners {worstOver:F3} / {-worstUnder:F3}, want the level 0.00 of the base");
+            if (label == "ramp") Check(tilt != Vector3.Zero, $"(G) {id} on the ramp: drawn level");
             if (_shots != null)
             {
                 _camera.SetZoom(CameraLimits.MinZoom);

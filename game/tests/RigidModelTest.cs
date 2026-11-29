@@ -17,7 +17,8 @@ using NVector2 = System.Numerics.Vector2;
 namespace Rts.Game.Tests;
 
 /// <summary>
-/// M6-V33: a unit model with no skeleton (the Malazan Catapult, built by the import tooling from kit parts) is drawn rigid:
+/// M6-V33: a unit model with no skeleton (the Malazan Catapult and, since M6-V34, the Whirlwind Battering Ram, built by the
+/// import tooling from kit parts) is drawn rigid:
 /// no animation player and no clip in any state, its front along the sim's facing, its team surface in the player colour, its
 /// bars over the drawn mesh's top, and fog, stealth, death and slot reuse as for a figure.
 /// </summary>
@@ -26,28 +27,32 @@ namespace Rts.Game.Tests;
 /// TEST PASS" or FAIL lines. The types are the manifest's <c>rigidModels</c> entries (no unit id literal). Rows:
 /// <list type="bullet">
 /// <item>(W) each is drawn as its model, rigid (no skeleton), with no animation library; every <c>models</c> entry is a skinned type.</item>
-/// <item>(S) its size at scale 1 read from the mesh: the longest ground extent 1.5-2.3 m, height 1.0-2.5 m, triangles at most the
-/// largest figure's; the origin on the ground under the plan's centre.</item>
-/// <item>(C) standing, moving and attacking (real sim states, a target in range) its slot has no animation player and shows no clip,
-/// and the crowd schedule never counts it.</item>
-/// <item>(F) ordered east, then north: at rest its front (the model's -Z) is within 5 degrees of the sim's facing, and the drawn
-/// bucket (its kit role tile) is behind its centre; while it turns, at alphas 0, 0.5 and 1, its node's yaw is
+/// <item>(S) its size at scale 1 read from the mesh (M6-V34: 2.0-2.8 m long, at most 1.8 m wide, 1.0-2.2 m tall), triangles at
+/// most its manifest entry's <c>maxTriangles</c> and the largest figure's; the origin on the ground under the plan's centre.</item>
+/// <item>(C) standing, moving and attacking (real sim states, a target in range; M6-V34: an enemy building for a machine whose
+/// attack takes buildings only) its slot has no animation player and shows no clip, and the crowd schedule never counts it.</item>
+/// <item>(F) ordered east, then north: at rest its front (the model's -Z) is within 5 degrees of the sim's facing, and the kit
+/// roles that mark its ends (<c>FacingMarks</c>: a bucket behind its centre, an iron head ahead) are where they belong; while it
+/// turns, at alphas 0, 0.5 and 1, its node's yaw is
 /// <see cref="UnitViews.Yaw"/> of <see cref="UnitViews.BlendFacing"/> (a figure's interpolation; a Heavy Infantry given the same
 /// orders is checked by the same rule).</item>
 /// <item>(T) for each player colour the setup offers (<see cref="UiText.ColourCount"/>), its team material draws a team texel in
 /// that colour's hue (the shader's rule on the atlas, as <c>BuildingModelTest</c>'s pixel rows), every other texel the same in
-/// every colour; two players' machines side by side carry different team materials.</item>
+/// every colour; two players' machines side by side carry different team materials; M6-V34 measures (printed) each colour's
+/// team texel against the machine's nearest other tile and names the two faintest.</item>
 /// <item>(B) a hurt one's hp bar sits at the drawn mesh's top times the data scale plus <see cref="CombatViews.BarGap"/> (times the
-/// zoom's bar scale) over the ground, at scale 1 and at a forged scale 1.5 (the model scaled uniformly, feet on the ground); its
-/// selection ring keeps the sim radius.</item>
+/// zoom's bar scale) over the ground, at scale 1 and at a forged scale 1.5 (the model scaled uniformly, its origin on the
+/// ground plane <see cref="UnitViews.GroundPlane"/> gives: the start block's edge meets a ramp's lip, M6-V34); its selection
+/// ring keeps the sim radius.</item>
 /// <item>(V) fog: an enemy one out of sight is hidden and shown when seen, as a figure beside it; stealth (a forged
 /// <c>stillStealth</c> on both): hidden as the figure is; death: hidden on the first sync after the tick its death event is
 /// raised; slot reuse rigid, skinned, capsule, rigid: no stale mesh, material, model or player.</item>
 /// <item>(X) models off, the file missing and a Git LFS pointer in its place: its capsule (the loop reads the log for ERROR).</item>
 /// </list>
-/// Windowed with <c>-- --shots &lt;dir&gt;</c> it saves <c>m6v33-&lt;id&gt;-colours-&lt;a&gt;-&lt;b&gt;-40m</c> / <c>-20m</c> (four players'
-/// machines, each beside its faction's line unit, the faction's siege works behind) and <c>m6v33-&lt;id&gt;-attack-20m</c> /
-/// <c>-40m</c> (one attacking toward the camera: its firing side).
+/// Windowed with <c>-- --shots &lt;dir&gt;</c> it saves <c>m6v34-&lt;id&gt;-colours-&lt;a&gt;-&lt;b&gt;-40m</c> / <c>-20m</c> (four players'
+/// machines, each beside its faction's line unit, the faction's siege works behind), <c>m6v34-&lt;id&gt;-40m</c> (beside the other
+/// rigid types, two soldiers and its siege works) and <c>m6v34-&lt;id&gt;-attack-20m</c> / <c>-40m</c> (one attacking toward the
+/// camera: its firing side). The slopes are <c>RigidSlopeTest</c>'s.
 /// </remarks>
 public partial class RigidModelTest : Node
 {
@@ -132,6 +137,14 @@ public partial class RigidModelTest : Node
         return list.ToArray();
     }
 
+    // Type `type`'s rigidModels entry in the manifest, or null.
+    private JsonNode? EntryOf(int type)
+    {
+        foreach (JsonNode? e in _manifest["rigidModels"]?.AsArray() ?? new JsonArray())
+            if ((string?)e?["id"] == _data.Units[type].Key) return e;
+        return null;
+    }
+
     // ---- (W) which types, (S) the size ----
 
     private void WhichRows()
@@ -173,12 +186,15 @@ public partial class RigidModelTest : Node
             AddChild(root);
             Aabb box = Bounds(mesh, root);
             int tris = Triangles(mesh.Mesh);
-            float ground = Math.Max(box.Size.X, box.Size.Z), height = box.Size.Y;
+            // M6-V34: a machine is longer (z, front to back) than wide: 2.0-2.8 m long, at most 1.8 m wide and 2.2 m tall at
+            // scale 1, and within its manifest entry's maxTriangles (was: the longest side 1.5-2.3 m, 1.0-2.5 m tall).
+            float length = box.Size.Z, width = box.Size.X, height = box.Size.Y;
+            int maxTris = (int?)EntryOf(t)?["maxTriangles"] ?? 0;
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(S) {id}: {box.Size.X:F3} x {box.Size.Z:F3} m on the ground (longest {ground:F3}), {height:F3} m tall, {tris} triangles (the largest figure, {largestId}, {largest}); plan centre ({box.GetCenter().X:F3}, {box.GetCenter().Z:F3}), base {box.Position.Y:F3}; data radius {_data.Units[t].Radius}, scale {_data.Units[t].Scale}"));
-            Check(ground >= 1.5f && ground <= 2.3f, $"(S) {id}: longest ground extent {ground:F3} m, want 1.5-2.3 m");
-            Check(height >= 1.0f && height <= 2.5f, $"(S) {id}: {height:F3} m tall, want 1.0-2.5 m");
-            Check(tris > 0 && tris <= largest, $"(S) {id}: {tris} triangles, the largest figure has {largest}");
+                $"(S) {id}: {width:F3} m wide x {length:F3} m long on the ground, {height:F3} m tall, {tris} triangles (its maxTriangles {maxTris}; the largest figure, {largestId}, {largest}); plan centre ({box.GetCenter().X:F3}, {box.GetCenter().Z:F3}), base {box.Position.Y:F3}; data radius {_data.Units[t].Radius}, scale {_data.Units[t].Scale}"));
+            Check(length >= 2.0f && length <= 2.8f && width <= 1.8f && width < length, $"(S) {id}: {width:F3} m wide x {length:F3} m long, want 2.0-2.8 m long and at most 1.8 m wide");
+            Check(height >= 1.0f && height <= 2.2f, $"(S) {id}: {height:F3} m tall, want 1.0-2.2 m");
+            Check(tris > 0 && tris <= largest && tris <= maxTris, $"(S) {id}: {tris} triangles, its maxTriangles {maxTris}, the largest figure has {largest}");
             Check(Math.Abs(box.Position.Y) < 1e-3f && Math.Abs(box.GetCenter().X) < 1e-3f && Math.Abs(box.GetCenter().Z) < 1e-3f,
                 $"(S) {id}: base {box.Position.Y} m, plan centre ({box.GetCenter().X}, {box.GetCenter().Z}); want the origin on the ground under the centre");
             Check(Math.Abs(models.MeshTop(t) - box.End.Y) < 1e-3f, $"(S) {id}: MeshTop {models.MeshTop(t)} m, the mesh reaches {box.End.Y} m");
@@ -219,14 +235,17 @@ public partial class RigidModelTest : Node
         StartMatch(_data, "--players", "2", "--no-fog");
         NVector2 o = StartLayout.Block(W.NavGrid, 1, west: true, 1f)[0];
         int slot = SpawnUnit(0, type, o);
-        // A target in range (past the minimum) and in the machine's sight (an unseen one can't be ordered on).
+        // A target in range (past the minimum) and in the machine's sight (an unseen one can't be ordered on). M6-V34: a machine
+        // whose attack takes buildings only (the data's attack.targets) is given an enemy building in sight; it drives to it.
+        bool buildingsOnly = _data.Units[type].Attack.Targets == AttackTargets.Buildings;
         float range = Math.Min(_data.Units[type].Attack.MinRange + 4f, Math.Min(_data.Units[type].Attack.Range, _data.Units[type].Sight) - 4f);
-        int target = SpawnUnit(1, line, o + new NVector2(0f, range));
+        int target = buildingsOnly ? SpawnBuilding(1, BuildingOf(BuildingSlot.TownHall, _data.Units[line].Faction), o + new NVector2(0f, 8f)) : SpawnUnit(1, line, o + new NVector2(0f, range));
         int beside = SpawnUnit(0, line, o + new NVector2(-4f, 0f));
         if (!Check(slot >= 0 && target >= 0 && beside >= 0, $"(C) {id}: a spawn failed ({slot}, {target}, {beside})")) { await EndMatch(); return; }
         // Both figures hold their ground (the target would walk to the machine, the one beside it to the target).
-        _sim.Enqueue(Command.HoldPosition(1, Handle(target)));
+        if (!buildingsOnly) _sim.Enqueue(Command.HoldPosition(1, Handle(target)));
         _sim.Enqueue(Command.HoldPosition(0, Handle(beside)));
+        EntityHandle targetHandle = buildingsOnly ? new EntityHandle(target, W.Buildings.Generation[target]) : Handle(target);
         var seen = new HashSet<UnitState>();
         _units.Sync(W, 1f);
         Rows(slot, id, seen);
@@ -235,9 +254,12 @@ public partial class RigidModelTest : Node
         _units.Sync(W, 0.5f);
         Rows(slot, id, seen);
         for (int i = 0; i < 400 && U.State[slot] == UnitState.Moving; i++) _sim.Tick();
-        _sim.Enqueue(Command.Attack(0, Handle(slot), Handle(target), false));
+        _sim.Enqueue(Command.Attack(0, Handle(slot), targetHandle, buildingsOnly));
         for (int i = 0; i < 400 && U.State[slot] != UnitState.Attacking; i++) _sim.Tick();
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"(C) {id}: ordered to attack a target {NVector2.Distance(U.Position[slot], U.Position[target]):F1} m away (alive {U.Alive[target]}): {U.State[slot]}"));
+        if (buildingsOnly)
+            GD.Print($"(C) {id}: ordered to attack an enemy {_data.Buildings[W.Buildings.TypeId[target]].Key} (its attack takes buildings only; alive {W.Buildings.IsAlive(targetHandle)}): {U.State[slot]}");
+        else
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"(C) {id}: ordered to attack a target {NVector2.Distance(U.Position[slot], U.Position[target]):F1} m away (alive {U.Alive[target]}): {U.State[slot]}"));
         _units.Sync(W, 1f);
         Rows(slot, id, seen);
         // A few frames of the crowd schedule: the figure beside it is advanced, the machine never counted.
@@ -309,14 +331,24 @@ public partial class RigidModelTest : Node
             front.Y = 0f;
             float deg = Mathf.RadToDeg(front.Normalized().AngleTo(sim));
             float stepDeg = Mathf.RadToDeg(new Vector3(step.X, 0f, step.Y).Normalized().AngleTo(sim));
-            // The drawn machine's own back: its bucket's vertices (the kit role) lie behind its centre along the facing.
-            float bucket = BucketAlong(model, _units.ModelMeshOf(slot)!, type, sim);
+            // The drawn machine's own ends: a kit role that marks its back (the Catapult's bucket) lies behind its centre along
+            // the facing, one that marks its front (the Battering Ram's iron head) ahead of it (M6-V34: FacingMarks).
+            var marks = new List<string>();
+            int found = 0;
+            foreach ((string role, float sign) in FacingMarks)
+            {
+                float along = RoleAlong(model, _units.ModelMeshOf(slot)!, type, sim, role);
+                if (float.IsNaN(along)) continue;
+                found++;
+                marks.Add(string.Create(CultureInfo.InvariantCulture, $"its {role} {along:F2} m along the facing from its centre"));
+                Check(along * sign > 0.2f, $"(F) {id} {label}: its {role} is {along:F2} m along the facing, want {(sign > 0 ? "ahead of" : "behind")} the centre (the front leads)");
+            }
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(F) {id} ordered {label}: at rest the model's front is {deg:F2} deg from the sim facing ({Mathf.RadToDeg(facing):F1} deg; the order's direction {stepDeg:F1} deg off it), its bucket {bucket:F2} m along the facing from its centre; state {U.State[slot]}"));
+                $"(F) {id} ordered {label}: at rest the model's front is {deg:F2} deg from the sim facing ({Mathf.RadToDeg(facing):F1} deg; the order's direction {stepDeg:F1} deg off it), {string.Join(", ", marks)}; state {U.State[slot]}"));
             Check(U.State[slot] != UnitState.Moving && U.PrevFacing[slot] == U.Facing[slot], $"(F) {id} {label}: not at rest ({U.State[slot]})");
             Check(deg <= 5f, $"(F) {id} {label}: the model's front is {deg:F2} deg from the sim's facing, want within 5");
             Check(stepDeg <= 30f, $"(F) {id} {label}: the sim facing is {stepDeg:F1} deg from the order's direction");
-            Check(bucket < -0.2f, $"(F) {id} {label}: its bucket is {bucket:F2} m along the facing, want behind the centre (the front leads)");
+            Check(found > 0, $"(F) {id} {label}: none of the kit roles that mark a machine's front or back ({string.Join(", ", Array.ConvertAll(FacingMarks, m => m.Role))}) is on its atlas");
         }
         GD.Print($"(F) {id}: {turns} turning ticks seen, {mismatched} drawn yaws off the figures' interpolation (machine and figure, alphas 0 / 0.5 / 1)");
         Check(turns > 0, $"(F) {id}: never seen turning");
@@ -324,8 +356,12 @@ public partial class RigidModelTest : Node
         await EndMatch();
     }
 
-    // The mean of the mesh's vertices on the atlas tile named "bucket" (the kit's role), relative to the model's origin, along `dir`; NaN without it.
-    private float BucketAlong(Node3D model, MeshInstance3D mesh, int type, Vector3 dir)
+    // M6-V34: kit roles (tools/asset-manifest.json rigidModels) that mark which end of a machine is which: +1 a role at its
+    // front, -1 at its back. A role name, not a unit id: each machine is checked by whichever of them its atlas holds.
+    private static readonly (string Role, float Sign)[] FacingMarks = { ("bucket", -1f), ("head", 1f) };
+
+    // The mean of the mesh's vertices on the atlas tile named `role` (the kit's role), relative to the model's origin, along `dir`; NaN without it.
+    private float RoleAlong(Node3D model, MeshInstance3D mesh, int type, Vector3 dir, string role)
     {
         UnitModels.Atlas? atlas = _units.Models!.AtlasOf(type);
         if (atlas == null) return float.NaN;
@@ -336,7 +372,7 @@ public partial class RigidModelTest : Node
         int n = 0;
         for (int i = 0; i < verts.Length && i < uvs.Length; i++)
         {
-            if (atlas.TileAt(uvs[i]) != "bucket") continue;
+            if (atlas.TileAt(uvs[i]) != role) continue;
             sum += mesh.GlobalTransform * verts[i];
             n++;
         }
@@ -374,6 +410,7 @@ public partial class RigidModelTest : Node
         probe.Free();
         Check(teamTris > 0, $"(T) {id}: no triangle reads the team tile");
         var plain = new Dictionary<string, Color>();
+        var teamDrawn = new Color[rgb.Length];
         int ok = 0;
         for (int c = 0; c < rgb.Length; c++)
         {
@@ -387,6 +424,7 @@ public partial class RigidModelTest : Node
                 Color drawn = Shade(texel, player);
                 if (t.Key == UnitModels.TeamMaterialName)
                 {
+                    teamDrawn[c] = drawn;
                     float hueOff = HueDistance(drawn, player);
                     bool good = hueOff < 0.02f && Math.Abs(drawn.S - player.S) < 0.05f;
                     GD.Print(string.Create(CultureInfo.InvariantCulture,
@@ -399,6 +437,30 @@ public partial class RigidModelTest : Node
         }
         GD.Print($"(T) {id}: {teamTris} team triangles; the team texel takes each of {rgb.Length} colours ({ok} ok); {plain.Count} other tiles the same in every colour");
         Check(ok == rgb.Length, $"(T) {id}: {ok} of {rgb.Length} colours read on the team texel");
+        // M6-V34, measured and printed: how far each colour's drawn team texel lies from the nearest of the machine's other
+        // tiles (RGB 0-255, Euclidean), the two faintest named; and the closest two colours' team texels, which must differ.
+        var gaps = new List<(float Gap, string Name, string Tile)>();
+        for (int c = 0; c < rgb.Length; c++)
+        {
+            (float gap, string nearest) = (float.MaxValue, "");
+            foreach (KeyValuePair<string, Color> p in plain)
+            {
+                float d = Rgb255Distance(teamDrawn[c], p.Value);
+                if (d < gap) (gap, nearest) = (d, p.Key);
+            }
+            gaps.Add((gap, ui.ColourName(c), nearest));
+        }
+        float closestPair = float.MaxValue;
+        string pair = "";
+        for (int c1 = 0; c1 < rgb.Length; c1++)
+            for (int c2 = c1 + 1; c2 < rgb.Length; c2++)
+                if (Rgb255Distance(teamDrawn[c1], teamDrawn[c2]) < closestPair) (closestPair, pair) = (Rgb255Distance(teamDrawn[c1], teamDrawn[c2]), $"{ui.ColourName(c1)} / {ui.ColourName(c2)}");
+        var listed = new List<string>();
+        foreach (var g in gaps) listed.Add(string.Create(CultureInfo.InvariantCulture, $"{g.Name} {g.Gap:F0} ({g.Tile})"));
+        gaps.Sort((x, y) => x.Gap.CompareTo(y.Gap));
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"(T) {id}: team texel against its nearest other tile: {string.Join(", ", listed)}; the two faintest {gaps[0].Name} ({gaps[0].Gap:F0}) and {gaps[1].Name} ({gaps[1].Gap:F0}); the closest two colours {pair}, {closestPair:F0} apart"));
+        Check(closestPair > 0f, $"(T) {id}: two colours draw the same team texel ({pair})");
 
         // Two players' machines side by side: each its owner's team material.
         var sim = new Simulation(new SimConfig(3, 2, 8, 4096) { Data = _data });
@@ -426,6 +488,12 @@ public partial class RigidModelTest : Node
         float shade = Mathf.Clamp(texel.SrgbToLinear().R * 1.25f, 0f, 1f);
         Color lin = player.SrgbToLinear();
         return new Color(lin.R * shade, lin.G * shade, lin.B * shade).LinearToSrgb();
+    }
+
+    private static float Rgb255Distance(Color a, Color b)
+    {
+        float r = (a.R - b.R) * 255f, g = (a.G - b.G) * 255f, bl = (a.B - b.B) * 255f;
+        return MathF.Sqrt(r * r + g * g + bl * bl);
     }
 
     private static float HueDistance(Color a, Color b)
@@ -464,15 +532,20 @@ public partial class RigidModelTest : Node
         float want = meshTop * scale + CombatViews.BarGap * barScale;
         Node3D model = _units.ModelOf(slot)!;
         float feet = model.GlobalTransform.Origin.Y - ground;
+        // M6-V34: the start block's east edge meets a ramp's lip, so the footprint's front reaches over it and the model lies
+        // on that ground: its origin sits at the tilt plane's height over the centre's ground (0 on flat ground).
+        Vector3 tilt = _units.ShownTilt(slot);
+        float modelScale = model.Transform.Basis.X.Length();
+        bool uniform = Math.Abs(model.Transform.Basis.Y.Length() - modelScale) < 1e-5f && Math.Abs(model.Transform.Basis.Z.Length() - modelScale) < 1e-5f;
         var rings = _match.GetNode<SelectionRings>("World3D/SelectionRings");
         rings.Sync(W, 1f, new[] { Handle(slot) });
         float ring = rings.ShownRadius(0);
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"(B) {id} ({label}, scale {scale}): mesh top {meshTop:F3} m x {scale} = line {line:F3} m; hp bar centre {bar:F3} m over the ground (want {want:F3}: the line + BarGap {CombatViews.BarGap} x {barScale:F3}); "
-            + $"was the capsule's {UnitViews.DrawnHeight(def):F2} m; model scale {model.Scale.X:F2}, feet {feet:F4} m; ring {ring:F3} m (sim radius {U.Radius[slot]} x {SelectionRings.RadiusScale})"));
+            + $"was the capsule's {UnitViews.DrawnHeight(def):F2} m; model scale {modelScale:F2}, feet {feet:F4} m (the ground plane's height there {tilt.Z:F4}, slopes {tilt.X:F3} / {tilt.Y:F3}); ring {ring:F3} m (sim radius {U.Radius[slot]} x {SelectionRings.RadiusScale})"));
         Check(Math.Abs(line - meshTop * scale) < 1e-4f && Math.Abs(_combat.BarLineOf(type) - line) < 1e-6f, $"(B) {id} ({label}): line {line}, bars' line {_combat.BarLineOf(type)}; want the mesh top x scale {meshTop * scale}");
         Check(Math.Abs(bar - want) < 1e-3f, $"(B) {id} ({label}): hp bar at {bar:F3} m, want {want:F3} m");
-        Check(model.Scale.IsEqualApprox(new Vector3(scale, scale, scale)) && Math.Abs(feet) < 1e-3f, $"(B) {id} ({label}): model scale {model.Scale}, feet {feet} m off the ground");
+        Check(uniform && Math.Abs(modelScale - scale) < 1e-5f && Math.Abs(feet - tilt.Z) < 1e-4f, $"(B) {id} ({label}): model scale {modelScale} (uniform {uniform}), feet {feet} m off the ground, want the tilt plane's {tilt.Z}");
         Check(Math.Abs(ring - U.Radius[slot] * SelectionRings.RadiusScale) < 1e-4f && Math.Abs(U.Radius[slot] - def.Radius) < 1e-6f,
             $"(B) {id} ({label}): ring {ring} m, want the sim radius {U.Radius[slot]} x {SelectionRings.RadiusScale}");
         await EndMatch();
@@ -732,13 +805,34 @@ public partial class RigidModelTest : Node
             for (int t = 0; t < 4; t++) _sim.Tick();
             _camera.SetZoom(CameraLimits.DefaultZoom);
             _camera.SetFocus(row.X + 4.8f, row.Y - 1f);
-            await Shot($"m6v33-{id}-colours-{first}-{first + 3}-40m");
+            await Shot($"{ShotPrefix}-{id}-colours-{first}-{first + 3}-40m");
             _camera.SetZoom(CameraLimits.MinZoom);
             _camera.SetFocus(row.X + 4.8f, row.Y + 1f);
-            await Shot($"m6v33-{id}-colours-{first}-{first + 3}-20m");
+            await Shot($"{ShotPrefix}-{id}-colours-{first}-{first + 3}-20m");
             await EndMatch();
         }
-        // Its firing side: one attacking a target south of it (toward the camera), so its front faces the camera.
+        // M6-V34: at the default zoom beside every other rigid type (the other machines), two of its faction's soldiers and
+        // its siege works, all one player's.
+        StartMatch(_data, "--players", "2", "--no-fog", "--no-combat", "--faction", "1", key, "--colour", "1", "3");
+        _match.GetNode<SimRunner>("SimRunner").ProcessMode = ProcessModeEnum.Inherit;
+        NVector2 at = StartLayout.Block(W.NavGrid, 1, west: true, 1f)[0] + new NVector2(-20f, 0f);
+        // Each seat alive, out of the picture.
+        SpawnBuilding(0, hall, at + new NVector2(0f, 90f));
+        SpawnBuilding(1, BuildingOf(BuildingSlot.TownHall, 0), at + new NVector2(-30f, 90f));
+        SpawnBuilding(0, works, at + new NVector2(4.5f, -9f));
+        SpawnUnit(0, type, at);
+        float x = 3.4f;
+        foreach (int other in _rigid) if (other != type) { SpawnUnit(0, other, at + new NVector2(x, 0f)); x += 3.4f; }
+        SpawnUnit(0, line, at + new NVector2(x, 0.5f));
+        SpawnUnit(0, line, at + new NVector2(x + 1.2f, 1.5f));
+        for (int t = 0; t < 4; t++) _sim.Tick();
+        _camera.SetZoom(CameraLimits.DefaultZoom);
+        _camera.SetFocus(at.X + x / 2f, at.Y - 1f);
+        await Shot($"{ShotPrefix}-{id}-40m");
+        await EndMatch();
+        // Its firing side: one attacking a target south of it (toward the camera), so its front faces the camera. M6-V34: a
+        // building when its attack takes buildings only.
+        bool buildingsOnly = _data.Units[type].Attack.Targets == AttackTargets.Buildings;
         StartMatch(_data, "--players", "2", "--no-fog", "--faction", "1", key, "--faction", "2", key, "--colour", "1", "3", "--colour", "2", "4");
         NVector2 o = StartLayout.Block(W.NavGrid, 1, west: true, 1f)[0] + new NVector2(-20f, -10f);
         SpawnBuilding(0, hall, o + new NVector2(0f, -50f));
@@ -746,20 +840,25 @@ public partial class RigidModelTest : Node
         int machine = SpawnUnit(0, type, o);
         SpawnUnit(0, line, o + new NVector2(2.2f, 0.5f));
         float range = (_data.Units[type].Attack.Range + _data.Units[type].Attack.MinRange) / 2f;
-        int target = SpawnUnit(1, line, o + new NVector2(0f, range));
-        _sim.Enqueue(Command.HoldPosition(1, Handle(target)));
-        _sim.Enqueue(Command.Attack(0, Handle(machine), Handle(target), false));
-        for (int i = 0; i < 200 && U.State[machine] != UnitState.Attacking; i++) _sim.Tick();
+        int target = buildingsOnly ? SpawnBuilding(1, works, o + new NVector2(0f, 9f)) : SpawnUnit(1, line, o + new NVector2(0f, range));
+        if (!buildingsOnly) _sim.Enqueue(Command.HoldPosition(1, Handle(target)));
+        EntityHandle aim = buildingsOnly && target >= 0 ? W.Buildings.HandleOf(target) : Handle(Math.Max(target, 0));
+        _sim.Enqueue(Command.Attack(0, Handle(machine), aim, buildingsOnly));
+        for (int i = 0; i < 400 && U.State[machine] != UnitState.Attacking; i++) _sim.Tick();
         GD.Print($"pictures: the {id} attacking: {U.State[machine]}, facing {Mathf.RadToDeg(U.Facing[machine]):F0} deg");
         _match.GetNode<SimRunner>("SimRunner").ProcessMode = ProcessModeEnum.Inherit;
+        NVector2 seen = U.Position[machine];
         _camera.SetZoom(CameraLimits.MinZoom);
-        _camera.SetFocus(o.X, o.Y + 3f);
-        await Shot($"m6v33-{id}-attack-20m");
+        _camera.SetFocus(seen.X, seen.Y + 3f);
+        await Shot($"{ShotPrefix}-{id}-attack-20m");
         _camera.SetZoom(CameraLimits.DefaultZoom);
-        _camera.SetFocus(o.X, o.Y + 6f);
-        await Shot($"m6v33-{id}-attack-40m");
+        _camera.SetFocus(seen.X, seen.Y + 6f);
+        await Shot($"{ShotPrefix}-{id}-attack-40m");
         await EndMatch();
     }
+
+    // The pictures' file name prefix (the task that last changed them).
+    private const string ShotPrefix = "m6v34";
 
     // ---- helpers ----
 

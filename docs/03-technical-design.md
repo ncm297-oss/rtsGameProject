@@ -5474,6 +5474,73 @@ as one rigid shape. No sim, `ViewApi`, data, save or replay format changed.
   16.7 ms line (`main` 16.42 at M6-V32). An earlier pass in a busy window (05:00-05:05, two to four other tracks' `testhost`s)
   read the same order: base 12.85, head 12.19, capsules 1.72, 400 figures 11.94, with 40 Catapults 11.13, 1,000 figures 28.90.
 
+### Implementation (M6-V34)
+
+The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models, as built", sixth slice: data only, the
+`rigidModels` entry; no unit id in C#), and every rigid model now lies on the slope it stands on (BUG-1955). No sim,
+`ViewApi`, data, save or replay format changed.
+
+- **The loader (`UnitModels`).** `MeshBounds(type)` keeps the drawn mesh's whole bounds in the model's frame at scale 1
+  (M6-V33 kept only their top; `MeshTop` now reads them).
+- **The view (`UnitViews`).** In `Bind`, a rigid type's footprint is its mesh bounds' ground plan times the data `scale`.
+  In `Sync`, after the slot's node gets its upright yaw at the interpolated ground point, a shown rigid slot calls `Tilt`:
+  `GroundPlane(map, ground, yaw, footprint)` turns the four footprint corners by the drawn facing, reads the ground under
+  each and returns the least-squares plane through them as (slope along the model's x, slope along its z, height over the
+  centre's ground); on flat ground exactly zero. The model child's transform is then `TiltBasis(slopes)` (up the plane's
+  normal, forward kept in its heading's vertical plane, so the heading never changes) times the data scale, at that height:
+  written only when the tilt changed, so a machine on flat ground keeps `SetType`'s base transform and nothing is written
+  per frame. `SetType` resets a slot's shown tilt, so a figure (or another machine) that reuses the slot starts upright.
+  The slot's node is not tilted: the cargo marker (its child), hp bars, cast bar, marks and cue words (which read the ground
+  point and the overlay line), the selection ring and the click pick (the sim's point and radius) are all as before.
+- **The cliff rule (`ReachedHeight`).** A corner is read from the centre along a straight line, walking the cells it
+  crosses as `TerrainHeight.MaxUnder`'s `Joined` walk does (BUG-0223 / 0224): at each cell edge the two cells' surfaces are
+  compared at the crossing, and the first edge where they differ is a wall; the corner then reads the near side's height at
+  that crossing. The crossing is taken on the edge's own coordinate (a multiple of `MapConstants.CellSize`), so both cells
+  read it with u or v exactly 0 or 1, and surfaces that join (`CellCorners`) meet exactly: any step is a wall, with no
+  tolerance and no new literal. At a plateau's edge or a cliff's foot the near side is the centre's level, so the machine is
+  level. **Why not the brief's bound** ("a corner that differs from the centre by more than `MaxRampSlope` times its
+  distance is read at the centre's height"): built first and measured, it flipped a machine 18-19 degrees in one frame
+  where a corner crossed the bound beside a ramp's side wall (which grows from 0 m), and a corner crossing a low side wall
+  jumped by the wall's step; reading the near side never jumps (the near side's height at the crossing is where the corner
+  was when it reached the wall). The bound is not needed: a joined path is never steeper than the ramp it crosses.
+- **Tests.** New `game/tests/RigidSlopeTest` (headless, in the loop; the types are the manifest's `rigidModels`): (R) on
+  the ramp holding the seed-1 map's first open ramp cell, facing along it, across it and at 45 degrees, every footprint
+  corner on the ground (0.000 m; tolerance 0.05), tilted 21.8 degrees, the front 0.00 degrees off the sim facing, the node an
+  upright yaw, the ring the sim radius, the bar at ground + line + gap and level (windowed: the drawn instances); (E) at the
+  plateau edge (front over the drop) and a cliff's foot (front to the wall): no tilt, the base transform; (L) flat ground at
+  two facings: the base transform, compared exactly; (U) a figure and a capsule on the ramp: the base transforms; (Y) a
+  tilted machine's slot reused by a figure (upright) and by the other machine (its own tilt); (H) `ReachedHeight` on the
+  ramp is the ground, over the drop the plateau, and swept 1 cm a step 7 m out four ways never steps more than 6 mm (the
+  ground itself 2 m); (D) measured: driving over a ramp at game speed 1. `QaM6V33Test` (G) re-stated from "known bug" to a
+  check (footprint corners within 0.05 m on the ramp, 0.00 at the edge; was 0.32 m), (P) its model may move against its node
+  only by its tilt (the path east crosses a ramp's lip) and never while paused, (K) a buildings-only machine needs no attack
+  in a crowd of units. `RigidModelTest`: (S) 2.0-2.8 m long, at most 1.8 m wide and 2.2 m tall, within `maxTriangles`; (C) a
+  buildings-only machine attacks an enemy building; (F) the kit roles that mark a machine's ends (`bucket` behind, `head`
+  ahead; role names, not unit ids); (T) prints each colour's team texel against the nearest other tile; (B) the model's origin
+  on its ground plane (the start block's east edge meets a ramp's lip). `ModelViewTest` reads 17 models and 4 capsules from
+  the manifest with no change. `ModelShots --bench-ramp N` stands N machines on ramp cells for the bench. (H) also times
+  `GroundPlane`: 2.4 microseconds a machine a frame while turning on a ramp (100,000 calls, a busy machine), 0 bytes
+  allocated.
+- **Cost** (rules 61 / 77): 1600 x 900, `ModelShots --bench 30 --vsync off`, one Godot of this task's at a time against a
+  clone of the base (`4f479090`). **Not a quiet window:** every run had two to four other tracks' `testhost`s and, in most,
+  another track's Godot scene running (19:07-19:31); the same configuration varied by up to 1.8 ms between runs. Full-crowd
+  figures (while 90 %+ alive), ms:
+
+  | Row | Base | This change |
+  | --- | --- | --- |
+  | 400 figures (seven interleaved pairs, ABBA then alternating) | 12.58, 10.76, 12.01, 12.56, 12.05, 13.03, 12.99 (mean 12.28) | 12.80, 12.64, 12.60, 12.79, 12.49, 13.33, 13.07 (mean 12.53) |
+  | 400 figures + 60 building models, zoom 60 (ABBA) | 9.82, 10.12 (mean 9.97) | 10.03, 9.77 (mean 9.90) |
+  | 400 capsules (`--placeholder-art`) | | 1.20 |
+  | 400 figures with 20 Catapults and 20 Rams on flat ground (`--bench-rigid 40`) | | 9.06 (834 draw calls) |
+  | 400 figures + 40 machines standing on ramps (`--bench-ramp 40`, all 40 drawn tilted) | | 9.79 |
+  | 1,000 figures (`--per-side 500`, one pair) | 22.85 | 22.06, 21.78 |
+
+  The 400-figure crowd runs no new code but one array read per unit (`_tilts`), so its mean +0.25 ms (pairs +0.08 to
+  +0.59, and one +1.88 against a base outlier) is within the window's noise but not settled by it; the 60-building row is
+  0.07 under the base. A machine's tilt costs 2.4 microseconds a frame (`RigidSlopeTest` (H)) and writes its model only when
+  the tilt changes. The 1,000-figure row is far over the 16.7 ms line in this window for the base and the change alike (the
+  base read 16.51 alone at M6-V33): where it stands alone is for QA's bench, run last and alone (rule 77).
+
 ## Vision, detection, fog
 
 Fog of war and the high-ground rule are in since M4-3a (`sim/Rts.Sim/Vision/`); the last-known building ghosts, buildings
@@ -12817,6 +12884,19 @@ tests `Ai/CriterionMatch.cs` (the harness), `Ai/MatchCriterionTests`, `CommandRe
   | 2v2 | Vathar Crossing 1, 4 seats | 42,301 = 35:15 (72,000) | team 2 | 24 | 7 |
 
   `HalfWay` 11,420, unchanged.
+  **Re-measured for M6-S16** (income needs somewhere to deliver, a hunt leaves the raid on its base to the defense, a
+  drop-off site is never given up; "Implementation (M6-S16)"): only the 2v2 moved (by B), the rest hash-equal:
+
+  | Row | Map, seed | Ends (bound) | Winner | Waves | Hunts |
+  | --- | --- | --- | --- | --- | --- |
+  | literal | Vathar Crossing 1 | 22,840 = 19:02 (24,000) | seat 1 | 5 | 1 |
+  | | Raraku 2 | 27,074 = 22:33 (36,000) | seat 0 | 10 | 0 |
+  | | Pale Hills 1 | 26,594 = 22:09 (72,000) | seat 1 | 8 | 1 |
+  | | generated 3 | 23,806 = 19:50 (24,000) | seat 0 | 8 | 1 |
+  | FFA | Vathar Crossing 1, 4 seats | 53,024 = 44:11 (72,000) | seat 2 | 13 | 4 |
+  | 2v2 | Vathar Crossing 1, 4 seats | 49,535 = 41:16 (72,000; was 42,301, moved by B) | team 2 | 30 | 14 |
+
+  `HalfWay` 11,420, unchanged.
   **Re-measured for D33** (the data track's balance pass, 2026-11-17: the Malazan `cadre_rush` waves at 16 army pop / 1,184,
   was 18 / 1,332; the Whirlwind `holy_war` at 14 / 918, was 20 / 1,312; the Teblor `standard` opening's order, which no row
   plays; data hash B74DC7AE61B4862D -> 318E8C4256456C05): the literal row Vathar Crossing seed 1 23,244 (seat 1, 6 waves),
@@ -16393,6 +16473,310 @@ changed. `tools/qa/smoke.ps1`: PASS.
 6. **Two Raraku rows moved to later ends under C** (seed 1 two-seat 34,444 -> 38,663; seed 5 24,859 -> 25,913) and the
    Raraku retrain row moved to seed 1 (seed 5 no longer drops a seat under the worker floor). Inside every bound; reported,
    not a finding.
+
+### Implementation (M6-S16)
+
+The sim's second computer-player task: three ways a computer player sits, cured as decided (docs/01 2026-11-28 (d) (2)-(4);
+the brief in `studio/handoff.md`, session 2026-11-28-1607), and one traced (BUG-1933). Items in commit order, each its own
+commit and each measured apart from the others (rule 70); the pin move once, after C. Base 4f479090.
+
+**A. Income needs somewhere to deliver (BUG-1935; docs/01 2026-11-28 (d) (2); `AiPlayer.CanEverPay` / `Obtainable`).** On
+the base a kind the seat was short of counted as obtainable when an own worker was at it (`Gathering`) or a node of it was
+known that the seat may gather; with no drop-off of its own anywhere, neither brings anything home. In the bug's scene (a
+Malazan seat with no Keep and no drop-off, 40 gold / 74 wood, one wood under the Depot so A2 buys nothing, a known mine)
+its Laborers were re-sent to the mine every think, so `Gathering(gold)` was true, `PickNeverPayable` false, and production
+waited for its Heavy Infantry (54 gold) for good while the Crossbowman (36 / 45) was payable; the draw rule called the seat
+able to train, so it held a match open. Now `Obtainable` answers yes only when the seat has a finished drop-off of its own
+or a drop-off site (`HasDropOff || HasDropOffSite()`, the test `SetReserve` already used for `ReserveFillable`), and the
+gate covers **both** terms (gating the node walk alone would cure nothing: the workers sent to the mine keep `Gathering`
+true). Both readers get it: `PickNeverPayable` (so `ProductionManager.SpendInstead` buys the payable unit) and `Starved`
+(so a seat in that shape with `ai.starvedMinArmy` free army units is starved and, after `ai.starvedWaveAfter`, waves). One
+meaning of income for the savings rule, the spending rule and the starved rule. Think scratch only (the per-kind cache is a
+local); nothing saved, no format step. 4 lines of code.
+
+Tests: `Ai/IncomeNeedsDropOffTests` (criterion 1; red on the base 4f479090: seven rows). The bug's scene
+(`SpendWhatItHasTests.Scene(mix, 40, 74, keepGold: true, noHall: true)`) sends the Train of the Crossbowman at the first
+think; the same shape for a Whirlwind seat (Raider 48 / 16 short of gold at 40 / 74, the Desert Archer 32 / 36 trained) and
+a Teblor seat (Warrior 120 / 30 short at 100 / 74, the Javelin Thrower 70 / 50 trained) on shipped prices; each of the
+three seats is starved at its first think (its one Crossbowman / Archer / Javelin Thrower meets `ai.starvedMinArmy` 1); a
+save between two thinks after the Train loads equal and plays the same 1,000 ticks. Guards, green on the base: the same seat
+with a finished Depot waits (no Train, not starved, four thinks); with a Depot **site** standing it waits; with 75 wood it
+builds the Depot first (A2). The twin (2,000 ticks hash-equal). QA's
+`QA/M6S15QaTests.C_NoDropOffAndNoneItCanPay_AKnownMine_AnotherMixUnitPayable_TrainsIt` is un-skipped and green; its "can
+still train" check is asked before the first tick (the scene's precondition) instead of after 6,000 ticks, since after the
+Train the bank (4 / 29) pays for nothing and the seat is spent, which is the cure's point. Its `_Measured` twin is re-stated
+to what now happens: the Crossbowman at tick 1, bank 4 / 29, "never payable" true, no longer able to train from the Train
+on, no Build, the Laborers still re-sent to the mine (1,282 Gathers; nowhere to deliver).
+
+**B. A hunt leaves the raid on its base to the defense (BUG-1932; docs/01 2026-11-28 (d) (3); `AiPlayer` census).** On the
+base the census took every enemy unit it saw as a candidate for the hunt's sighting (`Board.EnemyUnitPoint` /
+`EnemyUnitTick`), the one nearest the hunt's target; `MilitaryManager.Hunt` follows a fresh sighting before its leg, so a
+hunt whose base was raided walked home after the raid and, once the sighting was forgotten, began its sweep again from
+there (M6-S15's trace: 14 times to sweep point 200). Now, **while the seat is hunting** (`Board.WaveActive &&
+Board.Hunting`, last think's state, as the census's `from` already read it), an enemy unit the same pass counts as an
+intruder (not a worker type, the seat `HasHall`, within `ai.defendRadius` of the hall) is not a candidate. Everything else
+is as before: enemy workers anywhere, enemy units outside the radius, a seat with no hall (`HasHall` is false only with no
+building of its own at all; a site or any building gives a hall point), a seat not hunting (so `BeginHunt`'s first target
+may still be a sighting recorded before the hunt began, the raid's own raiders included), the intruder count and worth,
+the counter memory and the enemy-army centroid. `DefenseManager` is unchanged: it may pull hunt members and may recall
+the whole hunt (`MarkCut`, M6-S15 D) as before. Nothing saved, no format step; 5 lines.
+
+*QA's note on M6-S15 D, worded (documentation only):* `BeginHunt` resumes a cut hunt when it begins within `ai.huntMemory`
+of the **latest** defense's end (`DefendTick + ai.defendFor`), not of the cut. On a base raided often, every raid after the
+cut moves `DefendTick` on, so a later hunt can keep the cut hunt's visited marks (and its pass) longer than
+`ai.huntMemory` after the cut itself. Harmless (the marks only grow, and a pass that ends clears them as always) and kept.
+
+Tests: `Ai/HuntLeavesTheRaidTests` (criterion 2; `HuntCutResumeTests`' free-start map, four Heavy Infantry hunting the
+match's second hunt on a sweep leg, combat off). Red on the base 4f479090: a Raider put 8 m from the Keep (inside the 48 m
+radius, in the Keep's sight): two thinks on the hunt is on the same leg (`HuntSweep` 71, its `WaveTargetPoint`), the
+defense is on (`Defending`, one intruder) and defenders are picked (from the hunt's members, the seat's only army). Guards, green on the base:
+the Raider just outside the radius (beside a Billet, so seen) is followed (`HuntSweep` -1, the target its point); an enemy
+worker (a Camp Follower) inside the radius is followed; a seat with no building left (bank empty so nothing is placed
+again; a held Heavy where the Keep stood sees the Raider) follows it; a seat not hunting records the intruder as its
+sighting as before; twelve raiders still recall the hunt and mark it cut (`HuntCutResumeTests.ToTheCut`). The twin and a
+save between two thinks of the raid (loads equal, saves to the same bytes, 1,000 ticks hash-equal; the twin 2,000).
+`Ai/HuntResumeTests` green unchanged. **Two rows re-staged** (brief criterion 2: a row that staged its sighting inside the
+defend radius): `Ai/HuntTests.WithNoSighting_TheSweepVisitsTheGridInOrder_AndASightingRetargets` (on the 128 m flat map
+its "enemy unit beside the army, far from the hall" stood 47.6 m from the hall, inside the radius: it now stands 11 m from
+the army on the side away from the hall, 51 m out, still in the army's 14 m sight); and
+`Ai/HuntCutResumeTests.AFreshSighting_StillComesFirst_TheMarksKept` (its sighting was the twelve raiders by the Keep,
+recorded at the cut's think while the hunt was still on: the row now lets one think pass after the cut with the raiders
+still standing, which the seat, no longer hunting, records as before, and then removes them; its asserts unchanged).
+
+**C. A seat with no finished drop-off never gives up on a drop-off site (BUG-1934; docs/01 2026-11-28 (d) (4);
+`EconomyManager.Sites`).** *What the row shows first (rule 84).* A probe of `MatchCriterionSweepQaStressTests`' Pale Hills
+seed 2 on the base 4f479090 (seat 0, every 500 ticks from 38,000; a scratch class, not kept): at 38,000 seat 0 has its
+Depot, 19 workers and a Keep site at cell (78, 50) with hit points 1; the Keep site's three joins are spent by 38,500
+(Builds sent to Laborers at 38,001 and 38,441 that were killed on the way: a raid takes seat 0 from 19 army units to 2 and
+its workers from 19 to 2 by 39,500), its hit points never rose. The Depot is razed between 39,500 and 40,000. From 41,000
+the last Laborer (unit 33) stands Returning with 10 wood at (190, 96) m, 34 m from the Keep site, which nobody is sent to
+(joins 3, join hp 1); it is sent nothing until 48,361 (then a Gather every think: BUG-0574's guard), the bank 1,935 / 45
+(under the Depot's 75 wood) throughout, and the Keep site is razed about 48,400; the match ends at 48,914 (p1). So the
+bug file's state is the row's state: the join cap, not a path or a worker fault (the site was reachable: the same two
+workers built two Billets beside it at 40,500).
+
+*The rule now:* the `MaxJoins` guard (`board.SiteJoins[slot] >= MaxJoins`) does not hold a site whose building type is a
+drop-off (`BuildingDef.DropOff`) while the seat has no finished drop-off (`!ai.HasDropOff`). The stalled count
+(`StalledThinks`), one join a think and `PickBuilder` (it takes an idle worker first, else a gathering or returning one,
+nearest) are unchanged; so such a site is joined at most once every `StalledThinks` thinks for as long as it stands with no
+builder and the seat has no finished drop-off. The join count saturates at 255 (a byte that may now count past
+`MaxJoins`; it is reset as before when the site's hit points rise or a new site takes the slot). A house site, or any site
+while a finished drop-off stands, keeps the cap (BUG-0650). Nothing saved anew (`SiteJoins` is the saved field it always
+was); 3 lines.
+
+Tests: `Ai/DropOffSiteJoinTests` (criterion 3; the flat map, a Malazan seat with its Keep and workers gone, an empty bank so
+no hall site or small drop-off is placed, the scout's sweep marked done, a Depot site with its board join count set to
+three spent joins at its hit points, and one Laborer with 10 wood beside it). Red on the base: the Build of that site is
+sent to the Laborer at tick 61 (the third think: the next stalled think), the Depot stands at 609 and the bank rises from 0
+(10 gold at 948: the Laborer, sent to gather, delivers there; its 10 wood was dropped at tick 1, when its first Gather was
+for gold). Guards, green on the base: with a finished Depot elsewhere the cap holds (no Build to the spent site in 40
+thinks; `QA/SimHardeningM5H1QaTests.AnUnreachableOwnSite_*`, BUG-0650's row, green unchanged: 3 joins in 300 thinks); a
+Billet site with its joins spent is left alone. The twin (2,000 ticks) and a save between two thinks after the join (loads
+equal, saves to the same bytes, plays to tick 2,000 hash-equal). `Ai/M6S16ThinkCostTests`: an AI think allocates 0 bytes
+over 2,000 ticks on B's path (a hunting seat with a Raider inside its defend radius every think) and on C's path (a seat
+with no finished drop-off whose Depot site is ringed two deep by trees, BUG-0650's shape, so it can never be reached: the
+join past the cap is sent every `StalledThinks` thinks, **99 Builds in 6,000 ticks**, where the base sent none past the
+three spent joins; the seat's one worker is re-sent each time); A's path is QA's `M6S15QaTests.AnAiThink_OnTheNewPaths_*("hold")`
+row (the BUG-1935 scene), 0 bytes. `MatchCriterionSweepQaStressTests`' Pale Hills seed 2 is green on C's tree (it ends at
+55,278, p1, every oracle clean, the longest silence 1,799 ticks), so it leaves `Known`.
+
+**D. BUG-1933, traced, not cured (`Stress/TallyHardSeatStallTraceTests`, Category Stress, by name).** The Hard v Normal
+tally match on Pale Hills seed 3 with the Hard seat 0 (seed 6 is the same match; built as
+`DrawStalledRowsReportTests.ATallyMatchWithoutAHardWin_Measured` builds it), run on C's tree to 72,000: from the tick seat 0
+(Malazan, `standard`, Hard) loses its last finished building that trains a non-worker unit, every 600 ticks at its think,
+its bank, workers and their states, buildings and sites, `HallFirst`'s answer read from what it leaves (and why), the
+reserve, the build order's open steps (due tick, pending, no-site wait) and what it sent; then a timeline of every change of
+that key at its thinks. The hooks only read (the per-think `KnowsNode` cache it asks is cleared with the reserve, as always).
+**A, B and C do not make the match end** (no end by 72,000 on C's tree; hash 3B985F7DE3274DA4).
+
+*What the trace shows.* Seat 0 loses its last unit building at 51,919; from then to 72,000 it has 9 to
+11 workers, never an army unit, and its Depot stands throughout. Seat 1 (Whirlwind, Normal) has 4 units, no worker, no
+building that trains, 43 / 62 (it cannot train: the draw rule calls it spent). Seat 0's income is slow: its mines and
+forest are 150 to 200 m from the Depot, so a load is a long walk (most workers "Moving" at every sample); the bank's gold
+grows about 30 a sample and its wood 0 to 70. Two rules then spend that wood on everything but a unit building:
+
+1. *The hall comes first.* With no hall (51,919-54,900 and again from about 69,490), `HallFirst` banks the Keep's 275 / 275
+   (`HallReserved`, the steps not worked); the Keep is placed at about 54,900 (finished by 57,320) and razed by seat 1's
+   four units at about 69,490, the Billets, the Armory and the Watchtowers round it by 71,720. At 70,520 / 71,120 the bank holds 165 / 235 wood (the
+   Barracks costs 0 / 150) but the hall's reserve holds it; at 71,720 the Keep is placed again (528 / 20 left).
+2. *With the hall up, the cheap steps take every load of wood as it comes.* The build order's open steps from 55,000 are a
+   Barracks (step 3, 0 / 150, due since 48,980), a Crossbow Range (step 5, 0 / 150) and then, in file order, reopened and
+   never-done Billet steps (0 / 50), the Armory (100 / 100), a Cadre Tower, an Engineers' Yard, a Corral and a Watchtower
+   (50 / 125). Every think works every due step it can pay for; the Barracks needs 150 wood the bank never holds, because a
+   Billet (50) or the Armory (100) is paid the moment the wood reaches it: from 54,920 to 64,520 the seat sends 12 Billet
+   Builds (its population is 9 of a cap that reaches 90) at wood 5 to 75, then the Armory at 65,720 and two Watchtowers. No
+   step is ever the think's **reserved step**: `MayReserve` is false at every think, since a seat with no army is under
+   `ai.reserveArmyShare` of its opening's wave (the M5-4g gate that keeps savings from starving the waves); and even a
+   named reserve would not hold the Billets, since `TryBuild` asks the whole bank (a reserve holds only Trains and
+   production).
+
+So the seat with nine workers and 538 gold never builds a unit building because its wood, the only kind a Barracks needs,
+goes first to the hall and then, a load at a time, to every cheaper step of its order (houses it does not need above all),
+and nothing ever saves for the Barracks. Its 538 gold is idle because nothing it builds needs much gold. The draw rule still
+calls it able to train (a worker and a bank that pays a unit), so the match neither ends nor draws.
+
+*Recommended cure (a question below, not built):* while a seat has a worker and no unit building, finished or a site (no own
+building that trains a non-worker unit), the first due `build` step of such a building is the think's reserved step whatever
+`MayReserve` says, and while it is, other `build` steps pay only above it (`TryBuild` with `CanAffordAboveReserve`, as
+train steps already do). About 15 lines in `BuildOrderExecutor.Run` plus a census count, no new saved field, a pin move
+(every match in which a seat loses its unit buildings). A smaller partial cure, a reopened or time-due House step waiting
+while the economy's house test would not build one (`ai.houseWhenPopWithin`, as `ReopenLost` already asks for reopened
+ones), would have saved the 12 Billets' 600 wood here but not the Armory's or a Watchtower's.
+
+**Measured per item (criterion 7, rule 48; rule 70: each item on a `git archive` of its own commit, Release, in a scratch
+folder; base 4f479090, A 6d7f9ec6, B a6c343d8, C 5d8fa247; D and E change no play).** `Stress/M6S14FourSeatQaStressTests`
+(by name, Soak, 144,000; FFA and the 0 / 1 / 0 / 1 rows), `Stress/DrawStalledRowsReportTests` (144,000; its tally rows
+72,000), `Stress/MatchRowsM6S10Report` (72,000, every check on) and `Stress/SittingSeatOracleQaStressTests` (98 matches: 32
+four-seat, 24 two-seat, 42 tally). Each cell is the winner (or the draw) and the end tick, "=" when the end hash equals the
+column before's, "no end" at the bound. **179 of 179 passed on every tree.** No row that ended on the base stops ending.
+
+| Row | Base | A | B | C |
+| --- | --- | --- | --- | --- |
+| Pale Hills 4 seats FFA seeds 1 / 2 / 5 / 7 / 8 | draw 46,217 / 58,341 / 61,291 / 57,475 / 62,909 | = | = | = |
+| FFA seed 3 | p1 86,229 | = | **p1 69,794** | = |
+| FFA seed 4 | p0 47,612 | **p0 104,423** | = | = |
+| FFA seed 6 | p1 54,657 | = | p1 50,775 | = |
+| 1v1v2 (0/1/0/1) seeds 1 / 4 | draw 47,997 / p1+p3 42,141 | = | = | = |
+| 1v1v2 seed 2 | p1 56,283 | = | p1 55,824 | = |
+| 1v1v2 seed 3 | p2 47,439 | = | p2 49,375 | = |
+| 1v1v2 seed 5 | p1+p3 36,805 | = | p1+p3 31,177 | = |
+| 1v1v2 seed 6 | p2 40,509 | = | p2 38,141 | = |
+| 1v1v2 seed 7 | p1+p3 36,359 | = | p1+p3 29,800 | = |
+| 1v1v2 seed 8 | p1+p3 33,887 | = | **p1+p3 57,106** | = |
+| Vathar Crossing 4 seats FFA seed 1 (the FFA criterion row) | p2 53,024 | = | = | = |
+| Vathar FFA seed 2 | p3 64,084 | p3 52,553 | p3 40,624 | = |
+| Vathar FFA seed 3 | p0 46,671 | p0 46,671 (hash moved) | = | = |
+| Vathar FFA seed 4 | p3 102,759 | = | p3 95,973 | = |
+| Vathar FFA seed 7 | p3 54,250 | = | p3 50,600 | = |
+| Vathar FFA seeds 5 / 6 / 8 | p3 72,904 / p2 37,472 / p3 54,842 | = | = | = |
+| Vathar 1v1v2 seed 3 | p1+p3 25,949 | p1+p3 26,282 | = | = |
+| Vathar 1v1v2 seeds 1, 2, 4-8 | 24,799; 30,600; 25,069; 28,816; 23,919; 23,482; 28,417 (p1+p3) | = | = | = |
+| Stalled rows: Pale Hills 2v2 (1/2/1/2) seed 2 | p0+p2 36,390 | = | = | = |
+| Stalled rows: tally Pale Hills seeds 2, 7, 8 Hard seat 0 | no end (72,000) | = | no end (hashes moved) | = |
+| Stalled rows: tally Pale Hills seeds 3 and 6 Hard seat 0 (one match, BUG-1933) | no end | = | = | = |
+| Stalled rows: tally Pale Hills seeds 7 and 8 Hard seat 1 (one match) | p0 42,579 | = | = | = |
+| Stalled rows: tally Raraku seed 1 Hard seat 1 | p1 24,528 | = | = | = |
+| Stalled rows: the lone idle worker scene (BUG-1116) | no end by 20,000 | = | = | = |
+| Two seats Pale Hills seeds 1, 3, 4, 6 | p1 26,594; 23,807; 23,807; 23,807 | = | = | = |
+| Pale Hills seed 2 | p1 48,914 | = | = | **p1 55,278** |
+| Pale Hills seed 5 | p1 44,500 | = | = | = |
+| Pale Hills seeds 7 / 8 | p0 60,387 | p0 60,419 | = | = |
+| Raraku seeds 1-8 | p0 38,663; p0 27,074; p1 31,878; 31,878; 25,913; 31,878; 25,235; 25,235 | = | = | = |
+| Vathar Crossing seeds 1-8 (two seats) | 22,840; 26,195; 31,853; 31,853; 28,085; 31,853; 22,974; 22,974 | = | = | = |
+| generated seeds 1-6 | p0 32,092; p0 35,840; p0 23,806; p1 21,864; p1 22,000; p1 29,949 | = | = | = |
+| Vathar seed 1, 2v2 1/2/1/2 (the 2v2 criterion row) | t2 42,301 | = | **t2 49,535** | = |
+| Vathar seed 2, 4 seats (`MatchRowsM6S10Report`) | p3 64,084 | p3 52,553 | p3 40,624 | = |
+| Sitting-seat oracle: tally Pale Hills seed 1 Hard seat 0 (only that oracle row moved outside the tables above) | over 57,825 | = | over 57,810 | = |
+
+**The sitting-seat oracle (the task's measure):** seats sitting at the end of the 98 matches, base **13**, A 14, B 13, C
+**13**. Every one of them, on every tree, is the **winner** of a match that ended: ten (eleven on A) at the population cap (100 /
+100, nothing trainable for room), and three with 24 to 26 gold for a pick that costs more (the Pale Hills four-seat seed 4
+p0, starved, pick a Catapult; the tally seeds 7 / 8 Hard seat 1's p0, one match counted twice); no seat that the oracle
+calls sitting holds a match open on any tree. The change: A adds Vathar FFA seed 2's p3 (a winner at the cap, the match now
+ending at 52,553), B drops Pale Hills FFA seed 3's p1 and the 1v1v2 seed 5's p1 and adds the 1v1v2 seed 8's p1 and p3 (the
+match now lasting to 57,106: both winners at the cap). The five matches that do not end inside the oracle's bound (the tally
+Pale Hills seeds 2, 3 / 6, 7, 8 with the Hard seat 0) have no sitting seat by the oracle's definition (no free producer, or
+not able to train); they are the draw rule's and BUG-1933's family, not this task's three shapes.
+
+Per item, which rows moved (rule 43; the brief's expectation checked):
+- **A** moved four matches: the Pale Hills four-seat FFA seed 4 (47,612 -> 104,423, p0 still, inside 144,000), the Vathar
+  four-seat seed 2 (64,084 -> 52,553), the Vathar 1v1v2 seed 3 (25,949 -> 26,282), the Pale Hills two-seat seeds 7 / 8 (60,387
+  -> 60,419), and the Vathar FFA seed 3's hash (same end). As expected: by A's rule only a seat with no finished drop-off and
+  no drop-off site plays differently (its pick then reads "never payable" and it is starved, so it spends and waves instead
+  of waiting). No two-seat criterion row moved.
+- **B** moved twelve four-seat rows (Pale Hills FFA 3 and 6, 1v1v2 2, 3, 5, 6, 7, 8; Vathar FFA 2, 4, 7), the 2v2 criterion
+  row (42,301 -> 49,535, inside its 72,000), the hashes of the tally Pale Hills Hard seat 0 rows that do not end, and one
+  oracle tally row by 15 ticks: every one a match with a hunt whose base is raided. Of these only the Pale Hills 1v1v2 seed 8
+  ends much later (33,887 -> 57,106) and the Pale Hills FFA seed 3 much sooner (86,229 -> 69,794). No two-seat row on
+  Pale Hills, Raraku or Vathar Crossing moved, and the four two-seat criterion rows that end before 28,000 did not move.
+- **C** moved one row: the Pale Hills two-seat seed 2 (48,914 -> 55,278, p1 still), the match of BUG-1934. No other match here
+  has a stalled drop-off site with no drop-off.
+
+**E. The pin move (rules 43 / 45 / 71 / 74 / 83), once, after C; every old value in a "was" comment.** The default loop on
+C's tree: 11,282 passed / 2 failed / 19 skipped (the two below, re-staged); on the final tree 11,284 passed / 0 failed / 19 skipped (the 19 skips all older than this task; QA's BUG-1935 row left them); the whole Stress category on the final tree
+(Release, 2 h 3 min under the other tracks' load): **1,136 passed / 1 failed / 8 skipped of 1,145** (the one below,
+its cell re-printed and the class re-run green, 74 of 74); the Soak four-seat table by name (the per-item runs above, C's
+tree); `Stress/TeamAiSoakStressTests` (Soak) by name on C's tree, 8 of 8. D and E change no play, so C's tree plays as the
+final one. The pin list of "Implementation (M6-S15)", one class a line:
+
+Default loop:
+- `Ai/MatchCriterionTests` (and `HalfWay`): re-measured: yes; the 2v2 moved to 49,535 (was 42,301; B), inside its bound, which the class asserts (no pin edited); the rest unchanged; `HalfWay` 11,420 unchanged. The M5-5 table re-printed.
+- `StandardPresetPinQaTests`: re-measured: yes; unchanged (green with no edit).
+- `QA/NonHardMatchPinQaTests` (its Stress rows too): re-measured: yes; unchanged (8 of 8 green with no edit); `FactionOrderTests`' row reads them (green).
+- `CounterCompositionTests.TheNonHardPins_*` (eight): re-measured: yes; unchanged.
+- `ReserveTwinTests`, `SharedVisionFfaPinTests`, `OutcomePinM73bQaTests`, `HardKnobsPinTests`, `AiVersusAiTests`, `Ai/OpeningReserveShareTests`: re-measured: yes; unchanged.
+- `Draw/DrawRuleTests`, `Draw/DrawSaveReplayTests`, `Draw/DrawCostTests`, `QA/DrawRuleQaTests`, `QA/M6Sh3DrawQaTests`: re-measured: yes; unchanged (`World.Draw.cs` is not touched).
+- `Cli/CliTests.Match_TheLiteralRow_*`: re-measured: yes; unchanged.
+- The premap AI replay, `save_ai_seed2`, `seed21_playable.replay`, the golden: unchanged (the golden's file byte for byte: no data hash moved, no byte under `game/data/**` changed; `SaveFormat.CurrentVersion` 11 and no saved field added, so a save made on `main` loads on the branch: the `Save/*` fixtures and byte rows green with no edit).
+- `StarvedWaveTests`, `QA/StarvedWaveQaTests`, `Ai/SpendWhatItHasTests`, `Ai/SmallDropOffTests`, `Ai/M6Sh3AiCureTests`: re-measured: yes; unchanged.
+- `QA/M6S15QaTests.C_NoDropOffAndNoneItCanPay_*` (two rows): un-skipped and re-stated by A (above).
+- `Ai/HuntTests.WithNoSighting_*`, `Ai/HuntCutResumeTests.AFreshSighting_*`: re-staged by B (above).
+- `Stress/HuntSweepRound2QaStressTests`' `HuntSweepRound2LegQaTests.ARingLeg_InterruptedBySightings_StillSeesTheWholeBorder` (interrupts 3 and -1; default loop, found by the loop on C's tree, rule 74): re-staged for B. Interrupts 3 was red (2 of 3 interruptions): its raider's runs began inside the 48 m radius on the 128 m flat map, the defense pulled two of the four hunters home, and the raider, running at the army's centroid, met nobody; now player 0 has no building (no hall, so no defend radius; no worker and no gold, so nothing is placed again). Interrupts -1 was red (0 of 1): its far sighting stood 8 m from the hall; now the raider steps into the sight of a Billet of player 0's at the map's south-west, more than 48 m from the hall (was the hall + (8, 0)). Both green; interrupts 0 unchanged.
+Stress:
+- `AiDeterminismTests`: re-measured: yes; green with no edit.
+- `HuntStressTests`: re-measured: yes; green with no edit (28 rows; `FourAiSeats_OnPaleHills_Seed1_KnownStall` draws at 46,217, unchanged).
+- `M6Sh2DeterminismStressTests` (Raraku seed 1): re-measured: yes; unchanged.
+- `M6Sh2QaStressTests`, `StarvedSaveTwoProcessQaStressTests`, `ReservePairingsStressTests`: re-measured: yes; green with no edit.
+- `MatchRowsM6S10Report`: re-measured: yes; the per-item table above.
+- `MatchCriterionSweepQaStressTests`: re-measured: yes; Pale Hills seed 2 left `Known` (C, BUG-1934 fixed); 24 of 24 green.
+- `FarExpandProbeQaStressTests`: re-measured: yes; unchanged (the Pale Hills FFA seed 2 row stays skipped, as on the base).
+- `HardVersusNormalTallyQaStressTests`: re-measured: yes; **32 / 5 / 0 / 5** (hard / normal / draw / none), unchanged from the base: Pale Hills 6 / 3 / 0 / 5 (seeds 2, 3 / 6, 7, 8 with the Hard seat 0 do not end by 72,000; seed 1 Hard seat 0 now wins at 57,810, was 57,825, B), Raraku 14 / 0 / 0 / 0, Vathar Crossing 12 / 2 / 0 / 0 (the class prints, it does not pin the tally).
+- `TeamAiSoakStressTests` (Soak, by name), `DefeatAiStressTests` (default loop), `MapSlice2StressTests`: re-measured: yes; green.
+- `DrawStalledRowsReportTests`: re-measured: yes; the per-item table above.
+- `EndGameHardeningTests` (Stress rows): re-measured: yes; green.
+- `M78ReserveSwitchQaStressTests`, `M78ShippedDigestQaStressTests`, `ShippedDigestReportTests`, `ReserveSwitchReportTests`: re-measured: yes; green with no edit.
+- `StarvedPickOracleQaStressTests`: re-measured: yes; six of six green with no edit.
+- `PaleHillsStallTraceTests`, `GoldLeftTraceTests`, `VatharStallTraceTests` (traces): run; green (they assert only that they ran).
+- New: `TallyHardSeatStallTraceTests` (D): run on the final tree, green.
+Handed over from the data track (rules 40 / 68):
+- `Content/AiOpeningPairsReportTests` (its `Bug0982_*` rows too): re-measured: yes; green with no edit, no cell moved.
+- `Content/HolyWarFirstWaveReportTests`, `Content/AiSpendingReportTests`, `Content/AiOpeningPairsVerdictTests`: re-measured: yes; unchanged.
+- `QA/Content/DR35ProsePinQaTests` (its `Malazan_Bug0982Prose_*` row too), `QA/Content/TeblorOpeningQaTests`, `QA/Content/D20PinQaTests`, `QA/Content/AiHouseRuleReportTests`: re-measured: yes; unchanged.
+- `QA/Content/D21OpeningsQaTests`: re-measured: yes; one cell moved, by **A**: `malazan.md` "Age II against the Whirlwind" table, `crossbow_push` v `holy_war` seed #3 "seed 71: never (defeated 17:30)" (was "defeated 17:28"; the same on A's and B's trees, so A moved it: a Malazan side that loses its last drop-off). The M6-S14 prose paragraph on `malazan.md` that names "defeated 17:28" is dated and left (cells only).
+- Run, not re-printed (b): `Content/D38ShippedOrdersReportTests`, `QA/Content/D38ShippedOrdersQaStressTests`, `QA/Content/D40PagesQaTests`, `Content/AiOpeningPairsReportTests.Bug0982_*` (three rows), `QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*`, `QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*`: all green on the final tree, so none is skipped (no `re-measured by D42` skip added). `QA/Content/D40CadreRushHardPairsQaStressTests` (asserts only the openings): green.
+Faction pages: one cell changed (above), no prose.
+
+**Rule 71 against the Producer's grep (323 files).** Every class in it ran in the default loop or the Stress category on the
+final tree (C's tree for the two Soak classes, `M6S14FourSeatQaStressTests` by name in the per-item runs and
+`TeamAiSoakStressTests` by name), green but for the rows named above. **Not run:** the rows tagged Perf in the grep's
+classes (`Ai/AiPerfTests`, `QA/AiScoutGridCostQaTests`, `QA/AiThinkCostQaTests`, `QA/AiWaveCostQaTests`,
+`QA/EndGameH6QaTests`, `QA/EndGameH6Round2QaTests`, `QA/FieldBuildFairnessQaTests`, `QA/HuntQaTests`,
+`QA/ProportionalDefenseCostQaTests`, `QA/RebuildThinkCostQaTests`, `QA/ReserveQaTests`, `QA/SharedVisionScaleQaPerfTests`,
+`Stress/AbilityManagerFuzzStressTests`, `Stress/ForestStealthScaleQaPerfTests`, `Stress/MapSlice2StressTests`,
+`Stress/StillStealthScaleQaPerfTests`): Perf, not Stress (rule 42: QA runs Perf alone); their other rows ran.
+
+**The view's scene loop (criterion 11)** on the branch (`tools/qa/scene-loop.ps1`): 138 of 139 passed first run; `BenchTest`
+red on time under the parallel Stress load ("--bench 2 took 9.6 s (limit 7 s)"), it passes alone (16.8 s, PASS), no edit.
+No scene was red because of this task's AI behaviour, so no file under `game/**` changed. `tools/qa/smoke.ps1`: PASS.
+
+**Questions for the Producer (M6-S16, rule 67), each with the developer's recommendation.**
+
+1. **BUG-1933's cure** (D): the Hard seat never builds a unit building because its wood goes first to the hall and then, a
+   load at a time, to every cheaper build step (12 Billets at population 9, the Armory, two Watchtowers), and nothing saves
+   for the Barracks: `MayReserve` is false for a seat with no army, and a reserve does not hold `build` steps anyway.
+   Recommendation: while a seat has a worker and no building that trains a non-worker unit (finished or a site), the first
+   due `build` step of such a building is the reserved step whatever `MayReserve` says, and other `build` steps pay only
+   above it (about 15 lines, no saved field, a pin move: every match in which a seat loses its unit buildings). The smaller
+   alternative (a House step waits while the economy's house test would not build one) saves the Billets' wood only.
+2. **C's churn on a site no worker can reach** (C): with no finished drop-off, such a drop-off site is now joined every
+   `StalledThinks` thinks for good (99 Builds in 6,000 ticks in `Ai/M6S16ThinkCostTests`, the seat's one worker re-sent each
+   time; 0 bytes). Placement keeps a placed site reachable (BUG-0650's site was put straight into the store), so this
+   should not happen in play. Recommendation: keep; a seat with no drop-off has no better use for that worker.
+3. **QA's BUG-1935 row asked "can still train" after the run** (A): after the cure the seat trains the Crossbowman and its
+   bank (4 / 29) pays for nothing, so it is spent, which is the point of the cure; the un-skipped row asks it before the
+   first tick instead (the scene's precondition). Recommendation: accept the re-statement.
+4. **Two QA rows re-staged that the brief did not name** (B): `HuntSweepRound2LegQaTests.ARingLeg_InterruptedBySightings_*`
+   (interrupts 3 and -1) staged their sightings inside the 48 m radius on the 128 m flat map (the defense now answers them
+   and pulls two of the four hunters home, so the raider running at the army's centroid met nobody; the far sighting stood
+   8 m from the hall). Re-staged: interrupts 3 with no building for player 0 (no hall, no radius), -1 with the raider by a
+   Billet more than 48 m from the hall. Recommendation: accept (the rows still test the leg against interruptions).
+5. **The sitting-seat oracle as this task's measure:** 13 seats sit at the end on the base and 13 on C's tree, but every one
+   is a winner of a match that ended, mostly at the population cap; the class has 98 rows (the brief said 104). It does not
+   count the shapes this task cures. Recommendation: QA's oracle skips a seat whose match is over or whose population is at
+   its cap, and counts the seats of the matches that do not end (here the five tally rows with the Hard seat 0).
+6. **B moved two rows a long way** (inside every bound): the 2v2 criterion row (Vathar Crossing seed 1, 42,301 -> 49,535)
+   and the Pale Hills 1v1v2 seed 8 (33,887 -> 57,106); the Pale Hills FFA seed 3 ends 16,435 ticks sooner. A moved the Pale
+   Hills FFA seed 4 from 47,612 to 104,423 (inside its 144,000). Reported, no finding.
 
 
 ## Testing strategy

@@ -13,6 +13,13 @@
 #   nokit       an entry with no kit                                -> FAIL ... a unit model needs a kit
 #   under       a part reaching under the ground                    -> FAIL ... under the ground
 #   noid        --unit names an id the manifest's rigidModels lacks -> FAIL ... no rigid unit model
+# M6-V34 (BUG-1954): a unit kit part must stay within 10 m of the origin along every axis (build_building.py UNIT_REACH):
+#   inside      a small part whose corners reach 9.95 m             -> RESULT
+#   far         a small part 10.5 m out on x (corner 10.6)          -> FAIL ... reaches 10.6 m from the origin, over 10 m
+#   farneg      a small part 12 m out on -z                         -> FAIL ... reaches 12.1 m
+#   tall        a pole 10.2 m tall                                  -> FAIL ... reaches 10.2 m
+#   huge        a size of 1e308 (finite in JSON, inf in float32)    -> FAIL ... reaches a point that is not finite
+#   overflow    a size and at of 1.7e308 (their sum overflows)      -> FAIL ... reaches a point that is not finite
 # NaN and Infinity are written as the strings __NaN__ / __Inf__ and replaced in the text by the bare tokens (json.load reads
 # them), as test-kit-errors.ps1 does. Needs Blender 5.2 (found as tools/import-assets.ps1 finds it); no pack file is read.
 # Usage: powershell -File tools/art/test-unit-kit-errors.ps1   prints UNIT KIT ERRORS TEST PASS and exits 0, else FAIL lines, exit 1.
@@ -43,6 +50,13 @@ $cases = [ordered]@{
     nokit      = @{ want = 'test_machine: a unit model needs a kit'; kit = $null }
     under      = @{ want = 'under the ground'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.5, 0.2); at = @(0, -0.1, 0); role = 'timber' }) }
     noid       = @{ want = 'no rigid unit model other_machine in the manifest'; kit = @($frame, $cloth); id = 'other_machine' }
+    # M6-V34 (BUG-1954): a unit kit part stays within UNIT_REACH (10 m) of the origin along every axis, and finite.
+    inside     = @{ want = 'RESULT'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.2, 0.2); at = @(9.85, 0, -9.85); role = 'timber' }) }
+    far        = @{ want = 'kit part 2 (box, role timber): reaches 10.6 m from the origin, over 10 m'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.2, 0.2); at = @(10.5, 0, 0); role = 'timber' }) }
+    farneg     = @{ want = 'kit part 2 (box, role timber): reaches 12.1 m from the origin, over 10 m'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.2, 0.2); at = @(0, 0, -12); role = 'timber' }) }
+    tall       = @{ want = 'kit part 2 (pole, role timber): reaches 10.2 m from the origin, over 10 m'; kit = @($frame, $cloth, @{ shape = 'pole'; size = @(0.05, 10.2, 0.05); at = @(0, 0, 0); role = 'timber' }) }
+    huge       = @{ want = 'kit part 2 (box, role timber): reaches a point that is not finite'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(1e308, 1, 0.2); at = @(0, 0, 0); role = 'timber' }) }
+    overflow   = @{ want = 'kit part 2 (box, role timber): reaches a point that is not finite'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(1.7e308, 1, 0.2); at = @(1.7e308, 0, 0); role = 'timber' }) }
 }
 $failures = New-Object System.Collections.Generic.List[string]
 foreach ($name in $cases.Keys) {

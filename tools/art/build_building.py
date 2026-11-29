@@ -24,6 +24,8 @@
 # building's file: one mesh, one `team` surface, the atlas layout in the extras, no skeleton, no clip map. The origin is the
 # centre of the ground plan at its lowest point (as a building's); the kit is written with its front toward -Z, the way a
 # unit figure faces (docs/04 "Scale and dimensions"), so no yaw is applied.
+# M6-V34 (BUG-1954): a unit kit has no footprint, so check_kit bounds it instead: a part reaching beyond UNIT_REACH (10 m)
+# from the origin along any axis, or to a point that is not finite, is refused with its label like every other bad part.
 import bmesh
 import bpy
 import json
@@ -174,6 +176,10 @@ FIT_MARGIN = 0.25
 CELL_SIZE = 2.0  # meters a map cell (Rts.Sim MapConstants.CellSize)
 # The thickest an awning may be: it is a flat sheet; a thicker one is a box.
 AWNING_MAX = 0.3
+# M6-V34 (BUG-1954): how far from its origin (meters, along any axis) a rigid unit kit's part may reach. A unit has no
+# footprint to bound it, and a part 1e308 m wide overflowed float32 and was dropped from the model without a word; a
+# machine is about 2 m long, so 10 m only catches a slip (1e3 typed for 1.0).
+UNIT_REACH = 10.0
 
 
 def godot_to_blender(v):
@@ -257,11 +263,13 @@ def is_number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def check_kit(b, footprint):
+def check_kit(b, footprint, reach=None):
     """Fails with a clear line on a bad kit: no parts, a part key the builder does not know (a typo would be ignored),
     an unknown shape, a size not three finite numbers over 0, an at or rotate not three finite numbers (BUG-1911: NaN
     passes every comparison, and the part vanished from the model), an awning thicker than AWNING_MAX, a role with no
-    colour, a part below the ground or (a kit with no source, drawn in meters) outside its footprint less FIT_MARGIN."""
+    colour, a part below the ground or (a kit with no source, drawn in meters) outside its footprint less FIT_MARGIN.
+    M6-V34 (BUG-1954): with `reach` (a rigid unit kit, which has no footprint), also a part with a corner that is not finite
+    (numbers so large they overflow) or farther than `reach` meters from the origin along any axis."""
     parts = b["kit"]
     if not isinstance(parts, list) or not parts:
         fail(f"{b['id']}: kit has no parts")
@@ -292,6 +300,13 @@ def check_kit(b, footprint):
             fail(f"{label}: role has no colour and is not a team part")
         m = kit_part_matrix(p)
         corners = [m @ c for c in shape_geometry(p)[0]]
+        if reach is not None:
+            # Before the ground check: an overflowed corner (inf, or NaN from inf - inf) would read as "under the ground".
+            if any(not math.isfinite(v) for c in corners for v in c):
+                fail(f"{label}: reaches a point that is not finite (its size and at overflow); a unit kit part stays within {reach:g} m of the origin")
+            far = max(max(abs(c.x), abs(c.y), abs(c.z)) for c in corners)
+            if far > reach:
+                fail(f"{label}: reaches {far:.4g} m from the origin, over {reach:g} m (a unit kit is drawn in meters as kitted; no footprint bounds it)")
         if min(c.y for c in corners) < -1e-6:
             fail(f"{label}: reaches {min(c.y for c in corners):.3f} under the ground")
         if footprint is not None:
@@ -413,8 +428,8 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
              f"roles to their colours, {{}} when every part is a team part)")
     if kit is not None:
         # M6-V31: a kit with no source is drawn in meters, so it is checked against the building's footprint (M6-V33: a
-        # unit has none).
-        check_kit(b, None if b.get("source") or unit else footprint_of(b, repo))
+        # unit has none; M6-V34, BUG-1954: it is bounded by UNIT_REACH instead).
+        check_kit(b, None if b.get("source") or unit else footprint_of(b, repo), UNIT_REACH if unit else None)
     if b.get("source"):
         objs = import_gltf(os.path.join(src_root, b["source"]))
         meshes = [o for o in objs if o.type == 'MESH']

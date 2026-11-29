@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (the original BUG-1855 loop; the traced match now ends through M6-S15 C) |
-| Status | open (triaged at the 2026-11-27-1857 ACCEPT; Producer decision in docs/01: a hunt does not chase a sighting the defense is answering; the sim's next AI task, a pin move) |
+| Status | fixed (M6-S16 B, a6c343d8) |
 | Found | 2026-11-27-1857, task M6-S15 (D's measurement; filed from the developer's patch, confirmed by QA) |
 | System | AI hunt (`MilitaryManager.Hunt`, `Fresh`) |
-| Fixed by | |
+| Fixed by | M6-S16 B (a6c343d8): while hunting, an enemy soldier within ai.defendRadius of the hall is no candidate for the hunt's sighting |
 
 ## Repro
 `Stress/PaleHillsStallTraceTests` on d26338d3 or on d26338d3 + D: seat 0's hunt (hunts 2, never recalled) re-targets
@@ -28,3 +28,4 @@ The defense answers the raid; the hunt keeps its leg (or resumes it) instead of 
   (`AiPlayer` census: any enemy unit seen is the hunt's sighting; `MilitaryManager.Hunt`: a fresh sighting replaces the
   leg), so the cure (docs/01 2026-11-28 (d) (3): while hunting, an enemy army unit within `ai.defendRadius` of the hall is
   not the hunt's sighting) is proven on a staged scene in task M6-S16, not on this trace.
+- **M6-S16 B (fixed):** the census skips as the sighting, while `Board.WaveActive && Board.Hunting`, an enemy unit it counts as an intruder (not a worker type, `HasHall`, within `ai.defendRadius`); proven on a staged scene (`Ai/HuntLeavesTheRaidTests`), measured on the test-match tables (docs/03 "Implementation (M6-S16)"). QA's note on M6-S15 D (the cut mark measured from the latest defense's end) is worded in docs/03, no code change.

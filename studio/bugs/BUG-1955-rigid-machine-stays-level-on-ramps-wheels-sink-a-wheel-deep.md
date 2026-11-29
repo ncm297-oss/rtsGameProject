@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (M6-V34, 65587e6a; verified by QA and at the 2026-11-28-1607 ACCEPT; left: BUG-1956, BUG-1957) |
 | Found | 2026-11-28-0327, task M6-V33 |
 | System | unit views (`UnitViews` rigid branch: the model is placed level at the ground under its centre) |
-| Fixed by | |
+| Fixed by | M6-V34 (65587e6a, 2026-11-28-1607) |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6V33Test.tscn` and read the `(G)` lines; windowed with
@@ -34,3 +34,15 @@ pitch (and roll) the rigid model to the plane through the terrain heights under 
 pick body is still the capsule's (`UnitPicker.PickRay` with the sim radius 0.9 m and `ExtraBodyHeight`: 2.8 m tall), so
 the drawn bucket end (1.1 m behind the centre) is outside it and the 0.9 m above the drawn top (1.89 m) picks the machine;
 both are within what a player would expect of a 0.9 m selection ring, so no change asked.
+
+## Fix (M6-V34)
+`UnitViews` tilts a shown rigid model each frame to the ground under the four corners of its footprint (the mesh's ground
+plan times the data scale, turned by its drawn facing, at its drawn position): `UnitViews.GroundPlane`, the least-squares
+plane through the four heights, the model pitched and rolled about its origin and lifted to that plane (written only when
+the tilt changes). Each corner is read by `UnitViews.ReachedHeight` from the centre: across a wall (a cell edge where the
+surfaces don't meet: a cliff, a ramp's side wall; `TerrainHeight.MaxUnder`'s rule) it reads the near side of the wall,
+so a plateau edge or a cliff foot leaves the machine level. Only the model tilts; the slot's node, bars, marks, ring and
+pick are unchanged; figures and capsules are never tilted. View only: no file under `sim/` changed.
+Regression: `QaM6V33Test` row (G) re-stated from a printed measure to a check (footprint corners within 0.05 m on the ramp,
+0.00 at the plateau edge; was 0.32 m over / under), and the new `RigidSlopeTest` (R) / (E) / (L) / (U) / (Y) / (H) / (D)
+rows. After: (G) `on a ramp ... at most 0.00 m over the ground and 0.00 m under it ... tilt slopes 0.600 / 0.000`.
