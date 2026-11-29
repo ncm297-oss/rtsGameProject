@@ -5474,6 +5474,73 @@ as one rigid shape. No sim, `ViewApi`, data, save or replay format changed.
   16.7 ms line (`main` 16.42 at M6-V32). An earlier pass in a busy window (05:00-05:05, two to four other tracks' `testhost`s)
   read the same order: base 12.85, head 12.19, capsules 1.72, 400 figures 11.94, with 40 Catapults 11.13, 1,000 figures 28.90.
 
+### Implementation (M6-V34)
+
+The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models, as built", sixth slice: data only, the
+`rigidModels` entry; no unit id in C#), and every rigid model now lies on the slope it stands on (BUG-1955). No sim,
+`ViewApi`, data, save or replay format changed.
+
+- **The loader (`UnitModels`).** `MeshBounds(type)` keeps the drawn mesh's whole bounds in the model's frame at scale 1
+  (M6-V33 kept only their top; `MeshTop` now reads them).
+- **The view (`UnitViews`).** In `Bind`, a rigid type's footprint is its mesh bounds' ground plan times the data `scale`.
+  In `Sync`, after the slot's node gets its upright yaw at the interpolated ground point, a shown rigid slot calls `Tilt`:
+  `GroundPlane(map, ground, yaw, footprint)` turns the four footprint corners by the drawn facing, reads the ground under
+  each and returns the least-squares plane through them as (slope along the model's x, slope along its z, height over the
+  centre's ground); on flat ground exactly zero. The model child's transform is then `TiltBasis(slopes)` (up the plane's
+  normal, forward kept in its heading's vertical plane, so the heading never changes) times the data scale, at that height:
+  written only when the tilt changed, so a machine on flat ground keeps `SetType`'s base transform and nothing is written
+  per frame. `SetType` resets a slot's shown tilt, so a figure (or another machine) that reuses the slot starts upright.
+  The slot's node is not tilted: the cargo marker (its child), hp bars, cast bar, marks and cue words (which read the ground
+  point and the overlay line), the selection ring and the click pick (the sim's point and radius) are all as before.
+- **The cliff rule (`ReachedHeight`).** A corner is read from the centre along a straight line, walking the cells it
+  crosses as `TerrainHeight.MaxUnder`'s `Joined` walk does (BUG-0223 / 0224): at each cell edge the two cells' surfaces are
+  compared at the crossing, and the first edge where they differ is a wall; the corner then reads the near side's height at
+  that crossing. The crossing is taken on the edge's own coordinate (a multiple of `MapConstants.CellSize`), so both cells
+  read it with u or v exactly 0 or 1, and surfaces that join (`CellCorners`) meet exactly: any step is a wall, with no
+  tolerance and no new literal. At a plateau's edge or a cliff's foot the near side is the centre's level, so the machine is
+  level. **Why not the brief's bound** ("a corner that differs from the centre by more than `MaxRampSlope` times its
+  distance is read at the centre's height"): built first and measured, it flipped a machine 18-19 degrees in one frame
+  where a corner crossed the bound beside a ramp's side wall (which grows from 0 m), and a corner crossing a low side wall
+  jumped by the wall's step; reading the near side never jumps (the near side's height at the crossing is where the corner
+  was when it reached the wall). The bound is not needed: a joined path is never steeper than the ramp it crosses.
+- **Tests.** New `game/tests/RigidSlopeTest` (headless, in the loop; the types are the manifest's `rigidModels`): (R) on
+  the ramp holding the seed-1 map's first open ramp cell, facing along it, across it and at 45 degrees, every footprint
+  corner on the ground (0.000 m; tolerance 0.05), tilted 21.8 degrees, the front 0.00 degrees off the sim facing, the node an
+  upright yaw, the ring the sim radius, the bar at ground + line + gap and level (windowed: the drawn instances); (E) at the
+  plateau edge (front over the drop) and a cliff's foot (front to the wall): no tilt, the base transform; (L) flat ground at
+  two facings: the base transform, compared exactly; (U) a figure and a capsule on the ramp: the base transforms; (Y) a
+  tilted machine's slot reused by a figure (upright) and by the other machine (its own tilt); (H) `ReachedHeight` on the
+  ramp is the ground, over the drop the plateau, and swept 1 cm a step 7 m out four ways never steps more than 6 mm (the
+  ground itself 2 m); (D) measured: driving over a ramp at game speed 1. `QaM6V33Test` (G) re-stated from "known bug" to a
+  check (footprint corners within 0.05 m on the ramp, 0.00 at the edge; was 0.32 m), (P) its model may move against its node
+  only by its tilt (the path east crosses a ramp's lip) and never while paused, (K) a buildings-only machine needs no attack
+  in a crowd of units. `RigidModelTest`: (S) 2.0-2.8 m long, at most 1.8 m wide and 2.2 m tall, within `maxTriangles`; (C) a
+  buildings-only machine attacks an enemy building; (F) the kit roles that mark a machine's ends (`bucket` behind, `head`
+  ahead; role names, not unit ids); (T) prints each colour's team texel against the nearest other tile; (B) the model's origin
+  on its ground plane (the start block's east edge meets a ramp's lip). `ModelViewTest` reads 17 models and 4 capsules from
+  the manifest with no change. `ModelShots --bench-ramp N` stands N machines on ramp cells for the bench. (H) also times
+  `GroundPlane`: 2.4 microseconds a machine a frame while turning on a ramp (100,000 calls, a busy machine), 0 bytes
+  allocated.
+- **Cost** (rules 61 / 77): 1600 x 900, `ModelShots --bench 30 --vsync off`, one Godot of this task's at a time against a
+  clone of the base (`4f479090`). **Not a quiet window:** every run had two to four other tracks' `testhost`s and, in most,
+  another track's Godot scene running (19:07-19:31); the same configuration varied by up to 1.8 ms between runs. Full-crowd
+  figures (while 90 %+ alive), ms:
+
+  | Row | Base | This change |
+  | --- | --- | --- |
+  | 400 figures (seven interleaved pairs, ABBA then alternating) | 12.58, 10.76, 12.01, 12.56, 12.05, 13.03, 12.99 (mean 12.28) | 12.80, 12.64, 12.60, 12.79, 12.49, 13.33, 13.07 (mean 12.53) |
+  | 400 figures + 60 building models, zoom 60 (ABBA) | 9.82, 10.12 (mean 9.97) | 10.03, 9.77 (mean 9.90) |
+  | 400 capsules (`--placeholder-art`) | | 1.20 |
+  | 400 figures with 20 Catapults and 20 Rams on flat ground (`--bench-rigid 40`) | | 9.06 (834 draw calls) |
+  | 400 figures + 40 machines standing on ramps (`--bench-ramp 40`, all 40 drawn tilted) | | 9.79 |
+  | 1,000 figures (`--per-side 500`, one pair) | 22.85 | 22.06, 21.78 |
+
+  The 400-figure crowd runs no new code but one array read per unit (`_tilts`), so its mean +0.25 ms (pairs +0.08 to
+  +0.59, and one +1.88 against a base outlier) is within the window's noise but not settled by it; the 60-building row is
+  0.07 under the base. A machine's tilt costs 2.4 microseconds a frame (`RigidSlopeTest` (H)) and writes its model only when
+  the tilt changes. The 1,000-figure row is far over the 16.7 ms line in this window for the base and the change alike (the
+  base read 16.51 alone at M6-V33): where it stands alone is for QA's bench, run last and alone (rule 77).
+
 ## Vision, detection, fog
 
 Fog of war and the high-ground rule are in since M4-3a (`sim/Rts.Sim/Vision/`); the last-known building ghosts, buildings

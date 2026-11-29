@@ -72,9 +72,10 @@ public sealed class UnitModels
     private readonly Atlas?[] _atlas;
     // M6-VH9 (BUG-1601): per type and Clip, the one-shot release share from the file's extras (0: the clip loops as before).
     private readonly float[][] _oneShot;
-    // M6-V33: per type, whether its model has no skeleton (drawn rigid, no clips), and its mesh's top at scale 1 (m).
+    // M6-V33: per type, whether its model has no skeleton (drawn rigid, no clips), and (M6-V34) its mesh's bounds in the
+    // model at scale 1 (m): the top lifts the overlays, the ground plan is the footprint a rigid model is tilted on.
     private readonly bool[] _rigid;
-    private readonly float[] _meshTop;
+    private readonly Aabb[] _meshBounds;
 
     /// <summary>Types with a model.</summary>
     public int ModelTypes { get; }
@@ -96,8 +97,7 @@ public sealed class UnitModels
         _atlas = new Atlas?[n];
         _oneShot = new float[n][];
         _rigid = new bool[n];
-        _meshTop = new float[n];
-        Array.Fill(_meshTop, float.NaN);
+        _meshBounds = new Aabb[n];
         Shader shader = _teamShader ??= GD.Load<Shader>(TeamShaderPath);
         var missing = new List<string>();
         for (int t = 0; t < n; t++)
@@ -106,10 +106,10 @@ public sealed class UnitModels
             _oneShot[t] = new float[ClipNames.Length];
             string path = PathFor(data.Units[t].Model);
             PackedScene? scene = Load(path, missing);
-            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out float meshTop)) continue;
+            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out Aabb meshBounds)) continue;
             _scenes[t] = scene;
             _rigid[t] = rigid;
-            _meshTop[t] = meshTop;
+            _meshBounds[t] = meshBounds;
             if (!rigid) SkinnedTypes++;
             _clipMap[t] = clipMap;
             _meshPath[t] = meshPath;
@@ -208,7 +208,14 @@ public sealed class UnitModels
     /// The top of type <paramref name="type"/>'s drawn mesh in meters above its origin (its ground) at scale 1, from the mesh's
     /// bounds in the model (M6-V33: a rigid model's overlays sit over it); NaN for a capsule type.
     /// </summary>
-    public float MeshTop(int type) => Has(type) ? _meshTop[type] : float.NaN;
+    public float MeshTop(int type) => Has(type) ? _meshBounds[type].End.Y : float.NaN;
+
+    /// <summary>
+    /// Type <paramref name="type"/>'s drawn mesh's bounds in meters in its model's frame at scale 1 (M6-V34): its ground plan
+    /// (x, z) is the footprint <see cref="UnitViews"/> tilts a rigid model on, its top is <see cref="MeshTop"/>; an empty box
+    /// for a capsule type.
+    /// </summary>
+    public Aabb MeshBounds(int type) => Has(type) ? _meshBounds[type] : default;
 
     /// <summary>Milliseconds spent finding the types' highest bones since the program started (a test counter: the first Bind of a run samples, later ones read the cache).</summary>
     public static double TopBoneMs { get; private set; }
@@ -581,13 +588,13 @@ public sealed class UnitModels
 
     // The model's first mesh with a "team" surface: its path from the root, the surface, and the texture the team shader
     // shades; and its clip map (M6-V21): per Clip, the library clip its extras name, else the state's own name. M6-V33:
-    // whether the scene has no skeleton (rigid), and that mesh's top in the model (its bounds through its parents' transforms).
-    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out float meshTop)
+    // whether the scene has no skeleton (rigid), and that mesh's bounds in the model (through its parents' transforms).
+    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out Aabb meshBounds)
     {
         meshPath = new NodePath();
         surface = -1;
         texture = null;
-        meshTop = float.NaN;
+        meshBounds = default;
         Node probe = scene.Instantiate();
         rigid = probe.FindChildren("*", "Skeleton3D", true, false).Count == 0;
         Godot.Collections.Dictionary? extras = ReadExtras(probe);
@@ -606,7 +613,7 @@ public sealed class UnitModels
                 Transform3D toRoot = Transform3D.Identity;
                 for (Node? x = n; x != null && x != probe; x = x.GetParent())
                     if (x is Node3D n3) toRoot = n3.Transform * toRoot;
-                meshTop = (toRoot * mesh.GetAabb()).End.Y;
+                meshBounds = toRoot * mesh.GetAabb();
                 break;
             }
             if (surface >= 0) break;
