@@ -103,6 +103,13 @@ public static class DataLimits
     public static readonly ImmutableArray<string> SlotIds =
         ImmutableArray.Create("worker", "line", "ranged", "shock", "caster", "siege", "unique");
 
+    /// <summary>
+    /// M8-6 (Request 56 G6): the JSON spelling of a unit row outside the seven template slots, a unit only a <c>spawn</c>
+    /// effect makes (<see cref="UnitDef.SummonedSlot"/>). Not in <see cref="SlotIds"/>: the lists that name slots
+    /// (<c>exceptSlots</c>, <c>ai.counters</c>) keep the seven template names.
+    /// </summary>
+    public const string SummonedSlotId = "summoned";
+
     /// <summary>JSON spelling of each <see cref="BuildingSlot"/>, indexed by the enum value (docs/02 "Buildings").</summary>
     public static readonly ImmutableArray<string> BuildingSlotIds = ImmutableArray.Create(
         "town_hall", "house", "camp", "infantry_hall", "ranged_hall", "shock_hall", "forge", "caster_hall", "siege_works", "watch_tower");

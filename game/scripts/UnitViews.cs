@@ -52,6 +52,9 @@ namespace Rts.Game;
 /// child is tilted: the slot's node (bars, marks, cargo marker) keeps its upright yaw, the ring and the pick keep the sim's
 /// point and radius, figures and capsules are never tilted, and a slot's next model starts upright. The model is written only
 /// when its tilt changed (on flat ground never).
+/// M6-VH11 (BUG-1956, BUG-1957): the footprint is the model's contact rectangle (<see cref="UnitModels.Contacts"/>, its wheels'
+/// bottoms), a crest's error is shared and the overhang kept clear (<see cref="GroundPlane(Heightmap, Vector3, Basis, Vector4, ReadOnlySpan{Vector3}, float)"/>),
+/// and the drawn tilt eases toward that plane in game time (<see cref="EaseTilt"/>), exact on a unit's first shown frame.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -151,9 +154,20 @@ public partial class UnitViews : Node3D
     // M6-V34 (BUG-1955): per type whether its model is tilted to the ground (a rigid model) and its footprint, the mesh's
     // ground plan times the data scale (min x, max x, min z, max z in the model's frame, m); per slot the tilt its model shows
     // (the plane's slopes along the model's x and z and its height over the centre's ground; all 0: the upright base).
+    // M6-VH11: the footprint is the contact rectangle (UnitModels.Contacts, the wheels' bottoms) times the data scale
+    // (BUG-1957), and the shown tilt is eased toward the rule's plane (BUG-1956): per slot its world up, which unit
+    // generation (0: none; generations start at 1) it was eased for, and the ground point and facing the rule's plane was last read at.
     private bool[] _tilts = Array.Empty<bool>();
     private Vector4[] _footprint = Array.Empty<Vector4>();
+    private Vector3[][] _overhang = Array.Empty<Vector3[]>();
     private Vector3[] _shownTilt = Array.Empty<Vector3>();
+    private Vector3[] _shownUp = Array.Empty<Vector3>();
+    private int[] _tiltFor = Array.Empty<int>();
+    private Vector3[] _tiltGround = Array.Empty<Vector3>();
+    private float[] _tiltFacing = Array.Empty<float>();
+    private bool[] _tiltSettled = Array.Empty<bool>();
+    // The game time (s) of the last Sync, what the next one eases tilts over from; NaN before the first.
+    private double _tiltClock = double.NaN;
 
     /// <summary>The models of the last <see cref="Bind"/>, or null when <see cref="UseModels"/> was off.</summary>
     public UnitModels? Models => _models;
@@ -295,15 +309,25 @@ public partial class UnitViews : Node3D
         _shotLength = new float[unitCapacity];
         _shotRelease = new float[unitCapacity];
         _shownTilt = new Vector3[unitCapacity];
+        _shownUp = new Vector3[unitCapacity];
+        _tiltFor = new int[unitCapacity];
+        _tiltGround = new Vector3[unitCapacity];
+        _tiltFacing = new float[unitCapacity];
+        _tiltSettled = new bool[unitCapacity];
+        _tiltClock = double.NaN;
         _tilts = new bool[data.Units.Length];
         _footprint = new Vector4[data.Units.Length];
+        _overhang = new Vector3[data.Units.Length][];
+        Array.Fill(_overhang, Array.Empty<Vector3>());
         for (int t = 0; t < _tilts.Length && _models != null; t++)
         {
             if (!_models.IsRigid(t)) continue;
-            Aabb box = _models.MeshBounds(t);
-            float s = data.Units[t].Scale;
-            _footprint[t] = new Vector4(box.Position.X * s, box.End.X * s, box.Position.Z * s, box.End.Z * s);
-            _tilts[t] = box.Size.X > 0f && box.Size.Z > 0f && float.IsFinite(box.Size.X) && float.IsFinite(box.Size.Z);
+            Vector4 c = _models.Contacts(t) * data.Units[t].Scale;
+            _footprint[t] = c;
+            Vector3[] o = _models.Overhang(t);
+            _overhang[t] = new Vector3[o.Length];
+            for (int k = 0; k < o.Length; k++) _overhang[t][k] = o[k] * data.Units[t].Scale;
+            _tilts[t] = c.Y - c.X > 0f && c.W - c.Z > 0f && float.IsFinite(c.Y - c.X) && float.IsFinite(c.W - c.Z);
         }
         _overlayLine = new float[data.Units.Length];
         for (int t = 0; t < _overlayLine.Length; t++)
@@ -481,6 +505,12 @@ public partial class UnitViews : Node3D
         FogView? fog = Fog?.Refreshed(world);
         int n = Math.Min(u.Capacity, _views.Length);
         _castCount = 0;
+        // M6-VH11 (BUG-1956): the game time since the last sync (the tick and the frame's place between ticks), which a tilt
+        // eases over: the game speed's, nothing while paused or between two syncs of the same moment, never negative. A call
+        // with no frame time (delta 0: a test's placement) shows the rule's plane at once.
+        double clock = (world.TickNumber + Math.Clamp(float.IsNaN(alpha) ? 1f : alpha, 0f, 1f)) / (double)SimConstants.TicksPerSecond;
+        float tiltTime = delta <= 0f ? -1f : double.IsNaN(_tiltClock) ? 0f : (float)Math.Max(0.0, clock - _tiltClock);
+        _tiltClock = clock;
         for (int i = 0; i < n; i++)
         {
             MeshInstance3D? view = _views[i];
@@ -529,7 +559,7 @@ public partial class UnitViews : Node3D
             var yaw = new Basis(Vector3.Up, Yaw(facing));
             view.Transform = new Transform3D(yaw, ground + new Vector3(0f, _halfHeight[type], 0f));
             // M6-V34 (BUG-1955): a rigid model lies on the ground under its footprint; its node (bars, ring, pick) stays level.
-            if (_tilts[type] && _model[i] is Node3D rigid) Tilt(i, type, rigid, world.Heightmap, ground, yaw);
+            if (_tilts[type] && _model[i] is Node3D rigid) Tilt(i, type, rigid, world.Heightmap, ground, facing, yaw, u.Generation[i], tiltTime);
 
             UnitState tint = TintStateFor(u.State[i]);
             bool lit = Flash.IsLit(i);
@@ -681,6 +711,8 @@ public partial class UnitViews : Node3D
     {
         view.Visible = false;
         _shown[slot] = false;
+        // M6-VH11: shown again (out of the fog, a new unit) it starts on the rule's plane, never eased from a stale tilt.
+        if ((uint)slot < (uint)_tiltFor.Length) _tiltFor[slot] = 0;
         // A hidden model doesn't animate (a dead slot may wait a long time for its next unit).
         if (_anim[slot] is AnimationPlayer anim) anim.Active = false;
     }
@@ -736,6 +768,7 @@ public partial class UnitViews : Node3D
         _model[slot]!.Transform = new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), new Vector3(0f, -_halfHeight[type], 0f));
         // M6-V34: the model starts upright; a rigid one is tilted by Sync's next lines (a figure that reuses the slot never is).
         _shownTilt[slot] = Vector3.Zero;
+        _tiltFor[slot] = 0;
     }
 
     /// <summary>
@@ -747,19 +780,171 @@ public partial class UnitViews : Node3D
     /// read as <see cref="ReachedHeight"/> from the centre, so a corner beyond a wall (a cliff, a ramp's side wall: the disc
     /// sampler's rule, BUG-0223 / 0224) reads the ground on the centre's side of that wall, where the wall begins; over a
     /// plateau's drop or against a cliff's foot that is the centre's own level, so the machine stays level. On flat ground
-    /// exactly (0, 0, 0). Allocation-free.
+    /// exactly (0, 0, 0). M6-VH11 (BUG-1957): the view passes the contact rectangle (<see cref="TiltFootprint"/>, the wheels'
+    /// bottoms), and over a crest the plane is raised by <paramref name="crestShare"/> of the most the ground stands over it
+    /// at the rectangle's centre and edge middles (0: the plain fit, M6-V34's rule). Allocation-free.
     /// </summary>
-    public static Vector3 GroundPlane(Heightmap map, Vector3 ground, Basis yaw, Vector4 footprint)
+    public static Vector3 GroundPlane(Heightmap map, Vector3 ground, Basis yaw, Vector4 footprint, float crestShare = CrestShare) =>
+        GroundPlane(map, ground, yaw, footprint, ReadOnlySpan<Vector3>.Empty, crestShare);
+
+    /// <summary>
+    /// <see cref="GroundPlane(Heightmap, Vector3, Basis, Vector4, float)"/> with the model's overhang points (M6-VH11, BUG-1957:
+    /// <see cref="UnitModels.Overhang"/> times the data scale, in the model's frame): where one of them would dip into the
+    /// ground (a slope ahead that the wheels have not reached yet, a ramp's foot), the plane is raised clear of the deepest dip
+    /// (or by the crest's share, whichever is more; with <paramref name="crestShare"/> 0, M6-V34's plain fit, neither).
+    /// Never leaning past <see cref="SteepestGround"/>; level at once with no ramp cell in reach (<see cref="RampDistance"/>).
+    /// Allocation-free.
+    /// </summary>
+    public static Vector3 GroundPlane(Heightmap map, Vector3 ground, Basis yaw, Vector4 footprint, ReadOnlySpan<Vector3> overhang, float crestShare = CrestShare)
     {
         float x0 = footprint.X, x1 = footprint.Y, z0 = footprint.Z, z1 = footprint.W;
+        // Only a ramp's cells slope (a step to another level is a wall, read on the near side): with no ramp cell within the
+        // reach of any point read, every reading is the centre's own height and the plane is level. Exact, and the
+        // common case's cost (a machine on open ground reads nothing).
+        float reach2 = MathF.Max(MathF.Max(x0 * x0, x1 * x1) + MathF.Max(z0 * z0, z1 * z1), 0f);
+        for (int k = 0; k < overhang.Length; k++) reach2 = MathF.Max(reach2, overhang[k].X * overhang[k].X + overhang[k].Z * overhang[k].Z);
+        int reachCells = (int)MathF.Ceiling(MathF.Sqrt(reach2) / MapConstants.CellSize) + 1;
+        if (RampDistance(map, ClampCell(ground.X / MapConstants.CellSize, map.Width), ClampCell(ground.Z / MapConstants.CellSize, map.Height)) > reachCells)
+            return Vector3.Zero;
         float h00 = CornerRise(map, ground, yaw, x0, z0), h10 = CornerRise(map, ground, yaw, x1, z0);
         float h01 = CornerRise(map, ground, yaw, x0, z1), h11 = CornerRise(map, ground, yaw, x1, z1);
-        if (h00 == 0f && h10 == 0f && h01 == 0f && h11 == 0f) return Vector3.Zero;
-        float b = (h10 + h11 - h00 - h01) / (2f * (x1 - x0));
-        float c = (h01 + h11 - h00 - h10) / (2f * (z1 - z0));
-        float mean = (h00 + h10 + h01 + h11) / 4f;
-        return new Vector3(b, c, mean - b * (x0 + x1) / 2f - c * (z0 + z1) / 2f);
+        bool level = h00 == 0f && h10 == 0f && h01 == 0f && h11 == 0f;
+        float b = 0f, c = 0f, lift = 0f;
+        if (!level)
+        {
+            b = (h10 + h11 - h00 - h01) / (2f * (x1 - x0));
+            c = (h01 + h11 - h00 - h10) / (2f * (z1 - z0));
+            float mean = (h00 + h10 + h01 + h11) / 4f;
+            lift = mean - b * (x0 + x1) / 2f - c * (z0 + z1) / 2f;
+        }
+        if (crestShare == 0f) return level ? Vector3.Zero : new Vector3(b, c, lift);
+        // M6-VH11 (BUG-1957): over a crest the plane through the four contact corners passes under the ground between them;
+        // the plane is raised by crestShare of the most the ground stands over it at the rectangle's centre and its edges'
+        // middles, so that error is shared between the contacts floating and the middle sinking. A hollow (the ground under
+        // the plane) is left alone: lowering the plane there would sink the contacts. On four level contacts there is no crest.
+        float over = 0f;
+        if (!level)
+        {
+            float xm = (x0 + x1) / 2f, zm = (z0 + z1) / 2f;
+            over = MathF.Max(over, CornerRise(map, ground, yaw, xm, zm) - (lift + b * xm + c * zm));
+            over = MathF.Max(over, CornerRise(map, ground, yaw, x0, zm) - (lift + b * x0 + c * zm));
+            over = MathF.Max(over, CornerRise(map, ground, yaw, x1, zm) - (lift + b * x1 + c * zm));
+            over = MathF.Max(over, CornerRise(map, ground, yaw, xm, z0) - (lift + b * xm + c * z0));
+            over = MathF.Max(over, CornerRise(map, ground, yaw, xm, z1) - (lift + b * xm + c * z1));
+        }
+        // The overhang: how far its lowest points would sit under the ground (each at its own height over the plane); the
+        // plane is raised clear of the deepest (a part beyond the wheels can't share: nothing holds it up but the lift).
+        float dip = 0f;
+        for (int k = 0; k < overhang.Length; k++)
+        {
+            Vector3 o = overhang[k];
+            dip = MathF.Max(dip, CornerRise(map, ground, yaw, o.X, o.Z) - (lift + b * o.X + c * o.Z + o.Y));
+        }
+        if (level && dip <= 0f) return Vector3.Zero;
+        // Never leaning more than the steepest ground the map draws (a plane fitted over a bend between two ramps' cells can
+        // combine both slopes).
+        float steep = SteepestGround(map), g2 = b * b + c * c;
+        if (g2 > steep * steep)
+        {
+            float k = steep / MathF.Sqrt(g2);
+            b *= k;
+            c *= k;
+        }
+        return new Vector3(b, c, lift + MathF.Max(crestShare * over, dip));
     }
+
+    // SteepestGround's cache: the map it was measured on and its slope.
+    private static Heightmap? _steepMap;
+    private static float _steepSlope;
+    // RampDistance's cache: the map, and per cell the distance (cells, 8-neighbour steps, at most 255) to its nearest ramp cell.
+    private static Heightmap? _rampMap;
+    private static byte[] _rampDist = Array.Empty<byte>();
+
+    /// <summary>
+    /// How many cells (8-neighbour steps, at most 255) cell (<paramref name="x"/>, <paramref name="y"/>) of map
+    /// <paramref name="map"/> is from its nearest ramp cell (M6-VH11): 0 on a ramp. Measured once per map (a breadth-first
+    /// pass) and cached; allocation-free after that.
+    /// </summary>
+    public static int RampDistance(Heightmap map, int x, int y)
+    {
+        if (!ReferenceEquals(map, _rampMap))
+        {
+            int w = map.Width, h = map.Height;
+            var dist = new byte[w * h];
+            Array.Fill(dist, byte.MaxValue);
+            var queue = new int[w * h];
+            int head = 0, tail = 0;
+            for (int cy = 0; cy < h; cy++)
+                for (int cx = 0; cx < w; cx++)
+                    if (map.IsRamp(cx, cy)) { dist[cy * w + cx] = 0; queue[tail++] = cy * w + cx; }
+            while (head < tail)
+            {
+                int c = queue[head++], cx = c % w, cy = c / w, d = dist[c] + 1;
+                if (d >= byte.MaxValue) continue;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = cx + dx, ny = cy + dy;
+                        if ((uint)nx >= (uint)w || (uint)ny >= (uint)h || dist[ny * w + nx] <= d) continue;
+                        dist[ny * w + nx] = (byte)d;
+                        queue[tail++] = ny * w + nx;
+                    }
+            }
+            _rampDist = dist;
+            _rampMap = map;
+        }
+        return (uint)x < (uint)map.Width && (uint)y < (uint)map.Height ? _rampDist[y * map.Width + x] : byte.MaxValue;
+    }
+
+    /// <summary>
+    /// The steepest slope (rise a meter) of map <paramref name="map"/>'s drawn ground (M6-VH11): over every cell, the
+    /// gradient of its surface at each of its four corners (<see cref="TerrainHeight.CellCorners"/>; a cell is bilinear, so
+    /// its steepest is at a corner). Measured once per map and cached; allocation-free after that.
+    /// </summary>
+    public static float SteepestGround(Heightmap map)
+    {
+        if (ReferenceEquals(map, _steepMap)) return _steepSlope;
+        Span<float> h = stackalloc float[4];
+        float worst = 0f;
+        const float cs = MapConstants.CellSize;
+        for (int y = 0; y < map.Height; y++)
+            for (int x = 0; x < map.Width; x++)
+            {
+                if (!map.IsRamp(x, y)) continue; // only a ramp's cells slope; the rest are level or walls
+                TerrainHeight.CellCorners(map, x, y, h);
+                float ax = MathF.Abs(h[1] - h[0]) / cs, bx = MathF.Abs(h[3] - h[2]) / cs;
+                float ay = MathF.Abs(h[2] - h[0]) / cs, by = MathF.Abs(h[3] - h[1]) / cs;
+                // Each corner's own pair of edges: (0, 0) ax / ay, (1, 0) ax / by, (0, 1) bx / ay, (1, 1) bx / by.
+                worst = MathF.Max(worst, MathF.Max(MathF.Max(ax * ax + ay * ay, ax * ax + by * by), MathF.Max(bx * bx + ay * ay, bx * bx + by * by)));
+            }
+        _steepMap = map;
+        _steepSlope = MathF.Sqrt(worst);
+        return _steepSlope;
+    }
+
+    /// <summary>
+    /// The rule's plane for a rigid model of type <paramref name="type"/> standing at <paramref name="ground"/> turned by
+    /// <paramref name="yaw"/> (M6-VH11): <see cref="GroundPlane(Heightmap, Vector3, Basis, Vector4, ReadOnlySpan{Vector3}, float)"/>
+    /// on its <see cref="TiltFootprint"/> and overhang points, what <see cref="Sync"/> eases the shown tilt toward. Zero for a type that is not tilted.
+    /// </summary>
+    public Vector3 RulePlane(Heightmap map, Vector3 ground, Basis yaw, int type) =>
+        (uint)type < (uint)_tilts.Length && _tilts[type] ? GroundPlane(map, ground, yaw, _footprint[type], _overhang[type]) : Vector3.Zero;
+
+    /// <summary>
+    /// The share of a crest's error (the most the ground stands over the contact plane between the contacts) the plane is
+    /// raised by (M6-VH11, BUG-1957): a half, so the contacts float and the middle sinks by the same amount.
+    /// </summary>
+    public const float CrestShare = 0.5f;
+
+    /// <summary>
+    /// How fast a rigid model's shown tilt may turn toward the rule's plane (<see cref="GroundPlane"/>), in degrees a second
+    /// of game time (M6-VH11, BUG-1956): 1.2 degrees a 60 Hz frame at game speed 1, so a pop of the rule's plane (a corner's
+    /// line passing a wall cell's vertex) is drawn as a short glide; faster than any drive over a ramp turns it at speed 1.
+    /// </summary>
+    public const float TiltEaseDegrees = 72f;
+
+    /// <summary>How fast a rigid model's shown lift over its ground may follow the rule's plane, m a second of game time (M6-VH11, with <see cref="TiltEaseDegrees"/>).</summary>
+    public const float TiltEaseLift = 2f;
 
     // The ground's rise over the centre's under the footprint corner (x, z) of the model's frame, as reached from the centre.
     private static float CornerRise(Heightmap map, Vector3 ground, Basis yaw, float x, float z)
@@ -822,17 +1007,76 @@ public partial class UnitViews : Node3D
     // Lays slot `slot`'s rigid model on the ground under its footprint (GroundPlane), turned about its own origin (the ground
     // point under its centre) and lifted to the plane's height there. Writes the model only when its tilt changed, so a
     // machine on flat ground keeps the base transform SetType gave it.
-    private void Tilt(int slot, int type, Node3D model, Heightmap map, Vector3 ground, Basis yaw)
+    // M6-VH11 (BUG-1956): the shown tilt eases toward the rule's plane in the world (its up turns by at most TiltEaseDegrees,
+    // its lift by TiltEaseLift, a second of `time`), so a turn on a ramp never lags and a pop of the plane is a short glide.
+    // It is the rule's plane at once on the first frame a unit is shown in the slot (`generation` new to it: spawned, out
+    // of fog, a reused slot, a new Bind after a load) and when `time` < 0 (no frame time). Once it has reached the plane and
+    // the machine stands still (same ground point and facing), the plane is not read again. Drawing state only.
+    private void Tilt(int slot, int type, Node3D model, Heightmap map, Vector3 ground, float facing, Basis yaw, int generation, float time)
     {
-        Vector3 plane = GroundPlane(map, ground, yaw, _footprint[type]);
-        if (plane == _shownTilt[slot]) return;
-        _shownTilt[slot] = plane;
+        bool snap = time < 0f || _tiltFor[slot] != generation;
+        if (!snap && _tiltSettled[slot] && ground == _tiltGround[slot] && facing == _tiltFacing[slot]) return;
+        Vector3 plane = GroundPlane(map, ground, yaw, _footprint[type], _overhang[type]);
+        bool turned = facing != _tiltFacing[slot];
+        _tiltGround[slot] = ground;
+        _tiltFacing[slot] = facing;
+        _tiltFor[slot] = generation;
+        Vector3 up = _shownUp[slot];
+        Vector3 shown = snap ? SnapTilt(plane, yaw, out up) : EaseTilt(_shownTilt[slot], ref up, plane, yaw, turned, time);
+        _tiltSettled[slot] = shown == plane;
+        _shownUp[slot] = up;
+        if (shown == _shownTilt[slot]) return;
+        _shownTilt[slot] = shown;
         float s = _modelScale[type];
-        Basis basis = plane.X == 0f && plane.Y == 0f ? Basis.Identity : TiltBasis(plane.X, plane.Y);
-        model.Transform = new Transform3D(basis.Scaled(new Vector3(s, s, s)), new Vector3(0f, plane.Z - _halfHeight[type], 0f));
+        Basis basis = shown.X == 0f && shown.Y == 0f ? Basis.Identity : TiltBasis(shown.X, shown.Y);
+        model.Transform = new Transform3D(basis.Scaled(new Vector3(s, s, s)), new Vector3(0f, shown.Z - _halfHeight[type], 0f));
     }
 
-    /// <summary>Slot <paramref name="slot"/>'s shown tilt (M6-V34): <see cref="GroundPlane"/>'s slopes and lift as last drawn; zero while upright.</summary>
+    /// <summary>
+    /// One frame of the eased tilt (M6-VH11, BUG-1956): the shown tilt <paramref name="shown"/> (slopes along the model's x and z,
+    /// lift; as <see cref="ShownTilt"/>) whose up in the world is <paramref name="up"/>, moved toward the rule's
+    /// <paramref name="plane"/> for a model turned by <paramref name="yaw"/>: its up turns by at most
+    /// <see cref="TiltEaseDegrees"/> and its lift by <see cref="TiltEaseLift"/> a second of game time <paramref name="time"/>,
+    /// together; exactly <paramref name="plane"/> once both are within reach. <paramref name="up"/> becomes the new shown up.
+    /// With no time and no turn (<paramref name="turned"/> false) it returns <paramref name="shown"/> unchanged. Allocation-free.
+    /// </summary>
+    public static Vector3 EaseTilt(Vector3 shown, ref Vector3 up, Vector3 plane, Basis yaw, bool turned, float time)
+    {
+        Vector3 target = yaw * PlaneUp(plane);
+        float angle = up.AngleTo(target), liftGap = MathF.Abs(plane.Z - shown.Z);
+        float maxAngle = Mathf.DegToRad(TiltEaseDegrees) * MathF.Max(time, 0f), maxLift = TiltEaseLift * MathF.Max(time, 0f), f = 1f;
+        if (angle > maxAngle) f = maxAngle / angle;
+        if (liftGap > maxLift) f = MathF.Min(f, maxLift / liftGap);
+        if (f >= 1f)
+        {
+            up = target;
+            return plane;
+        }
+        // Paused (no time) and not turned: exactly as it stands, not a round trip's last bits.
+        if (f <= 0f && !turned) return shown;
+        up = up.Slerp(target, f).Normalized();
+        Vector3 local = yaw.Transposed() * up;
+        return new Vector3(-local.X / local.Y, -local.Z / local.Y, shown.Z + (plane.Z - shown.Z) * f);
+    }
+
+    /// <summary>The tilt shown at once (M6-VH11): <paramref name="plane"/> itself, with its up in the world for a model turned by <paramref name="yaw"/>.</summary>
+    public static Vector3 SnapTilt(Vector3 plane, Basis yaw, out Vector3 up)
+    {
+        up = yaw * PlaneUp(plane);
+        return plane;
+    }
+
+    /// <summary>The up, in the model's frame, of a plane rising <c>plane.X</c> a meter along its x and <c>plane.Y</c> along its z (the tilt's normal).</summary>
+    public static Vector3 PlaneUp(Vector3 plane) => new Vector3(-plane.X, 1f, -plane.Y).Normalized();
+
+    /// <summary>
+    /// Type <paramref name="type"/>'s tilt footprint (M6-VH11): its contact rectangle (<see cref="UnitModels.Contacts"/>, the
+    /// wheels' bottoms) times the data scale, (min x, max x, min z, max z) in the model's frame, m; what <see cref="Sync"/>
+    /// passes <see cref="GroundPlane"/>. Zero for a type that is not tilted.
+    /// </summary>
+    public Vector4 TiltFootprint(int type) => (uint)type < (uint)_footprint.Length ? _footprint[type] : Vector4.Zero;
+
+    /// <summary>Slot <paramref name="slot"/>'s shown tilt (M6-V34; M6-VH11: eased toward <see cref="GroundPlane"/>): the drawn plane's slopes along the model's x and z and its lift, as last drawn; zero while upright.</summary>
     public Vector3 ShownTilt(int slot) => (uint)slot < (uint)_shownTilt.Length ? _shownTilt[slot] : Vector3.Zero;
 
     /// <summary>The clip a model shows for slot <paramref name="slot"/>'s sim state (M6-V20): standing, moving, attacking, a worker's three states, and casting (M6-V23; played as idle by a type whose library lacks the cast clip).</summary>

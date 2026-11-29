@@ -123,8 +123,11 @@ public partial class QaM6VH9Test : Node
             float bHalf = _data.Buildings[barracks].FootprintHeight * MapConstants.CellSize / 2f;
             int f = Spawn(0, barracks, kc + new NVector2(0f, kHalf + bHalf + 1.5f));
             if (Check(f >= 0, "(F) no Barracks in front of the Keep"))
-            {
                 _views.Sync(W);
+            // M6-VH11 (BUG-1953, BUG-1912's guard): a type drawn as its box has no model pixels: a FAIL line naming it, and on.
+            if (f >= 0 && Check(_views.ModelOf(k) != null && _views.ModelOf(f) != null,
+                    $"(F) {(_views.ModelOf(k) == null ? _data.Buildings[keep].Key : _data.Buildings[barracks].Key)}: not drawn as its model, so no model pixels"))
+            {
                 foreach (float zoom in new[] { 20f, 40f, 60f })
                 {
                     NVector2 fc = Centre(f);
@@ -281,6 +284,8 @@ public partial class QaM6VH9Test : Node
                 if (u >= 0) enemies.Add(u);
             }
         _views.Sync(W);
+        // M6-VH11 (BUG-1953): the Keep drawn as its box has no model pixels: a FAIL line naming it, and the scene goes on.
+        if (!Check(_views.ModelOf(slot) != null, $"(E) {def.Key}: not drawn as its model, so no model pixels")) { await EndMatch(); return; }
         foreach (float zoom in new[] { 20f, 40f, 60f })
         {
             _camera.SetZoom(zoom);

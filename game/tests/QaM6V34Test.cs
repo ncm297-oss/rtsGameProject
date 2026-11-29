@@ -26,15 +26,20 @@ namespace Rts.Game.Tests;
 /// <item>(S) sweep over every ramp on the map: positions along its axis from 3 m below to 3 m above it (0.25 m a step), five
 /// offsets across it, four facings (up, down, across, 45 degrees): the transform is finite, never upside down or steeper than
 /// the map's steepest ramp cell (+0.5 deg), the front is within 0.05 deg of the sim facing, the slot's node is a pure yaw, the
-/// slot has no AnimationPlayer. Measured (no threshold): how deep any mesh vertex sinks under the ground joined to the centre,
-/// tilted and (the base) level, and the worst growth of that sink over the base (KNOWN BUG-1957: up to 0.39 m into a ramp's
-/// crest; failed only over 0.5 m).</item>
+/// slot has no AnimationPlayer. M6-VH11 (BUG-1957, was KNOWN up to 0.39 m): how deep any mesh vertex sinks under the ground
+/// joined to the centre is at most 0.20 m, no placement sinks more than 0.05 m deeper than M6-V34's rule drew it (the outline's
+/// corners, no crest share), the lowest vertex floats at most 0.30 m, and within 1 m of a ramp's middle (centre line) each
+/// contact point is within 0.05 m of the ground; the level base's sink is printed beside them.</item>
 /// <item>(F) off the ramps nothing tilts: every open cell of the map, at its centre and 0.9 m toward each side, eight facings,
 /// with no ramp cell within reach of the footprint: <see cref="UnitViews.GroundPlane"/> is exactly zero (every plateau edge and
 /// cliff foot on the map, not one of each).</item>
 /// <item>(J) no jump: 1 cm steps across and along every ramp at four facings, driving along the machine's own facing every 15
-/// degrees through every ramp, and turning on the spot 1 degree a step: the tilt's change per step (KNOWN BUG-1956: 3-7 degree
-/// pops where a corner's line passes a cell vertex; failed only at 10 degrees, a flip).</item>
+/// degrees through every ramp at five offsets, and turning on the spot 1 degree a step: the rule's plane's change per step,
+/// measured (it still pops where a corner's line passes a wall cell's vertex), failed at 10 degrees (a flip) or 2 in a 1
+/// degree turn. M6-VH11 (BUG-1956, was KNOWN): the shown tilt (the rule's plane eased, <see cref="UnitViews.EaseTilt"/>) driven
+/// at the data speed with 1 / 60 s frames, every 15 degrees through every ramp at five offsets and across each ramp: under 1.5
+/// degrees a frame at game speed 1 (measured at the setup's fastest speed); and BUG-1956's four worst points driven through
+/// by the real view (ticked, three frames a tick): under 1.5 degrees a frame.</item>
 /// <item>(Z) fuzz: 50,000 seeded random points over and beyond the map (border cells and off the map included) at random
 /// facings: the plane is finite and within the steepest-ramp bound.</item>
 /// <item>(P) standing still on a ramp with the game paused: 200 syncs at random alphas and frame deltas move the model by
@@ -51,10 +56,13 @@ public partial class QaM6V34Test : Node
 {
     private const string Tag = "QA M6-V34 TEST";
     private const float CornerTolerance = 0.05f;
+    /// <summary>The deepest any mesh vertex may sink into the ground joined to the centre over the (S) sweep (M6-VH11, BUG-1957).</summary>
+    private const float SinkBound = 0.20f;
 
     private readonly List<string> _failures = new();
     private GameData _data = null!;
     private int[] _rigid = Array.Empty<int>();
+    private float _steepestAnyCorner;
     private Match _match = null!;
     private Simulation _sim = null!;
     private UnitViews _units = null!;
@@ -86,6 +94,13 @@ public partial class QaM6V34Test : Node
                 foreach (int type in _rigid) SweepRows(type, steepest);
                 foreach (int type in _rigid) FlatRows(type);
                 foreach (int type in _rigid) ContinuityRows(type);
+                // M6-VH11 (BUG-1956): the shown tilt frame to frame at game speed 1 (checked) and at the setup's fastest
+                // speed (measured, criterion 4), then BUG-1956's four worst points through the real view.
+                double fastest = 0;
+                foreach (double s in SkirmishSetup.GameSpeeds) fastest = Math.Max(fastest, s);
+                foreach (int type in _rigid) DriveRows(type, 1f, true);
+                foreach (int type in _rigid) DriveRows(type, (float)fastest, false);
+                WorstPointRows();
                 FuzzRows(steepest);
                 PausedRows();
                 BorderRows();
@@ -144,11 +159,20 @@ public partial class QaM6V34Test : Node
                 TerrainHeight.CellCorners(hm, x, y, c);
                 float sx = Math.Abs(c[1] - c[0]) / MapConstants.CellSize, sy = Math.Abs(c[2] - c[0]) / MapConstants.CellSize;
                 worst = Math.Max(worst, MathF.Atan(MathF.Sqrt(sx * sx + sy * sy)) * 180f / MathF.PI);
+                // M6-VH11, measured: the steepest at any of the cell's four corners (its surface is bilinear).
+                float sx2 = Math.Abs(c[3] - c[2]) / MapConstants.CellSize, sy2 = Math.Abs(c[3] - c[1]) / MapConstants.CellSize;
+                foreach ((float a, float b) in new[] { (sx, sy2), (sx2, sy), (sx2, sy2) })
+                    _steepestAnyCorner = Math.Max(_steepestAnyCorner, MathF.Atan(MathF.Sqrt(a * a + b * b)) * 180f / MathF.PI);
             }
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"map: steepest ground at any ramp cell corner {_steepestAnyCorner:F2} deg (measured)"));
         return worst;
     }
 
-    private Vector4 Footprint(int type)
+    // M6-VH11: the footprint the view tilts on, its contact rectangle (the wheels' bottoms) times the data scale.
+    private Vector4 Footprint(int type) => _units.TiltFootprint(type);
+
+    // M6-V34's footprint, the mesh's whole ground plan times the data scale ("today's" rule for (S)'s no-deeper clause).
+    private Vector4 OutlineFootprint(int type)
     {
         Aabb box = _units.Models!.MeshBounds(type);
         float s = _data.Units[type].Scale;
@@ -166,6 +190,13 @@ public partial class QaM6V34Test : Node
         if (!Check(slot >= 0, $"(S) {id}: no spawn")) return;
         _units.Sync(W, 1f); // the slot's node and model are made on its first sync
         Vector3[] verts = MeshVertices(slot);
+        GD.Print($"(S) {id}: contact rectangle {_units.Models!.Contacts(type)} (scale 1), mesh bounds {_units.Models.MeshBounds(type)}, overhang points {string.Join(" ", _units.Models.Overhang(type))}");
+        // M6-VH11: today's rule (M6-V34: the outline's corners, no crest share) per placement, for the no-deeper clause; the
+        // contact points (the contact rectangle's corners at the lowest vertex) for the mid-ramp clause.
+        Vector4 outline = OutlineFootprint(type), contact = Footprint(type);
+        float s = _data.Units[type].Scale, lowY = _units.Models!.MeshBounds(type).Position.Y * s;
+        float worstDeeper = 0f, worstContact = 0f, worstMiddle = 0f;
+        string deeperAt = "", contactAt = "", middleAt = "";
         var seen = new HashSet<int>();
         int ramps = 0, placements = 0, bad = 0;
         float worstTilt = 0f, worstHeading = 0f, worstSink = 0f, worstBaseSink = 0f, worstGrowth = 0f, worstMidSink = 0f;
@@ -222,16 +253,39 @@ public partial class QaM6V34Test : Node
                             worstBaseSink = Math.Max(worstBaseSink, baseSink);
                             if (allOnRamp && k == 0) worstMidSink = Math.Max(worstMidSink, sink);
                             if (sink - baseSink > worstGrowth) { worstGrowth = sink - baseSink; growthAt = string.Create(CultureInfo.InvariantCulture, $"({at.X:F2}, {at.Y:F2}) {a:F2} m along, facing {Mathf.RadToDeg(facing - axis):F0} deg off up (tilted {sink:F3}, base {baseSink:F3})"); }
+                            // Today's (M6-V34) drawing of the same placement.
+                            var yawB = new Basis(Vector3.Up, UnitViews.Yaw(facing));
+                            Vector3 groundAt = new(at.X, TerrainHeight.At(hm, at.X, at.Y), at.Y);
+                            Vector3 old = UnitViews.GroundPlane(hm, groundAt, yawB, outline, 0f);
+                            Basis oldBasis = old.X == 0f && old.Y == 0f ? Basis.Identity : UnitViews.TiltBasis(old.X, old.Y);
+                            Transform3D oldT = view.GlobalTransform * new Transform3D(oldBasis.Scaled(new Vector3(s, s, s)), new Vector3(0f, old.Z - UnitViews.DrawnHeight(_data.Units[type]) / 2f, 0f));
+                            float oldSink = Gaps(verts, oldT, at).Sink;
+                            if (sink - oldSink > worstDeeper) { worstDeeper = sink - oldSink; deeperAt = string.Create(CultureInfo.InvariantCulture, $"({at.X:F2}, {at.Y:F2}) {a:F2} m along, facing {Mathf.RadToDeg(facing - axis):F0} deg off up (now {sink:F3}, M6-V34 {oldSink:F3}; drawn plane {_units.ShownTilt(slot)}, M6-V34's {old}; deepest vertex {DeepestVertex(verts, gt, at)})"); }
+                            if (allOnRamp && k == 0)
+                            {
+                                // The contact points on a ramp's middle: each contact corner against the ground under it.
+                                foreach ((float x, float z) in new[] { (contact.X, contact.Z), (contact.Y, contact.Z), (contact.X, contact.W), (contact.Y, contact.W) })
+                                {
+                                    Vector3 c = view.GlobalTransform * (model.Transform * new Vector3(x / s, lowY / s, z / s));
+                                    float gap = Math.Abs(c.Y - TerrainHeight.At(hm, c.X, c.Z));
+                                    if (gap > worstContact) { worstContact = gap; contactAt = string.Create(CultureInfo.InvariantCulture, $"({at.X:F2}, {at.Y:F2}) {a:F2} m along, facing {Mathf.RadToDeg(facing - axis):F0} deg off up"); }
+                                    if (Math.Abs(a) <= 1f && gap > worstMiddle) { worstMiddle = gap; middleAt = string.Create(CultureInfo.InvariantCulture, $"({at.X:F2}, {at.Y:F2}) {a:F2} m along, facing {Mathf.RadToDeg(facing - axis):F0} deg off up"); }
+                                }
+                            }
                         }
                     }
             }
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"(S) {id}: {ramps} ramps, {placements} placements, {bad} bad; steepest tilt {worstTilt:F2} deg (map's steepest ramp cell {steepest:F2}); worst heading {worstHeading:F4} deg; deepest vertex sink tilted {worstSink:F3} m at {sinkAt}; base (level) {worstBaseSink:F3} m; mid-ramp centre line {worstMidSink:F3} m at {midAt}; worst growth over the base {worstGrowth:F3} m at {growthAt}; floats at most {worstHover:F3} m over the joined ground at {hoverAt}, base {worstBaseHover:F3} m"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"(S) {id}: against M6-V34's rule (the outline's corners) the most any placement now sinks deeper is {worstDeeper:F3} m at {deeperAt}; on the centre line all on the ramp the contact points are at most {worstContact:F3} m off the ground at {contactAt}, within 1 m of its middle {worstMiddle:F3} m at {middleAt}"));
         Check(ramps > 0 && placements > 100, $"(S) {id}: only {ramps} ramps / {placements} placements");
-        // KNOWN BUG-1957 (open): over a ramp's top lip the plane through the footprint's corners cuts the crest, so the machine
-        // sinks up to 0.39 m (Ram) where the level base stood on it; measured above, guarded at 0.5 m (the base's worst was 0.67).
-        if (worstGrowth > 0.05f) GD.Print(string.Create(CultureInfo.InvariantCulture, $"(S) {id}: KNOWN BUG-1957 (open): sinks {worstGrowth:F3} m deeper than the level base at a ramp's lip"));
-        Check(worstSink < 0.5f, $"(S) {id}: a vertex sinks {worstSink} m under the ground at {sinkAt}");
+        // M6-VH11 (BUG-1957): the machine sits on its contact points (the wheels), the crest's error shared; the bounds of the
+        // brief's criterion 5 (M6-V34: 0.393 m Ram, 0.243 m Catapult; floats 0.152 / 0.137).
+        Check(worstSink <= SinkBound, $"(S) {id}: a vertex sinks {worstSink} m under the ground at {sinkAt} (bound {SinkBound})");
+        Check(worstDeeper <= 0.05f, $"(S) {id}: a placement sinks {worstDeeper} m deeper than M6-V34 drew it at {deeperAt} (bound 0.05)");
+        Check(worstHover <= 0.30f, $"(S) {id}: floats {worstHover} m over the ground at {hoverAt} (bound 0.30)");
+        Check(worstMiddle <= CornerTolerance, $"(S) {id}: mid-ramp a contact point is {worstMiddle} m off the ground at {middleAt} (bound {CornerTolerance})");
         Free(slot);
     }
 
@@ -253,6 +307,22 @@ public partial class QaM6V34Test : Node
             lowest = Math.Min(lowest, p.Y - ground);
         }
         return (worst, lowest == float.MaxValue ? 0f : Math.Max(0f, lowest));
+    }
+
+    // The model-frame vertex that sinks deepest (for the report line).
+    private Vector3 DeepestVertex(Vector3[] verts, Transform3D xf, NVector2 at)
+    {
+        Heightmap hm = W.Heightmap;
+        float worst = float.MinValue;
+        Vector3 best = Vector3.Zero;
+        foreach (Vector3 v in verts)
+        {
+            Vector3 p = xf * v;
+            float ground = TerrainHeight.At(hm, p.X, p.Z);
+            if (UnitViews.ReachedHeight(hm, at.X, at.Y, p.X, p.Z) != ground) continue;
+            if (ground - p.Y > worst) { worst = ground - p.Y; best = v; }
+        }
+        return best;
     }
 
     private Vector3[] MeshVertices(int slot)
@@ -306,7 +376,7 @@ public partial class QaM6V34Test : Node
                     var ground = new Vector3(p.X, TerrainHeight.At(hm, p.X, p.Y), p.Y);
                     for (int f = 0; f < 8; f++)
                     {
-                        Vector3 plane = UnitViews.GroundPlane(hm, ground, new Basis(Vector3.Up, UnitViews.Yaw(f * MathF.PI / 4f + 0.1f)), foot);
+                        Vector3 plane = _units.RulePlane(hm, ground, new Basis(Vector3.Up, UnitViews.Yaw(f * MathF.PI / 4f + 0.1f)), type);
                         checkedN++;
                         if (plane != Vector3.Zero && tilted++ < 5)
                             _failures.Add(string.Create(CultureInfo.InvariantCulture, $"(F) {id} at ({p.X:F2}, {p.Y:F2}), no ramp within {cellsReach} cells: tilted {plane}"));
@@ -360,7 +430,7 @@ public partial class QaM6V34Test : Node
                             NVector2 p = start + dir * d;
                             if (!g.WorldToCell(p, out int px, out int py) || !g.IsPassable(px, py)) { have = false; continue; }
                             var ground = new Vector3(p.X, TerrainHeight.At(hm, p.X, p.Y), p.Y);
-                            Vector3 pl = UnitViews.GroundPlane(hm, ground, yaw, foot);
+                            Vector3 pl = _units.RulePlane(hm, ground, yaw, type);
                             Vector3 n = new Vector3(-pl.X, 1f, -pl.Y).Normalized();
                             if (have)
                             {
@@ -373,16 +443,16 @@ public partial class QaM6V34Test : Node
                         }
                     }
                 }
-                // Driving: lines along the machine's own facing (as a unit moves), every 30 degrees, through the ramp at three
-                // offsets, 1 cm a step.
-                for (int fdeg = 0; fdeg < 360; fdeg += 30)
+                // Driving: lines along the machine's own facing (as a unit moves), every 15 degrees, through the ramp at five
+                // offsets, 1 cm a step (M6-VH11: 15, the bug file's count; the rule's plane, measured: criterion 4).
+                for (int fdeg = 0; fdeg < 360; fdeg += 15)
                 {
                     float facing = fdeg * MathF.PI / 180f;
                     var yaw = new Basis(Vector3.Up, UnitViews.Yaw(facing));
                     var dir = new NVector2(MathF.Cos(facing), MathF.Sin(facing));
                     var side = new NVector2(-dir.Y, dir.X);
                     float length = 2f * half + width + 12f;
-                    for (int off = -2; off <= 2; off += 2)
+                    for (int off = -2; off <= 2; off++) // M6-VH11: five offsets, the bug file's 3.5 M steps
                     {
                         NVector2 start = mid - dir * (length / 2f) + side * (off * width / 5f);
                         Vector3 last = Vector3.Zero;
@@ -392,7 +462,7 @@ public partial class QaM6V34Test : Node
                             NVector2 p = start + dir * d;
                             if (!g.WorldToCell(p, out int px, out int py) || !g.IsPassable(px, py)) { have = false; continue; }
                             var ground = new Vector3(p.X, TerrainHeight.At(hm, p.X, p.Y), p.Y);
-                            Vector3 pl = UnitViews.GroundPlane(hm, ground, yaw, foot);
+                            Vector3 pl = _units.RulePlane(hm, ground, yaw, type);
                             Vector3 n = new Vector3(-pl.X, 1f, -pl.Y).Normalized();
                             if (have)
                             {
@@ -415,7 +485,7 @@ public partial class QaM6V34Test : Node
                     for (int k = 0; k <= 360; k++)
                     {
                         float facing = k * MathF.PI / 180f;
-                        Vector3 pl = UnitViews.GroundPlane(hm, ground, new Basis(Vector3.Up, UnitViews.Yaw(facing)), foot);
+                        Vector3 pl = _units.RulePlane(hm, ground, new Basis(Vector3.Up, UnitViews.Yaw(facing)), type);
                         // The model's up in the world: its frame's normal turned by the yaw.
                         Vector3 n = new Basis(Vector3.Up, UnitViews.Yaw(facing)) * new Vector3(-pl.X, 1f, -pl.Y).Normalized();
                         if (k > 0)
@@ -430,7 +500,7 @@ public partial class QaM6V34Test : Node
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"(J) {id}: {steps} 1 cm steps across and along every ramp: the largest change of tilt {worstCm:F3} deg in 1 cm at {cmAt}; turning on the spot 1 deg a step: the largest change of its up {worstTurn:F3} deg at {turnAt}"));
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"(J) {id} driving along its facing over every ramp, every 30 deg, 1 cm a step: {driveSteps} steps, {drivePops} of them change the tilt by 1 deg or more; the largest {worstDrive:F3} deg at {driveAt}"));
+            $"(J) {id} the rule's plane (still picture, measured) driving along its facing over every ramp, every 15 deg, 1 cm a step: {driveSteps} steps, {drivePops} of them change the tilt by 1 deg or more; the largest {worstDrive:F3} deg at {driveAt}"));
         foreach (NVector2 q in new[] { worstPrev, worstP })
         {
             var sb = new System.Text.StringBuilder();
@@ -441,15 +511,194 @@ public partial class QaM6V34Test : Node
                 float rx = q.X + off.X, rz = q.Y + off.Z;
                 sb.Append(string.Create(CultureInfo.InvariantCulture, $" corner ({rx:F3}, {rz:F3}) cell ({(int)(rx / 2f)}, {(int)(rz / 2f)}): reached {UnitViews.ReachedHeight(hm, q.X, q.Y, rx, rz) - gy:F3}, ground there {TerrainHeight.At(hm, rx, rz) - gy:F3};"));
             }
-            GD.Print(string.Create(CultureInfo.InvariantCulture, $"(J) {id} worst step detail at ({q.X:F3}, {q.Y:F3}) cell ({(int)(q.X / 2f)}, {(int)(q.Y / 2f)}), ground {gy:F3}, plane {UnitViews.GroundPlane(hm, new Vector3(q.X, gy, q.Y), worstYaw, foot)}:{sb}"));
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"(J) {id} worst step detail at ({q.X:F3}, {q.Y:F3}) cell ({(int)(q.X / 2f)}, {(int)(q.Y / 2f)}), ground {gy:F3}, plane {_units.RulePlane(hm, new Vector3(q.X, gy, q.Y), worstYaw, type)}:{sb}"));
         }
         // A flip, not a slope: a machine moves 1 cm in well under a frame, and turning 1 degree on a 31 degree ramp moves its up
-        // about 0.5 degree. KNOWN BUG-1956: a corner whose line from the centre passes a cell's vertex reads the far ground or
-        // a wall's near side by which edge the walk crosses first, so the tilt pops (3-6.4 deg in 1 cm on seed 1). The flip
-        // guard (10 deg) holds; when BUG-1956 is fixed the 1 deg line becomes the check.
-        if (worstCm >= 1f) GD.Print(string.Create(CultureInfo.InvariantCulture, $"(J) {id}: KNOWN BUG-1956 (open): the tilt jumps {worstCm:F2} deg in a 1 cm step"));
+        // about 0.5 degree. The rule's plane still pops where a corner's line from the centre passes a wall cell's vertex
+        // (BUG-1956's cause, measured above); M6-VH11 eases the shown tilt over it, checked frame by frame in DriveRows. The
+        // flip guard (10 deg) on the rule's plane stays.
         Check(worstCm < 10f, $"(J) {id}: the tilt flips {worstCm} deg in a 1 cm step at {cmAt}");
         Check(worstTurn < 2f, $"(J) {id}: the up jumps {worstTurn} deg in a 1 deg turn at {turnAt}");
+    }
+
+    // ---- (J) M6-VH11, BUG-1956: the shown tilt frame to frame ----
+
+    /// <summary>The most the shown tilt may turn from one 1 / 60 s frame to the next at game speed 1 (M6-VH11 criterion 2).</summary>
+    private const float FrameBoundDeg = 1.5f;
+
+    // A machine driven at its data speed, a fixed 1 / 60 s frame, game speed `speed`, through every ramp: along its own facing
+    // every 15 degrees at five offsets, and across each ramp at five places along it (both ways); the shown tilt is what the
+    // view draws (GroundPlane eased by UnitViews.EaseTilt, the functions Sync runs), its up compared frame to frame.
+    // Returns the worst change (deg); prints it with the frames, the largest gap between the shown up and the rule's.
+    private float DriveRows(int type, float speed, bool check)
+    {
+        string id = _data.Units[type].Key;
+        Heightmap hm = W.Heightmap;
+        NavGrid g = W.NavGrid;
+        Vector4 foot = Footprint(type);
+        float metersPerSecond = _data.Units[type].SpeedPerTick * 20f;
+        float frame = 1f / 60f, step = metersPerSecond * speed * frame;
+        var seen = new HashSet<int>();
+        long frames = 0, over1 = 0;
+        float worst = 0f, worstLag = 0f;
+        string worstAt = "", lagAt = "";
+        for (int cy = 0; cy < hm.Height; cy++)
+            for (int cx = 0; cx < hm.Width; cx++)
+            {
+                if (!hm.IsRamp(cx, cy) || !seen.Add(cy * hm.Width + cx)) continue;
+                (int minX, int maxX, int minY, int maxY) = Flood(cx, cy, seen);
+                (NVector2 mid, NVector2 up, float half, float width) = RampShape(minX, maxX, minY, maxY);
+                if (half <= 0f) continue;
+                NVector2 across = new(-up.Y, up.X);
+                float axis = MathF.Atan2(up.Y, up.X);
+                // (facing, start, length): every 15 degrees through the middle at five offsets, then across at five places.
+                for (int line = 0; line < 24 * 5 + 5 * 2; line++)
+                {
+                    float facing;
+                    NVector2 start;
+                    float length;
+                    if (line < 120)
+                    {
+                        facing = (line / 5) * 15f * MathF.PI / 180f;
+                        var dir = new NVector2(MathF.Cos(facing), MathF.Sin(facing));
+                        var side = new NVector2(-dir.Y, dir.X);
+                        length = 2f * half + width + 12f;
+                        start = mid - dir * (length / 2f) + side * ((line % 5 - 2) * width / 5f);
+                    }
+                    else
+                    {
+                        int k = line - 120;
+                        float sign = k % 2 == 0 ? 1f : -1f;
+                        facing = MathF.Atan2(across.Y * sign, across.X * sign);
+                        length = width + 8f;
+                        start = mid + up * ((k / 2 - 2) * (half + 1f) / 2f) - across * sign * (length / 2f);
+                    }
+                    var yaw = new Basis(Vector3.Up, UnitViews.Yaw(facing));
+                    var heading = new NVector2(MathF.Cos(facing), MathF.Sin(facing));
+                    bool have = false;
+                    Vector3 shown = Vector3.Zero, shownUp = Vector3.Up;
+                    for (float d = 0f; d <= length; d += step)
+                    {
+                        NVector2 p = start + heading * d;
+                        if (!g.WorldToCell(p, out int px, out int py) || !g.IsPassable(px, py)) { have = false; continue; }
+                        var ground = new Vector3(p.X, TerrainHeight.At(hm, p.X, p.Y), p.Y);
+                        Vector3 plane = _units.RulePlane(hm, ground, yaw, type);
+                        if (!have)
+                        {
+                            // A machine can't be off the passable ground: back on it, it is a first shown frame.
+                            shown = UnitViews.SnapTilt(plane, yaw, out shownUp);
+                            have = true;
+                            continue;
+                        }
+                        Vector3 before = shownUp;
+                        shown = UnitViews.EaseTilt(shown, ref shownUp, plane, yaw, false, frame * speed);
+                        float deg = Mathf.RadToDeg(before.AngleTo(shownUp));
+                        frames++;
+                        if (deg >= 1f) over1++;
+                        if (deg > worst) { worst = deg; worstAt = string.Create(CultureInfo.InvariantCulture, $"({p.X:F2}, {p.Y:F2}) facing {Mathf.RadToDeg(facing):F0} deg (ramp up at {Mathf.RadToDeg(axis):F0})"); }
+                        float lag = Mathf.RadToDeg(shownUp.AngleTo(yaw * UnitViews.PlaneUp(plane)));
+                        if (lag > worstLag) { worstLag = lag; lagAt = string.Create(CultureInfo.InvariantCulture, $"({p.X:F2}, {p.Y:F2}) facing {Mathf.RadToDeg(facing):F0} deg"); }
+                    }
+                }
+            }
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"(J) {id} driven at {metersPerSecond:F2} m/s x game speed {speed}, 1/60 s frames, every 15 deg through every ramp at five offsets and across each: {frames} frames, {over1} change the shown tilt by 1 deg or more; the largest {worst:F3} deg at {worstAt}; the shown up at most {worstLag:F2} deg off the rule's plane at {lagAt}"));
+        if (check) Check(frames > 10_000 && worst < FrameBoundDeg, $"(J) {id}: the shown tilt changes {worst} deg from one frame to the next at {worstAt} (bound {FrameBoundDeg}; {frames} frames)");
+        return worst;
+    }
+
+    // BUG-1956's four worst points, each driven through by the real view (Place + Sync at 1 / 60 s, game speed 1) at the data
+    // speed, 3 m before to 3 m after: the drawn model's up frame to frame. `drive`: the machine moves along its facing (deg,
+    // absolute); otherwise it faces `facingOffUp` deg off its ramp's up and moves across the ramp (QA's line).
+    private void WorstPointRows()
+    {
+        // The manifest's rigid types in order; QA's points name the Ram and the Catapult by their own (a type not on the
+        // manifest is skipped by name, not by a literal here: the points are BUG-1956's).
+        foreach ((string label, int index, NVector2 at, bool drive, float deg) in new[]
+        {
+            ("Ram driving at 60", 1, new NVector2(155.22f, 77.51f), true, 60f),
+            ("Ram facing 45 off up, across", 1, new NVector2(166.30f, 63.00f), false, 45f),
+            ("Catapult driving at 210", 0, new NVector2(181.28f, 96.01f), true, 210f),
+            ("Catapult facing 135 off up, across", 0, new NVector2(199.74f, 139.00f), false, 135f),
+        })
+        {
+            if (index >= _rigid.Length) { Check(false, $"(J) worst point {label}: no rigid type {index}"); continue; }
+            int type = _rigid[index];
+            string id = _data.Units[type].Key;
+            float facing;
+            NVector2 dir;
+            if (drive)
+            {
+                facing = deg * MathF.PI / 180f;
+                dir = new NVector2(MathF.Cos(facing), MathF.Sin(facing));
+            }
+            else
+            {
+                if (!AcrossLineThrough(at, out NVector2 up, out NVector2 across)) { Check(false, $"(J) worst point {label} ({at.X}, {at.Y}): on no ramp's across line"); continue; }
+                facing = MathF.Atan2(up.Y, up.X) + deg * MathF.PI / 180f;
+                dir = across;
+            }
+            int slot = SpawnUnit(0, type, at);
+            if (!Check(slot >= 0, $"(J) worst point {label}: no spawn")) continue;
+            // The sim's own clock: each tick the machine is moved one tick's data speed along the line (prev -> now), and the
+            // view syncs three 1 / 60 s frames between the two (alpha 0, 1/3, 2/3), as the match draws game speed 1.
+            float perTick = _data.Units[type].SpeedPerTick;
+            Place(slot, at - dir * 3f, facing);
+            _units.Sync(W, 1f, 1f / 60f);
+            Vector3 last = _units.ModelOf(slot)!.GlobalTransform.Basis.Y.Normalized();
+            float worst = 0f, ruleWorst = 0f;
+            Vector3 lastRule = Vector3.Zero;
+            var yaw = new Basis(Vector3.Up, UnitViews.Yaw(facing));
+            string worstAt = "";
+            for (float d = 0f; d <= 6f; d += perTick)
+            {
+                _sim.Tick();
+                U.PrevPosition[slot] = at - dir * 3f + dir * d;
+                U.Position[slot] = at - dir * 3f + dir * (d + perTick);
+                U.Facing[slot] = U.PrevFacing[slot] = facing;
+                for (int frame = 0; frame < 3; frame++)
+                {
+                    float alpha = frame / 3f;
+                    _units.Sync(W, alpha, 1f / 60f);
+                    Vector3 now = _units.ModelOf(slot)!.GlobalTransform.Basis.Y.Normalized();
+                    float change = Mathf.RadToDeg(now.AngleTo(last));
+                    Vector3 g = UnitViews.GroundPoint(W, slot, alpha);
+                    if (change > worst) { worst = change; worstAt = string.Create(CultureInfo.InvariantCulture, $"({g.X:F2}, {g.Z:F2})"); }
+                    last = now;
+                    Vector3 rule = yaw * UnitViews.PlaneUp(_units.RulePlane(W.Heightmap, g, yaw, type));
+                    if (lastRule != Vector3.Zero) ruleWorst = Math.Max(ruleWorst, Mathf.RadToDeg(rule.AngleTo(lastRule)));
+                    lastRule = rule;
+                }
+            }
+            GD.Print(string.Create(CultureInfo.InvariantCulture,
+                $"(J) {id} BUG-1956 worst point {label} ({at.X:F2}, {at.Y:F2}), driven 6 m through it at the data speed, 1/60 s frames: the drawn up changes at most {worst:F3} deg a frame at {worstAt} (the rule's plane {ruleWorst:F3})"));
+            Check(worst < FrameBoundDeg, $"(J) {id} worst point {label}: the drawn tilt changes {worst} deg in one frame at {worstAt} (bound {FrameBoundDeg})");
+            Free(slot);
+        }
+    }
+
+    // The ramp whose across line (QaM6V34's five places along it) passes within 1 cm of `p`: its up and across vectors.
+    private bool AcrossLineThrough(NVector2 p, out NVector2 up, out NVector2 across)
+    {
+        Heightmap hm = W.Heightmap;
+        var seen = new HashSet<int>();
+        for (int cy = 0; cy < hm.Height; cy++)
+            for (int cx = 0; cx < hm.Width; cx++)
+            {
+                if (!hm.IsRamp(cx, cy) || !seen.Add(cy * hm.Width + cx)) continue;
+                (int minX, int maxX, int minY, int maxY) = Flood(cx, cy, seen);
+                (NVector2 mid, NVector2 u, float half, float width) = RampShape(minX, maxX, minY, maxY);
+                if (half <= 0f) continue;
+                NVector2 a = new(-u.Y, u.X);
+                for (int line = 0; line < 5; line++)
+                {
+                    NVector2 c = mid + u * ((line - 2) * (half + 1f) / 2f);
+                    float along = NVector2.Dot(p - c, u), side = NVector2.Dot(p - c, a);
+                    if (Math.Abs(along) < 0.01f && Math.Abs(side) <= width / 2f + 2f) { up = u; across = a; return true; }
+                }
+            }
+        up = across = default;
+        return false;
     }
 
     // ---- (Z) fuzz over and beyond the map ----
@@ -469,7 +718,7 @@ public partial class QaM6V34Test : Node
                 float x = (float)(rng.NextDouble() * (w + 20f) - 10f), y = (float)(rng.NextDouble() * (h + 20f) - 10f);
                 if (k % 10 == 0) x = rng.Next(2) == 0 ? (float)rng.NextDouble() * 2f : w - (float)rng.NextDouble() * 2f; // border cells
                 var ground = new Vector3(x, TerrainHeight.At(hm, x, y), y);
-                Vector3 p = UnitViews.GroundPlane(hm, ground, new Basis(Vector3.Up, (float)(rng.NextDouble() * Math.Tau)), foot);
+                Vector3 p = _units.RulePlane(hm, ground, new Basis(Vector3.Up, (float)(rng.NextDouble() * Math.Tau)), type);
                 float tilt = MathF.Atan(MathF.Sqrt(p.X * p.X + p.Y * p.Y)) * 180f / MathF.PI;
                 bool ok = float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z) && tilt <= steepest + 0.5f;
                 worst = Math.Max(worst, tilt);

@@ -653,7 +653,9 @@ internal sealed partial class AiPlayer
                 }
                 if (worker) continue;
                 enemies++;
-                _slotSeen[(int)Data.Units[u.TypeId].Slot]++; // M5-9a: the counter memory's sighting
+                // M5-9a: the counter memory's sighting. M8-6 (Request 56 G6): seven slots wide; a summoned-slot unit is not counted.
+                int seenSlot = (int)Data.Units[u.TypeId].Slot;
+                if ((uint)seenSlot < (uint)Blackboard.SlotCount) _slotSeen[seenSlot]++;
                 sum += u.Position;
                 if (intruder)
                 {

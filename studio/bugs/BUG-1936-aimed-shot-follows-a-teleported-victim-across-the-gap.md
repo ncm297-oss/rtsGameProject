@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open (latent: no shipped ability teleports; found by M8-5) |
+| Status | fixed (M8-6, 2026-11-29; latent until then: no shipped ability teleports) |
 | Found | 2026-11-28-0327, task M8-5 |
 | System | combat: `ProjectileSystem.Track`, with the M8-5 teleport (`Abilities/TeleportSystem`) |
-| Fixed by | |
+| Fixed by | M8-6 (sim, 2026-11-29): `ProjectileSystem.LoseMovedVictims`, called at the end of `TeleportSystem.Teleport`; regression rows `Abilities/TeleportShotTests` and the flipped `QA/TeleportQaTests.Bug1936_AnAimedBoltInFlight_AtACarriedVictim_KeepsItsAimPoint_AndMisses` |
 
 ## Repro
 On the M8-5 test data (`sim/Rts.Sim.Tests/Abilities/TeleportScenes.cs`), combat on:
@@ -31,3 +31,13 @@ victim loses hit points). The row pins today's behaviour; flip it when the Produ
 Unreachable on shipped data (no teleport ships; the computer player never casts one). The fix belongs with the roster task
 that ships Shadow-step: the teleport could note its carried units for the tick, or `Track` could refuse a re-lead whose
 new aim point is farther from the old one than the lead speed allows over the ticks left.
+
+## Fix (M8-6, docs/01 2026-11-28 (f) (2))
+From the tick a teleport moves a unit (the caster, a carried or a snapped unit; not one set down where it stood), every
+aimed shot in flight at it loses its victim: the shot's `Victim` keeps the slot with generation 0, which no unit slot ever
+has (`ProjectileSystem.LostVictimGeneration`). It is then a shot whose target died in flight: never re-led, it lands at
+its aim point, strikes nothing (no splash) and its impact is a miss, also when the unit is carried back onto that point.
+Lobs, shots at buildings and units left where they stood keep their victims; a tower's aimed shot follows the rule. No
+new saved field and no save-format step (the victim handle was already saved and hashed). docs/03 "Implementation (M8-6)"
+D. QA's pinning row was flipped and renamed (it now asserts the aim point never moves, a missed impact at it, and no hit
+point lost).

@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-27-1857, task M6-V32 |
 | System | view tests: `game/tests/TeblorBuildingsTest.cs` (`ModelPixels`, `TerraceAndPickRows`) |
-| Fixed by | |
+| Fixed by | M6-VH11 (view track) |
 
 ## Repro
 In a scratch clone of the branch, imported (QA's: `<scratchpad>\clone`, after two full `tools/import-assets.ps1` runs):
@@ -36,3 +36,6 @@ M6-V32 made the Stables, Breaker's Hall (and the rebuilt Cairn) Teblor model typ
 pattern was there for the M6-V30 eight too. The fix is BUG-1912's one-line guard before `ModelPixels` (and before any
 `LUMA`-style read of `ModelOf(slot)!`). `QaM6VH9Test` and `MalazanBuildingsTest` call `ModelPixels(slot)` the same way
 (`MalazanBuildingsTest` passed with the Armory as a pointer only because its types are the M6-V26 / V28 list).
+
+## Fix (M6-VH11)
+BUG-1912's guard before `ModelPixels(slot)`: `TeblorBuildingsTest` (P) and `MalazanBuildingsTest` (P) fail a type drawn as its box with `(P) <id>: not drawn as its model, so no model pixels or bar over a drawn top` and go on to the next type; `QaM6VH9Test` (F) and (E) the same (naming the Keep or the Barracks) and run on.

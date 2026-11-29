@@ -372,11 +372,34 @@ public static partial class DataLoader
                 _c.CurrentFile = $"factions/{_folders[f]}/units.json";
                 UnitJson json = unitFiles[f]!.Units![i]!;
                 UnitDef def = _units[_unitKeys.IdOf(json.Id!)];
+                if (def.IsSummonedSlot) continue; // M8-6: its requires, if written, is refused already
                 (def.RequiresTechs, def.RequiresBuildings) = Resolve(json.Requires, $"units[{i}].requires", def.Faction, null);
             }
             FindCycles(edges);
             // Reachability means something only on otherwise clean data: a broken any-of or requires entry is reported once.
             if (_c.Errors.Count == 0) CheckAnyOfReachable(buildingFiles, buildings, unitFiles, units);
+        }
+
+        /// <summary>
+        /// M8-6 (Request 56 G7): every ability's <c>requires</c>, resolved exactly as a unit's (<see cref="Resolve"/>: a tech,
+        /// common or of the ability's own faction, or a building of its own faction; an unknown id and another faction's tech
+        /// or building are one error each, at the entry). Abilities are not nodes of the requires graph (nothing requires an
+        /// ability), so they close no cycle; an ability needing something its faction can never have is reported through that
+        /// thing.
+        /// </summary>
+        public void ResolveAbilityRequires(AbilityDef[] abilities, AbilityFileJson?[] files, List<(int Faction, int Index)> accepted)
+        {
+            var keys = new string[abilities.Length];
+            for (int k = 0; k < abilities.Length; k++) keys[k] = abilities[k].Key;
+            var index = new KeyIndex(keys);
+            foreach ((int f, int i) in accepted)
+            {
+                AbilityJson json = files[f]!.Abilities![i]!;
+                if (json.Requires == null || json.Requires.Count == 0) continue;
+                _c.CurrentFile = $"factions/{_folders[f]}/abilities.json";
+                AbilityDef def = abilities[index.IdOf(json.Id!)];
+                (def.RequiresTechs, def.RequiresBuildings) = Resolve(json.Requires, $"abilities[{i}].requires", def.Faction, null);
+            }
         }
 
         /// <summary>One <c>requires</c> entry as a graph edge: the node it names, and where it is written (for the error).</summary>
@@ -532,7 +555,8 @@ public static partial class DataLoader
             {
                 if (uf != f) continue;
                 UnitDef ud = _units[_unitKeys.IdOf(unitFiles[uf]!.Units![i]!.Id!)];
-                bool ok = (uint)ud.TrainedAtTypeId < (uint)buildingOk.Length && buildingOk[ud.TrainedAtTypeId] && AllOk(ud.RequiresTechs, ud.RequiresBuildings, techOk, buildingOk);
+                if (ud.IsSummonedSlot) continue; // M8-6: never trained; a spawn effect makes it (CheckSummonedNamed)
+                bool ok =(uint)ud.TrainedAtTypeId < (uint)buildingOk.Length && buildingOk[ud.TrainedAtTypeId] && AllOk(ud.RequiresTechs, ud.RequiresBuildings, techOk, buildingOk);
                 if (ok) continue;
                 ids.Add(ud.Key);
                 if (path == null) (file, path) = ($"factions/{_folders[f]}/units.json", $"units[{i}].trainedAt");

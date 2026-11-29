@@ -2862,7 +2862,8 @@ on a `targetGround` or `selfAura` ability (at its `kind`); a `summon` with no `s
 `targetUnit`, `teleport` and `autocast: true` are still "not supported yet". Example (shadow.md's Summon Wraiths, once a
 Wraith unit exists): `{ "id": "summon_wraiths", "kind": "summon", "castTime": 1.0, "cooldown": 50, "affects": "own_units",
 "effects": [ { "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 } ] }`. The summoned unit's stats are
-an ordinary `units.json` entry; its cost and population are not charged.
+an ordinary `units.json` entry; its cost and population are not charged. (Since M8-6 the Wraith's row says
+`"slot": "summoned"`, outside the one-per-slot rule and with no training fields: "Implementation (M8-6)".)
 
 **For the view (M4-V7).** `AbilityDef.Kind == AbilityKind.Summon` is a no-target card like `SelfAura`: the button casts,
 sending any on-map point (the caster's position); `Range` is 0 and `Radius` may be 0 (nothing to draw). The summoned
@@ -5501,8 +5502,11 @@ The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models,
   level. **Why not the brief's bound** ("a corner that differs from the centre by more than `MaxRampSlope` times its
   distance is read at the centre's height"): built first and measured, it flipped a machine 18-19 degrees in one frame
   where a corner crossed the bound beside a ramp's side wall (which grows from 0 m), and a corner crossing a low side wall
-  jumped by the wall's step; reading the near side never jumps (the near side's height at the crossing is where the corner
-  was when it reached the wall). The bound is not needed: a joined path is never steeper than the ramp it crosses.
+  jumped by the wall's step. Reading the near side does not jump as a corner crosses a wall (the near side's height at the
+  crossing is where the corner was when it reached the wall), **but it does jump where a corner's line from the centre
+  passes a wall cell's vertex** (the walk crosses the x edge or the y edge first, through a joined cell or a wall cell:
+  BUG-1956, QA measured 3-7 degrees in 1 cm). M6-VH11 eases the shown tilt over those pops; see "Implementation (M6-VH11)"
+  for the measured bound. The bound is not needed: a joined path is never steeper than the ramp it crosses.
 - **Tests.** New `game/tests/RigidSlopeTest` (headless, in the loop; the types are the manifest's `rigidModels`): (R) on
   the ramp holding the seed-1 map's first open ramp cell, facing along it, across it and at 45 degrees, every footprint
   corner on the ground (0.000 m; tolerance 0.05), tilted 21.8 degrees, the front 0.00 degrees off the sim facing, the node an
@@ -5540,6 +5544,83 @@ The Whirlwind Battering Ram is the second rigid kit model (docs/04 "Unit models,
   0.07 under the base. A machine's tilt costs 2.4 microseconds a frame (`RigidSlopeTest` (H)) and writes its model only when
   the tilt changes. The 1,000-figure row is far over the 16.7 ms line in this window for the base and the change alike (the
   base read 16.51 alone at M6-V33): where it stands alone is for QA's bench, run last and alone (rule 77).
+
+### Implementation (M6-VH11)
+
+The view's clean-up: a machine's tilt eased over the rule's pops (BUG-1956), the plane fitted to its wheels instead of its
+outline (BUG-1957), the kit builder's and the building scenes' small gaps (BUG-1952, BUG-1953) and an import self-check.
+No sim, `ViewApi`, data, save or replay format changed; no model binary changed.
+
+- **The slope rule, in plain words, as built.** A machine stands on its **contact points**, the lowest parts of its mesh:
+  `UnitModels` reads them once per model file from the drawn mesh (every vertex within `ContactBand` 2 cm of the lowest one,
+  the bottoms of the wheels; an axis they span less than `ContactLeastSpan` a quarter of the mesh on takes the mesh's
+  bounds on it) as a rectangle, `UnitModels.Contacts(type)` (Catapult x +-0.58 m, z -0.69..0.47; Ram x +-0.68, z
+  -0.23..1.01). No unit id, no per-type number. Each frame `GroundPlane` reads the ground under the rectangle's four corners
+  (as before, each `ReachedHeight` from the centre, so walls are read on the near side) and fits the plane through them.
+  Over a crest that plane passes under the ground between the wheels: it is raised by `CrestShare` (a half) of the most the
+  ground stands over it at the rectangle's centre and edge middles, so the wheels float and the middle sinks by the same
+  amount (a hollow is left alone: lowering the plane would sink the wheels). The parts beyond the wheels (its **overhang
+  points**: in each of the eight directions round the rectangle, near and far, the lowest vertex, repeated across the
+  rectangle's width there; a part higher than `OverhangSlope` times its distance out is dropped as one that can't dip) must
+  not dip into a slope the wheels have not reached (a ramp's foot): the plane is raised clear of the deepest. The tilt never
+  leans past the steepest ground the map draws (`SteepestGround`, measured once per map). With no ramp cell within reach
+  of any point read (`RampDistance`, a per-map table) the plane is level at once, exactly, with no reading.
+- **The shown tilt is eased** (`UnitViews.EaseTilt`): per slot the drawn up (in the world, so a turn on a ramp never lags) turns
+  toward the rule's plane by at most `TiltEaseDegrees` (72 degrees a second of game time: 1.2 degrees a 60 Hz frame at game
+  speed 1) and its lift by `TiltEaseLift` (2 m a second), together; once within reach it is the rule's plane exactly. The
+  time is the game's own clock (tick + alpha since the last `Sync`), so nothing moves while paused, between two syncs of the
+  same moment, or on a stopped replay, and Fast eases faster. It is the rule's plane at once on the first frame a unit is
+  shown in its slot (spawned, out of the fog, a reused slot, a new `Bind` after a load: the slot remembers the unit
+  generation it eased) and on a `Sync` with no frame time (a test's placement). Once it has reached the plane and the
+  machine stands still, the plane is not read again. Drawing state only: picking, bars, marks and the ring read the sim.
+- **Measured** (`QaM6V34Test`, `TiltEaseTest`). Shown tilt, driven at the data speed with 1 / 60 s frames every 15 degrees
+  through every ramp of the seed-1 map at five offsets and across each: **at most 1.20 degrees a frame at game speed 1**
+  (Catapult 1,002,622 frames, Ram 917,505), 1.80 at the setup's fastest (1.5x); the shown up lags the rule's plane by at
+  most 24.5 degrees (right after a pop of the rule, for at most a third of a second). BUG-1956's four worst points driven
+  through by the real view: 1.20, 0.00, 1.20, 0.00 degrees a frame (the base: 7.37, 6.40, 8.43, 3.04). **The rule itself
+  still pops** (it is not continuous where a corner's line passes a wall cell's vertex): of the 3,542,789 1 cm steps of the
+  still-picture drive, 2,419 (Catapult) and 2,843 (Ram) change it by a degree or more, the largest 4.47 / 10.34 degrees
+  (the base: 1,132 / 2,230, largest 5.51 / 7.06; the smaller rectangle and the overhang's readings meet more vertices).
+  Sinking over the (S) sweep (every mesh vertex against the joined ground): **deepest 0.048 m Catapult, 0.092 m Ram** (was
+  0.243 / 0.393), no placement more than 0.025 m deeper than M6-V34 drew it, floating at most 0.098 / 0.114 m (was 0.137 /
+  0.152); within 1 m of a ramp's middle the contact points are within 0.018 m of the ground. `RigidModelTest` (B)'s forged
+  scale-1.5 Ram: feet 0.0000 m (was -0.3142).
+- **Cost.** A moving machine near a ramp reads its four corners, five crest points and its overhang points (12 Catapult, 9
+  Ram): `RigidSlopeTest` (H) 15.8 microseconds a call in the Debug build turning on a ramp (M6-V34's four corners: 4.3 in the
+  same build), 0 bytes; a machine standing still once settled, or with no ramp in reach, reads nothing.
+- **Bench** (rules 61 / 77; 1600 x 900, `ModelShots --bench 30 --vsync off`, full-crowd frames, ms). At the task's start
+  (01:00-01:04, before any edit, the base; **not quiet**: another track's `testhost` and six `dotnet` ran): 400 figures 7.74,
+  + 60 building models 7.89, 400 capsules 0.99, with 20 Catapults and 20 Rams on flat ground 7.00, + 40 machines on ramps
+  7.95, 1,000 figures 19.16 (the flat-ground pair did not exist yet). At the end, **a quiet window** (03:19-03:36, nothing else
+  running, checked before each run), ABBA against a clone of the base (`93e88b22` with this task's `ModelShots` for the new
+  flag):
+
+  | Row | Base (A1, A2) | This change (B1, B2) |
+  | --- | --- | --- |
+  | 400 figures | 6.58, 6.36 (6.47) | 6.44, 6.35 (6.40) |
+  | 400 figures + 40 machines on ramps (`--bench-ramp 40`, 40 tilted) | 6.45, 6.47 (6.46) | 6.34, 6.46 (6.40) |
+  | 400 figures + 40 machines on flat ground (`--bench-flat 40`, new) | 6.45, 6.52 (6.49) | 6.41, 6.42 (6.42) |
+  | 400 capsules (`--placeholder-art`) | 0.82, 0.83 | 0.83, 0.82 |
+  | 400 figures + 60 building models, zoom 60 | 6.50, 6.54 (6.52) | 6.44, 6.49 (6.47) |
+  | 400 figures with 20 Catapults and 20 Rams on flat ground (`--bench-rigid 40`) | 5.98, 5.99 | 5.99, 5.99 |
+  | 1,000 figures (`--per-side 500`) | 16.47, 16.44 (16.46) | 16.48, 16.43 (16.46) |
+
+  The 400-figure row is 0.07 under the base, the ramp row 0.06 under (machines standing still read nothing once settled);
+  the 1,000-figure row is under the 16.7 ms line, alone, for both.
+- **Tests.** New `TiltEaseTest` (in the loop): (W) settled within 0.5 s (0.317 s from a 20.6-degree gap) then 0 changes in 5
+  s; (Q) paused 30 frames and a sync of the same moment move nothing; (N) the first shown frame is the rule's plane when
+  spawned, out of the fog, in a reused slot and after a load; (L) flat ground exact, also 1 s after driving off a ramp; (E)
+  plateau edge and cliff foot exact; (V) no flip; (A) 40 machines on ramps moving and turning, 120 syncs, 0 bytes; (C) a
+  forged three-wheeled rigid model built in the test (its `PackedScene` placed in the resource cache under a model path, a
+  forged data copy pointing the first rigid type at it) gets its own contact rectangle with no code change and stands on
+  its wheels. `QaM6V34Test` (J) and (S) moved from KNOWN to checks (plus the four worst points), `RigidSlopeTest` (R) and
+  `QaM6V33Test` (G) re-stated to the contact points (the same 0.05 m tolerances), (H)'s
+  cost to the full rule. `ModelShots --bench-flat N` stands N machines on flat ground (the ramp row's pair).
+- **Tooling.** `build_building.py` `check_kit` names the entry and the part for a part that is not an object and a role that
+  is not one name, and says a `colours` of the wrong kind is that (BUG-1952). `TeblorBuildingsTest`, `QaM6VH9Test` and
+  `MalazanBuildingsTest` fail a type drawn as its box by name and run on (BUG-1953). `tools/import-assets.ps1` reads back
+  every `.import` it wrote after the Godot import (`Test-Imports`; `-CheckOnly` alone): missing, a stub, an imported file not
+  there or a lost setting is a FAIL line naming it and exit 1 (`tools/art/test-import-check.ps1`).
 
 ## Vision, detection, fog
 
@@ -6637,8 +6718,9 @@ in session on a 300-tick brawl and a 3,000-tick computer-player match; the kept 
 - **Known limits.** (1) Only cells given to **snapped** units are reserved: a unit landing exactly may share a cell (or
   overlap) with a snapped unit or with units already standing there; local movement parts them as after any crowded
   arrival. (2) With the caster snapped, the others still aim at the cast point plus their offsets (the ruling's wording),
-  not at where the caster landed. (3) An aimed shot in flight at a carried unit is re-led by `ProjectileSystem.Track` to
-  the unit's new place and crosses the gap in its remaining ticks (Question 4; BUG-1936). (4) The gather reads the spatial hash as
+  not at where the caster landed. (3) *Fixed by M8-6 (BUG-1936, docs/01 2026-11-28 (f) (2)):* until then an aimed
+  shot in flight at a carried unit was re-led by `ProjectileSystem.Track` to the unit's new place and crossed the gap in
+  its remaining ticks (Question 4); now it loses its victim and misses ("Implementation (M8-6)" D). (4) The gather reads the spatial hash as
   every resolve does: a unit moved earlier in the tick by a building's placement push (phases 1-4) more than the 0.5 m
   slack beyond where the hash holds it can be missed (M8-2 Known limits (1)'s family).
 - **Tests.** `Data/TeleportLoaderTests` (criterion 1: the shape, every refusal by path), the re-stated
@@ -6702,6 +6784,206 @@ and `"shadow_step"` in the K'risnan Sorcerer's `abilities` list (`shadow_krisnan
 6. A retaliating unit's leash anchor moves with it. Recommendation: keep (else it walks home across the map at once).
 7. "Walkable for its radius class" (the brief) has no extra meaning in today's sim: standing is per cell by centre for
    every size. Recommendation: keep; a clearance rule for big units would be a movement change of its own.
+
+### Implementation (M8-6)
+
+Request 56 G6-G8 (docs/factions/shadow.md "Summoned unit", "Abilities", "Schema gaps" G6-G8; docs/01 2026-11-28 (f) (1))
+and BUG-1936 (docs/01 2026-11-28 (f) (2), (c) (1) Q4) as generic rules, built and tested on test data only: no shipped
+ability is a summon, a teleport or names a requirement (checked at the PLAN: `targetGround` x 3, `selfAura` x 1), and no
+shipped unit row is summoned, so no shipped match, data hash, pin, golden replay, save format or replay format moved.
+Code: A in `UnitDef.SummonedSlot` / `IsSummonedSlot`, `DataLimits.SummonedSlotId`, `DataLoader.BuildUnit` /
+`SummonedRefused` / `CheckSummonedNamed`, `CheckSlots`' caller, `SlotMask`, `DataLoader.AiUnit`, the reachability and
+unit-requires loops of `DataLoader.TechReader`, `AiPlayer`'s census (the counter memory), `World.Draw`'s trainable list;
+B in `AbilityJson.Requires`, `AbilityDef.Requires` / `RequiresTechs` / `RequiresBuildings` / `HasRequirement`,
+`DataLoader.BuildAbility`, `TechReader.ResolveAbilityRequires`, `AbilitySystem.CanUse` / `IsUnlocked`,
+`World.IsAbilityUnlocked` (public), `PlayerView.IsAbilityUnlocked`, `GameData.ContentHash`; C in `AbilityManager`
+(`Casters`, `Target`); D in `TeleportSystem.Teleport` and `ProjectileSystem.LoseMovedVictims` /
+`LostVictimGeneration`.
+
+- **A. The summoned slot (G6).** A unit row may say `"slot": "summoned"`. It is outside the one-per-slot rule (a faction
+  still holds exactly one unit in each of the seven template slots, plus any number of summoned rows). `UnitDef.Slot` is
+  then `UnitDef.SummonedSlot`, the value 7, one past the template slots: deliberately **not** a member of the `UnitSlot`
+  enum, which stays "the seven template slots" (its values index the seven-wide tables, and `Enum.GetValues<UnitSlot>()`
+  is read as the template by tests). On such a row `trainedAt`, `cost`, `pop`, `trainTime`, `requires` and `maxAlive` are
+  each a load error at `units[i].<field>` naming the unit, whatever the value (`[]` and a JSON `null` `maxAlive`
+  included); the def gets cost 0, pop 0, train time 0, `TrainedAt` "" (`TrainedAtTypeId` -1), no requires, no limit.
+  Every other unit field is read as for any unit. A summoned row no `spawn` effect of an ability of its own faction names
+  is one error at its `slot` (a dead row; checked only when the abilities loaded clean). A summoned type in an `ai.json`
+  train step or a composition's `units` is one error at that entry. `"summoned"` in `forestStealth.exceptSlots` or a
+  teleport's `exceptSlots` is one error at the entry ("not a template slot": those lists keep the seven names). A `spawn`
+  effect may still name a template-slot unit, as before. In play: the Train command refuses the type as
+  `TrainError.NotTrainedHere` (no building's type is its `TrainedAtTypeId`; no value added) and no building lists it in
+  `GameData.Trains`; `IsWorker` is false; a tech's `siege` filter reads it as not siege (`siege: false` matches it); a
+  tech's `units` list may name it, and a summon gets its owner's techs (hp at the spawn, every other stat as for any
+  unit). The seven-wide tables stay seven wide: `Blackboard.SlotCount`, the saved counter memory (`CTRM`), `ai.counters`,
+  `AiPlayer.CounterShare`; the census does not count an enemy unit of a summoned-slot type in the counter memory (it still
+  counts in the enemy army's size and centroid, and as an intruder). The draw rule's "can still train"
+  (`World.CanStillTrain`) leaves summoned-slot types out of the seat's unit list (otherwise the zero cost made every seat
+  of the faction "always able to train" and a passive match could never draw; a regression row). What a summoned unit is
+  in play (no cost, no population, expiry, never stealthed, its part in the defeat rule and the draw clock) stays keyed on
+  `UnitStore.IsSummoned`, not on the slot. `FactionDef.Units` lists the summoned rows too (id order).
+- **B. `requires` on an ability (G7).** `abilities.json` `requires` (optional): a list of ids resolved exactly as a unit's
+  (`TechReader.Resolve`: a tech, common or of the ability's faction, or a building of its faction; an unknown id and
+  another faction's tech or building are one error each at `abilities[i].requires[j]`; an id that is not snake_case is one
+  error there too; repeats collapse). Absent or `[]` is no requirement (today's rule). Abilities are not nodes of the
+  requires graph (nothing requires an ability), so they close no cycle. Read through `Requirements.Met` for the caster's
+  owner (`AbilitySystem.IsUnlocked`): every tech researched and an own **finished** building of every type. While unmet
+  `AbilitySystem.CanUse` is false, so a `UseAbility` command and a Shift-queued one are refused as any refused cast
+  (`CommandRefusal.AbilityUnavailable`; a refused queued one is never queued), a queued cast popped later is dropped as one
+  on cooldown is, and no cooldown or resource is touched. A start rule only: a cast under way when a required building dies
+  finishes (its cooldown starts as usual); the next cast is refused. The computer player does not send it (C).
+- **C. The computer player's summon (G8).** In `AbilityManager.Target`: a summon with no radius (the loader gives none to
+  a summon whose effects are all `spawn`) is cast at the caster when at least `ai.castMinTargets` enemy units the seat sees
+  stand within the caster type's data `sight` of it (on it counts, as every "within" of the manager; the sight is the
+  type's, not a tech-raised one). A summon with a radius, a self aura and every ground ability keep the M5-4c rules to the
+  byte. In `Casters` the requirement comes first (an ability whose `requires` the seat does not meet is skipped:
+  `PlayerView.IsAbilityUnlocked`, its own techs and finished buildings, no fog question), then the M8-5 teleport guard,
+  then `Target`. The judging rule is the M5-4c one (a summon's point is the caster's place, so a send that never lands is
+  re-sent at most `MaxTries` times while the caster stands there). No new data field, no saved field, nothing allocated in
+  a think. Easy, Normal and Hard all cast (every shipped difficulty has `useAbilities`).
+- **D. A shot in flight and a teleport (BUG-1936).** From the tick a teleport moves a unit (the caster, a carried unit, a
+  snapped unit), every aimed shot in flight whose victim it is loses its victim: `ProjectileSystem.LoseMovedVictims`, one
+  pass over the shots at the end of the resolve, sets the shot's `Victim` to the same slot with generation
+  `LostVictimGeneration` (0), which no unit slot ever has (`UnitStore` starts every slot at 1 and only counts up). From then
+  on it is exactly a shot whose target died in flight: never re-led (`Track` skips a victim that is not alive), it lands on
+  its landing tick at its aim point, strikes nothing (`Strike` returns before the splash for a victim that is not alive)
+  and its impact is a miss; it stays so whether the unit then stands, walks slowly or is carried back onto the aim point.
+  A unit the teleport left where it stood (excepted, outside the radius, another owner's, no cell within the rings, or set
+  down exactly on its own place by a cast at the caster's feet) keeps its incoming shots. Lobs (they never strike a victim
+  directly), shots at buildings and queued melee hits are untouched; a tower's aimed shot follows the rule. **No new saved
+  field and no save-format step:** the victim handle was always saved and hashed, so a save taken between the carry and
+  the landing loads and lands the same (`TeleportShotTests.ASaveBetweenTheCarryAndTheLanding_LoadsAndLandsTheSame`, and
+  the match row below). The moved units are the carried list kept in place, cut to those whose position changed.
+- **State, hash, save, replay.** Nothing new is stored. `GameData.ContentHash` adds an ability's requirement only when it
+  names one (a marker 6, then the ids as written and resolved), so data without it, or with `[]`, hashes as before; a
+  summoned row hashes as any unit row (its slot 7, its zero costs, its empty `trainedAt`). The shipped hash is the golden
+  header's (`Data/M86ContentHashTests`, read from the file, no literal).
+- **Cost.** No allocation on the new paths: a Hard seat's thinks with the summon rule and with an unmet requirement, 0
+  bytes over 2,000 ticks each; the cast door with a requirement; a teleport resolve with 500 shots in flight (260 of them
+  at carried units) and the 20 ticks after it (`Abilities/M86CostTests`). Measured (Debug, 2026-11-29, other tracks'
+  suites possibly running; `Perf`, reported, no threshold): a think tick on the summon rule median 55 us (worst 164 us,
+  the whole tick of a small flat scene); a 13-unit teleport resolve with 500 shots in flight median 50 us (worst 70 us),
+  the tick after it median 73 us (worst 136 us). The new resolve work is one pass over the shots with a binary search
+  each; a match without a teleport pays nothing new, and the cast door of an ability without a requirement one flag test.
+- **Known limits.** (1) A summoned-slot unit is worth 0 in every per-unit worth sum (the computer player's army,
+  defense and intruder sums, the army-value sample), since it has no cost; a summoned template unit still counts its
+  template's cost. (2) `ProductionManager.SpendInstead` walks the faction's units in id order and asks `TryTrain` of a
+  summoned type too, which refuses it at once (no building of its `TrainedAtTypeId`). (3) `SimConfig.ProjectileSlots`
+  reads every unit with a projectile; a summoned ranged unit's pop 0 counts as the smallest pop (1 half-pop), so it would
+  size the projectile store to the unit capacity (more slots, never fewer; the designed Wraith is melee). (4) The view's
+  `ProjectileViews` treats a changed victim as a new shot and takes its end heights again: a lost victim's height is
+  `LaunchHeight`, so a shot at a scaled unit (scale above 1) that a teleport carries drops its drawn end to 1.2 m in the
+  frame of the carry (unchanged for scale 1; see "For the view track (M8-6)"). (5) An ability requirement naming something
+  its faction can never have is not reported at the ability (it is reported through that tech's or building's own
+  reachability).
+- **Tests.** `Data/SummonedSlotLoaderTests` (criterion 1: the row loads beside the seven, the siege filter, a template
+  spawn still loads, the six refused fields one at a time and together, the unnamed row, a foreign spawn, three rows and a
+  second faction's, the train step, the composition, both `exceptSlots` lists, a second `line` unit),
+  `Data/AbilityRequiresLoaderTests` (criterion 3's loader rows: a common, own and building requirement, `[]`, an unknown
+  id, another faction's building and tech, a malformed id, a non-list), `Data/M86ContentHashTests` (criterion 8),
+  `Abilities/SummonedSlotTests` (criterion 2: appear, free, expire, the owner's techs, fight, the Train refused at every
+  building, "can still train", the counter memory on Easy / Normal / Hard), `Abilities/AbilityRequiresTests` (criterion 3),
+  `Ai/SummonCastAiTests` (criterion 4: `castMinTargets` and one fewer, just inside and just beyond the sight with the
+  enemies revealed, stealthed enemies inside it, the requirement unmet then met; each on Easy, Normal and Hard; the
+  existing radius-summon and self-aura rows untouched), `Abilities/TeleportShotTests` and the flipped
+  `QA/TeleportQaTests.Bug1936_AnAimedBoltInFlight_AtACarriedVictim_KeepsItsAimPoint_AndMisses` (criterion 5: 2 and 10
+  ticks left, carried 10 m, snapped, there and back onto the aim point, a splash shot with a unit left beside the aim
+  point, a unit left behind still hit, the caster's shot, a lob, a tower's shot, a cast at the caster's feet, a save
+  between carry and landing), `Abilities/M86MatchTests` (criterion 6: a 2,000-tick match on test data using A-D, twins and
+  a save taken with a lost shot in flight, hash-equal every tick; seeds 2 and 7), `Abilities/M86FuzzTests` (the invariant
+  fuzz at a full unit store: three seeds in the default loop, ten under `Stress`), `Abilities/M86CostTests` (criterion 9),
+  and `DataValidationTests.ShippedData_MalazanAndWhirlwind_EachFillAllSevenSlotsOnce` now counting the template rows only
+  (still exactly seven), so the Shadow roster's Wraith does not break it. Test data: `Abilities/SummonedSlotScenes` (the
+  Wraith with the page's numbers, the summons, the locked summons on the Heavy Infantry; rows looked up by id and replaced
+  or added, rule 58).
+
+**For the data track (M8-6).** When the Shadow roster lands (docs/factions/shadow.md "Summoned unit", "Abilities",
+"Faction upgrade"): the Wraith's row in `factions/shadow/units.json`, beside the seven template units, with no training
+fields:
+
+```json
+{
+  "id": "shadow_wraith",
+  "displayName": "Wraith",
+  "description": "...",
+  "slot": "summoned",
+  "model": "shadow/shadow_wraith",
+  "hp": 40,
+  "armor": 0,
+  "armorClass": "light",
+  "attack": { "value": 8, "type": "magic", "cooldown": 1.5, "range": 0.5, "windup": 0.3 },
+  "speed": 4.5,
+  "sight": 12,
+  "radius": 0.4,
+  "tags": ["..."]
+}
+```
+
+and Summon Wraiths in `factions/shadow/abilities.json`, needing Wraith-binding:
+
+```json
+{
+  "id": "summon_wraiths",
+  "displayName": "Summon Wraiths",
+  "description": "...",
+  "kind": "summon",
+  "castTime": 1.0,
+  "cooldown": 50,
+  "autocast": false,
+  "requires": ["wraith_binding"],
+  "effects": [ { "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 } ]
+}
+```
+
+with `"summon_wraiths"` in the K'risnan Sorcerer's `abilities` list. (The `windup`, `radius`, `tags`, `description`,
+`model`, cast time, cooldown and tech id are the data track's to set from the page; the shapes are the rule.)
+
+| Rule | What it means for the file |
+| --- | --- |
+| `"slot": "summoned"` | Any number of such rows beside the seven template units (still exactly one per template slot) |
+| Refused on a summoned row | `trainedAt`, `cost`, `pop`, `trainTime`, `requires`, `maxAlive`: each a load error at `units[i].<field>` naming the unit, whatever the value (`[]` too) |
+| Must be summoned | A summoned row no `spawn` effect of its own faction names is a load error at `units[i].slot` |
+| Never trained | A summoned unit in an `ai.json` train step or a composition's `units` is a load error at that entry; the Train command refuses it |
+| `exceptSlots` | `"summoned"` is a load error in `forestStealth.exceptSlots` and in a teleport's `exceptSlots` (a summoned unit is never forest-hidden, and a teleport always carries it) |
+| Upgrades | A tech's `units` list may name it; `siege: false` matches it, `siege: true` does not; tags and attack types match as for any unit |
+| Ability `requires` | Optional; techs (common or the faction's) and the faction's own buildings, as a unit's `requires`; `[]` is none. Errors: an unknown id, another faction's tech or building, a malformed id, each at `abilities[i].requires[j]` |
+| What it does | Until met, the ability can't be cast (refused, nothing spent, no cooldown) and the computer player leaves it alone; tested only when a cast starts |
+| Computer player | Casts a spawn-only summon when at least `ai.castMinTargets` (2) enemy units it sees stand within the caster's `sight` (the Sorcerer's), once the requirement is met |
+| Hash | The Wraith's row and the `requires` field each move the data hash; land them with the Shadow roster |
+| Hash rows (red until the header moves) | `Data/M86ContentHashTests`, `Data/FactionOrderTests.TheShippedContentHash_IsTheGoldenHeaders`, `Data/MaxAliveLoaderTests`' and `Data/StillStealthLoaderTests`' hash rows and `QA/PackQaTests`' golden-header row compare the shipped hash with the `data-hash` line of `sim/Rts.Sim.Tests/Replays/cross_map_seed1.replay` (no literal): regenerate that header in the commit that lands the rows, as for every data-hash move ("Testing strategy", the golden). The cross-map run spawns no Shadow unit, so no `k` line moves |
+| Sim rows that already tolerate the rows (fix round 1, BUG-1972) | Nothing to do in the data commit; they were rehearsed on a copy carrying both rows above. A summoned row is read as never trained (`TrainedAt` "", `TrainedAtTypeId` -1, train time 0, pop 0, in no building's `Trains` list) and every template row is checked as before: `DataValidationTests.ShippedData_TrainedAt_ResolvesForAll14Units`, `QA/TrainedAtLoaderQaTests.ShippedData_EveryUnitTrainsAtAnOwnFactionBuilding_AndTheTableIsItsInverse`, `ProductionTests.UnitsTrainedAt_ListsEachBuildingsUnits_Sorted`, the shared sanity check of `QA/DataLoaderQaTests` (`ByteMutationFuzz_*`, `FindUnitAndFindFaction_*`, `RenamedTempCopy_*`, `Utf8Bom_*`, `ZeroAndEmptyWhereAllowed_*`). The draw rule's test oracles leave summoned types out of "can still train" as `World.CanStillTrain` does: `Draw/DrawReachScan.UnitsOf`, `Draw/DrawScenes.Cheapest` (behind `Draw/DropOffClauseTests`), `Draw/DrawReachTests`' and `QA/M6Sh3DrawQaTests`' cheapest-unit helpers, `QA/M6S15QaTests`' clause scan. The "none shipped" pins read the first two factions only (`TestSim.TwoFactionData`) and check that any shipped requirement resolves to own or common ids and any shipped summon spawns a unit: `Data/AbilityRequiresLoaderTests.TheTestData_ResolvesATechAndABuilding`, `Abilities/SummonTests.TheTestSummons_LoadAsSummon`, `Data/AbilityLoaderTests.Summon_WithASpawnEffect_Loads` |
+| Content tests | `Content/UnitContentTests.A_EachFaction_HasSevenUnits_OnePerSlot_InSlotOrder` and `Content/PagePinReadinessTests` (one Units table row per slot) read every unit row of a faction as a template row: they need the summoned row filtered out (`UnitDef.IsSummonedSlot`) when the Wraith lands. So do `Content/BuildingContentTests.E_EveryUnitTrainsAtAnOwnFactionBuilding_OfTheMatchingSlot` (counts every unit as trained) and `QA/Content/UnitRosterQaTests.EveryUnit_TrainsAtItsOwnFactionsHallForItsSlot` ("trainedAt is not a building"). `QA/Content/DR38ShadowPageQaTests.SummonWraithsRow_*` (3 rows) append `summon_wraiths` to a copy without looking it up first, so they fail with a duplicate id once the shipped data carries it (rule 58: look it up, then edit). The rest that the fix round's rehearsal (the two rows on a Teblor copy) turned red are the data track's usual landing work: the pages' and QA's roster and ability tables (`UnitContentTests.B_*` / `F_*`, `AbilityContentTests.EveryLoadedAbility_MatchesItsPageRow_*`, `QA/Content/UnitRosterQaTests.EveryShippedUnit_MatchesQaTable_*`), the description-wording rows (they read the two descriptions' words, and the rehearsal's were placeholders), and the hash-history rows (`D32PreFixtureTests`, `D34HashMoveTests`, `D38ShippedOrdersTests`, `QA/Content/D33QaTests`, `D34*QaTests`, `D38QaTests`). The page's "Shadow-step as built" paragraph calls BUG-1936 "Decided, not built" (`Content/ShadowStepPagePinTests.TheRuleAsBuilt_NamesTheSnapsReach_G12_AndBug1936` pins that phrase): M8-6 built it |
+
+**For the view track (M8-6).**
+
+- **Is an ability unlocked:** `World.IsAbilityUnlocked(int player, int abilityId)` (public, outside `ViewApi`): true when
+  the player meets the ability's `requires` now (or it has none), false for bad ids or no such player; cooldown and range
+  are not part of it. Read-only, allocation-free: a button can grey out every frame. Nothing shipped needs it yet.
+- **A summoned-slot unit in `game/scripts`** (from reading, not edited): `SelectionController` builds `_isWorkerType`
+  from `Slot == UnitSlot.Worker`, so a summoned-slot unit is no worker there (a right click on a node does not gather,
+  the selected-worker count leaves it out); `BenchRunner` skips workers by the same compare, so a summoned-slot unit counts
+  with the army. Neither indexes anything by the slot, so the value 7 needs no guard in the view. A summoned unit appears
+  and goes through the usual unit events (it is an ordinary unit with `ExpiresAtTick`).
+- **Shots that lose a teleported victim:** the shot keeps flying to its aim point and its impact is a miss, as for a dead
+  target. `ProjectileViews.ObserveHeights` sees the changed `ShotEnds.Victim` and takes the shot's end heights again; the
+  victim end becomes `LaunchHeight` (`ShotEnds.VictimUnitType` gives -1 for generation 0). For a unit of scale 1 nothing
+  changes on screen; for a scaled unit (the Teblor, scale 1.5) the drawn end of a shot in flight drops from 1.8 m to 1.2 m
+  in the frame of the carry. If that matters, the view can keep a slot's heights when only the victim's generation changed.
+
+**Questions for the Producer (M8-6, rule 67), each with the developer's recommendation.**
+
+1. `UnitDef.SummonedSlot` is the value 7 outside the `UnitSlot` enum, not an eighth member: a member would turn
+   `Enum.GetValues<UnitSlot>()` (read as "the template" by three tests, two of them the data track's) red today and make
+   every seven-wide table an off-by-one risk. Recommendation: keep it outside the enum.
+2. A summoned-slot unit is worth 0 in the computer player's worth sums (Known limits (1)): its defense answers a Wraith
+   raid with nothing, and a Wraith in its own army adds nothing to a wave's cost threshold. Recommendation: keep for now (a
+   Wraith lives 20 s); if the Shadow AI needs it, a generic nominal-worth field is a later change.
+3. The summon rule reads the caster type's data `sight`, not a sight a tech raised (no shipped tech raises sight).
+   Recommendation: keep.
+4. A shot that lost its victim is drawn with its end height taken again (For the view track, third item). Recommendation:
+   accept; the view may keep the heights in a later view task if a scaled Shadow unit makes it visible.
+5. The draw rule's "can still train" now leaves summoned-slot types out (A; a fix this task needed). Recommendation: keep;
+   the brief's "its part in the draw rules stays keyed on `IsSummoned`" is about the unit in play, which is unchanged.
 
 ## Data format
 
@@ -6823,9 +7105,9 @@ consumes it.
 | `buildings.json` | `{ "buildings": [ ... ] }`, each `{id, displayName, description, slot, footprint {width, height}, hp, armor, cost {gold, wood}, buildTime, popProvided, dropOff}`: `slot` is one of the ten template slots (`DataLimits.BuildingSlotIds`), footprint sides 1-4 cells, `buildTime` in seconds (to ticks), `popProvided` a multiple of 0.5 (to half-pop), `dropOff` a required bool, `requires` an optional list of tech / building ids (M3-5; resolved and gating placement since M3-6), `sight` optional meters (M4-3a: above 0 and at most 64, default `rules.json` `buildingSight`; shipped 24 on both watch towers, docs/02), `attack` optional (M4-3b: the unit `attack` object; value at least 1, range above 0, an aimed `projectile` required, `targets` not `buildings`; shipped on both watch towers), `detector` optional meters (M4-3b: above 0 and at most 64; shipped 16 on both watch towers; unused until M4-5), `scale` optional (M7-4: the view's model size, 0.5-3.0, default 1; the sim never reads it; since M7-V4 the placeholder box's height, `3 m x scale`, on the footprint's width and depth: "Implementation (M7-V4)"). Ids unique across factions (M3-2, see "Economy implementation"); exactly one building per slot per faction (M3-6, BUG-0010) |
 | `techs.json` | `{ "techs": [ ... ] }` in `common/` (shared by every faction) and in each faction folder (its own), each `{id, displayName, description, researchedAt, cost {gold, wood}, researchTime, requires?, requiresAnyOf?, effects: [{stat, amount, appliesTo {attackType?, tags?, units?, siege?}}]}`: `researchedAt` is a building slot id (a common tech resolves to each faction's building of it; a faction without one is an error), `researchTime` in seconds (to ticks), `requires` tech / building ids (resolved and gating research since M3-6), `requiresAnyOf` `{count, of: [slot ids, or in a faction file its own building ids]}`: met when `count` of the distinct listed slots hold an own finished building (M3-6; shipped on `age_ii` only), `effects` may be empty. `stat` is one of `attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration` (M7-4) (`DataLimits.TechStatIds`); `amount` is non-zero, whole for attack / armor / hp, meters for range, seconds for ability cooldown and status duration (to ticks, negative shortens it). A `statusDuration` effect takes `statuses` (statuses.json ids, at least one) and no `appliesTo`; no other stat takes `statuses` (see "Implementation (M7-4)"). `appliesTo` is required (`{}` = every unit) except on `statusDuration`; each filter it sets must match: `attackType` a damage type, `tags` any one of the unit's tags (each must be a tag some unit has), `units` unit ids (a faction tech's must be its own), `siege` true / false for the `siege` slot; a `tags` or `units` list set to `[]` is an error (M3-6, BUG-0098). Tech ids are unique across all techs files and may not equal a building id (M3-6); they number the common file's techs first, then each faction's in `common/factions.json` order, ordinal within each file (M7-3b), so a new faction's techs move no shipped id; `DataLimits.AgeTechIds` (`age_ii`) must be a common tech (M3-5, see "Implementation (M3-5)") |
 | `projectiles.json` | `{ "projectiles": [ ... ] }`, each `{id, kind, speed, hitTolerance?, leadSpeed?}`: `kind` `aimed` or `lob`, `speed` m/s (at least 1), `hitTolerance` m (aimed only, 0-2, default 0.3; an error on a lob), `leadSpeed` m/s (aimed only, not negative, default 0 = never leads; an error on a lob). Ids unique; every unit's `attack.projectile` must name one (M4-2b, see "Implementation (M4-2b)") |
-| `units.json` | `{ "units": [ ... ] }`, entries as in the example. `attack` also takes optional `minRange`, `splash` (m), and `friendlyFire` (docs/02 "Combat / Stats"); they default to 0 / false. Melee range is written as `0.5` (edge to edge). `abilities` (M4-4a, optional): ability ids of the unit's own faction, at most 4 (`DataLimits.MaxUnitAbilities`), no repeats; resolved to `UnitDef.Abilities`; shipped on the Cadre Mage (`telas_fire`), the Sapper (`cusser`) and the Priest of the Whirlwind (`sandstorm`). `passives` (M4-4b-3a, optional): at most 2 (`DataLimits.MaxUnitPassives`), one per `trigger` (`DataLimits.PassiveTriggerIds`): `{trigger: whenBelowHp, hpFraction, status, magnitude}` or `{trigger: onDeath, status, magnitude, duration, radius, units}` (see "Implementation (M4-4b-3a)"); resolved to `UnitDef.Passives`; shipped on the Zealot only. `detector` (M4-5, optional): meters, above 0, at most 64 (`UnitDef.Detector`; see "Implementation (M4-5)"). `scale` (M7-1, optional, default 1): the view's model size, 0.5-3.0 (`DataLimits.MinUnitScale` / `MaxUnitScale`), to `UnitDef.Scale`; presentation only, collision stays `radius` (docs/02 "Combat / Stats"); shipped on six Teblor units (1.5). `spawnCount` (M7-2, optional, default 1): units one queue item spawns, a whole number 1-8 (`DataLimits.MaxSpawnCount`), to `UnitDef.SpawnCount`; `cost` and `trainTime` are the item's, `pop` each unit's (see "Implementation (M7-2)"); shipped on the War-dogs (3). `passives` also takes (M7-2) `{trigger: onHit, status, magnitude, duration}`, so at most 3, still one per trigger. `carry` (M7-7, Request 48, optional, a worker only): resources the worker carries a trip, a whole number 1 to 1,000,000, to `UnitDef.Carry`; absent = `rules.json` `workerCarry` (`GameData.CarryOf`; see "Implementation (M7-7)"); shipped on the Teblor Gatherer (15, D31). `stillStealth` (M8-2, optional; JSON `null` = absent) `{status, delay}`, both required when the object is there: `status` a status of kind `stealthed`, to `UnitDef.StillStealthStatus` (-1 absent); `delay` seconds, at least one tick once converted, at most 60 (the forest's bound, `DataLimits.MaxForestStealthDelay`), to `UnitDef.StillStealthDelayTicks` (3 → 60); one error per bad field at `units[i].stillStealth.<field>`, naming the unit; an unknown key is an error. No shipped unit has it yet (the Shadow Archer: the data track). See "Implementation (M8-2)". `attack.fromStealthBonus` (M8-3, optional; JSON `null` = absent): above 0, at most 4 (`DataLimits.MaxFromStealthBonus`), to `AttackDef.FromStealthBonus` (0 absent); one error at `units[i].attack.fromStealthBonus`, naming the unit; on a building's attack any value is one error at `buildings[i].attack.fromStealthBonus`. `passives` also takes (M8-3) `{trigger: nearbyOwn, units, radius, damageBonus, maxStacks}` (`units` and `radius` as `onDeath`'s; `damageBonus` above 0, at most 1, `DataLimits.MaxPassiveDamageBonus`; `maxStacks` a whole number 1-8, `DataLimits.MaxPassiveStacks`; `status`, `magnitude`, `duration` and `hpFraction` are errors on it, `damageBonus` and `maxStacks` errors on the other three triggers), so at most 4, still one per trigger; to `UnitDef.NearbyPassive`. Neither ships yet (the Shadow Archer and the Hound: the data track). See "Implementation (M8-3)" |
+| `units.json` | `{ "units": [ ... ] }`, entries as in the example. `attack` also takes optional `minRange`, `splash` (m), and `friendlyFire` (docs/02 "Combat / Stats"); they default to 0 / false. Melee range is written as `0.5` (edge to edge). `abilities` (M4-4a, optional): ability ids of the unit's own faction, at most 4 (`DataLimits.MaxUnitAbilities`), no repeats; resolved to `UnitDef.Abilities`; shipped on the Cadre Mage (`telas_fire`), the Sapper (`cusser`) and the Priest of the Whirlwind (`sandstorm`). `passives` (M4-4b-3a, optional): at most 2 (`DataLimits.MaxUnitPassives`), one per `trigger` (`DataLimits.PassiveTriggerIds`): `{trigger: whenBelowHp, hpFraction, status, magnitude}` or `{trigger: onDeath, status, magnitude, duration, radius, units}` (see "Implementation (M4-4b-3a)"); resolved to `UnitDef.Passives`; shipped on the Zealot only. `detector` (M4-5, optional): meters, above 0, at most 64 (`UnitDef.Detector`; see "Implementation (M4-5)"). `scale` (M7-1, optional, default 1): the view's model size, 0.5-3.0 (`DataLimits.MinUnitScale` / `MaxUnitScale`), to `UnitDef.Scale`; presentation only, collision stays `radius` (docs/02 "Combat / Stats"); shipped on six Teblor units (1.5). `spawnCount` (M7-2, optional, default 1): units one queue item spawns, a whole number 1-8 (`DataLimits.MaxSpawnCount`), to `UnitDef.SpawnCount`; `cost` and `trainTime` are the item's, `pop` each unit's (see "Implementation (M7-2)"); shipped on the War-dogs (3). `passives` also takes (M7-2) `{trigger: onHit, status, magnitude, duration}`, so at most 3, still one per trigger. `carry` (M7-7, Request 48, optional, a worker only): resources the worker carries a trip, a whole number 1 to 1,000,000, to `UnitDef.Carry`; absent = `rules.json` `workerCarry` (`GameData.CarryOf`; see "Implementation (M7-7)"); shipped on the Teblor Gatherer (15, D31). `stillStealth` (M8-2, optional; JSON `null` = absent) `{status, delay}`, both required when the object is there: `status` a status of kind `stealthed`, to `UnitDef.StillStealthStatus` (-1 absent); `delay` seconds, at least one tick once converted, at most 60 (the forest's bound, `DataLimits.MaxForestStealthDelay`), to `UnitDef.StillStealthDelayTicks` (3 → 60); one error per bad field at `units[i].stillStealth.<field>`, naming the unit; an unknown key is an error. No shipped unit has it yet (the Shadow Archer: the data track). See "Implementation (M8-2)". `attack.fromStealthBonus` (M8-3, optional; JSON `null` = absent): above 0, at most 4 (`DataLimits.MaxFromStealthBonus`), to `AttackDef.FromStealthBonus` (0 absent); one error at `units[i].attack.fromStealthBonus`, naming the unit; on a building's attack any value is one error at `buildings[i].attack.fromStealthBonus`. `passives` also takes (M8-3) `{trigger: nearbyOwn, units, radius, damageBonus, maxStacks}` (`units` and `radius` as `onDeath`'s; `damageBonus` above 0, at most 1, `DataLimits.MaxPassiveDamageBonus`; `maxStacks` a whole number 1-8, `DataLimits.MaxPassiveStacks`; `status`, `magnitude`, `duration` and `hpFraction` are errors on it, `damageBonus` and `maxStacks` errors on the other three triggers), so at most 4, still one per trigger; to `UnitDef.NearbyPassive`. Neither ships yet (the Shadow Archer and the Hound: the data track). See "Implementation (M8-3)". `"slot": "summoned"` (M8-6, Request 56 G6): a row outside the seven template slots and the one-per-slot rule, with no `trainedAt`, `cost`, `pop`, `trainTime`, `requires` or `maxAlive` (each an error if written), named by a `spawn` effect of its own faction; `UnitDef.SummonedSlot` / `IsSummonedSlot`. None ships yet (the Wraith: the data track). See "Implementation (M8-6)" |
 | `statuses.json` | `{ "statuses": [ ... ] }` (M4-4a), each `{id, displayName, description, kind, damageType?, sight?, reach?, damageBonus?, onEnd?}`: `kind` `damageOverTime`, `slow`, (M4-4b-2) `blind`, (M4-4b-3a) `frenzied`, (M4-5) `stealthed` / `revealed` (at most one `revealed`), or (M7-1) `regenerating` (`DataLimits.StatusKindIds`; its magnitude is HP per second, above 0, at most 100 and at least 0.05); `damageType` (a damage table type) required on `damageOverTime`, an error on any other kind; `sight` and `reach` (m, above 0, at most 64) required on `blind`, errors on any other kind; (M7-4) `damageBonus` (above 0, at most 4) on `frenzied` only, and `onEnd {status, magnitude, duration}` on any row (see "Implementation (M7-4)"). The magnitude and duration come from the effect applying it (a blind, stealthed or revealed status takes no magnitude). Ids unique; shipped `burning` (magic damage over time), `slowed`, `blinded` (2 / 3, M4-4b-2) and `frenzied` (M4-4b-3a; its magnitude, the attack-speed increase, any fraction above 0, is the applying effect's or passive's), `stealthed` and `revealed` (M4-5, "Implementation (M4-5)"), `regenerating` (M7-1: nothing applies it in shipped data yet; the hook M9's Darkness zone and later abilities use) |
-| `abilities.json` | `{ "abilities": [ ... ] }` (M4-4a, per faction, optional), each `{id, displayName, description, kind, range, radius, castTime, cooldown, duration?, affects, autocast?, effects}`: `kind` `targetGround`, (M4-4b-3a) `selfAura` or (M4-4b-3b) `summon` (`targetUnit`: "not supported yet"); `range` m above 0 and at most `DataLimits.MaxSight` (64), required on `targetGround` and an error on `selfAura` (0 included); `radius` m above 0 and at most `DataLimits.MaxAbilityRadius` (16); `castTime` s, 0 or more, to ticks; `cooldown` s above 0, to ticks (at least 1); `duration` s, optional (0), to ticks (required with a `createZone` effect, M4-4b-2); `affects` `enemy_units`, `own_units` or `all_units`; `autocast` only `false` ("not supported yet"); `effects` at least one, each `{kind: damage, type, amount, buildings?, friendlyFire?}` (a whole amount, at least 1; M4-4b-1: `buildings` true also hits other players' buildings as structure, not with `own_units`; `friendlyFire` 0-1, the fraction own units take, above 0 only with `enemy_units`) or `{kind: applyStatus, status, magnitude, duration}` (a `statuses.json` id; magnitude whole and at least 1 for damage over time, above 0 and below 1 for a slow; duration s, at least a tick, and for damage over time a whole number of seconds, at least 1, M4-4b-1); M4-4b-2: `{kind: createZone, blocksVision?, statuses: [{status, magnitude, duration}]}` (at least one status, each by the `applyStatus` rules, a blind status without a magnitude; the ability's `duration`, at least a tick, is then required: the zone's lifetime; at most one per ability); M4-4b-3b: `{kind: spawn, unit, count, lifetime}` on a `summon` ability; M8-5: `{kind: teleport, exceptSlots?}` on a `targetGround` ability with `affects` `own_units`, as its only effect ("Implementation (M8-5)"); a field the effect kind doesn't use is an error. Ids unique across factions, numbered faction by faction in `common/factions.json` order, ordinal within a faction (M7-3b), so a new faction's abilities move no shipped id. Shipped: Malazan `telas_fire`, `cusser` (M4-4b-1); Whirlwind `sandstorm` (M4-4b-2) |
+| `abilities.json` | `{ "abilities": [ ... ] }` (M4-4a, per faction, optional), each `{id, displayName, description, kind, range, radius, castTime, cooldown, duration?, affects, autocast?, effects}`: `kind` `targetGround`, (M4-4b-3a) `selfAura` or (M4-4b-3b) `summon` (`targetUnit`: "not supported yet"); `range` m above 0 and at most `DataLimits.MaxSight` (64), required on `targetGround` and an error on `selfAura` (0 included); `radius` m above 0 and at most `DataLimits.MaxAbilityRadius` (16); `castTime` s, 0 or more, to ticks; `cooldown` s above 0, to ticks (at least 1); `duration` s, optional (0), to ticks (required with a `createZone` effect, M4-4b-2); `affects` `enemy_units`, `own_units` or `all_units`; `autocast` only `false` ("not supported yet"); `effects` at least one, each `{kind: damage, type, amount, buildings?, friendlyFire?}` (a whole amount, at least 1; M4-4b-1: `buildings` true also hits other players' buildings as structure, not with `own_units`; `friendlyFire` 0-1, the fraction own units take, above 0 only with `enemy_units`) or `{kind: applyStatus, status, magnitude, duration}` (a `statuses.json` id; magnitude whole and at least 1 for damage over time, above 0 and below 1 for a slow; duration s, at least a tick, and for damage over time a whole number of seconds, at least 1, M4-4b-1); M4-4b-2: `{kind: createZone, blocksVision?, statuses: [{status, magnitude, duration}]}` (at least one status, each by the `applyStatus` rules, a blind status without a magnitude; the ability's `duration`, at least a tick, is then required: the zone's lifetime; at most one per ability); M4-4b-3b: `{kind: spawn, unit, count, lifetime}` on a `summon` ability; M8-5: `{kind: teleport, exceptSlots?}` on a `targetGround` ability with `affects` `own_units`, as its only effect ("Implementation (M8-5)"); a field the effect kind doesn't use is an error. Ids unique across factions, numbered faction by faction in `common/factions.json` order, ordinal within a faction (M7-3b), so a new faction's abilities move no shipped id. M8-6 (Request 56 G7): `requires` (optional), a list of tech and own-faction building ids resolved exactly as a unit's `requires` (to `AbilityDef.RequiresTechs` / `RequiresBuildings`; an empty list is none), a start rule for every cast ("Implementation (M8-6)"). Shipped: Malazan `telas_fire`, `cusser` (M4-4b-1); Whirlwind `sandstorm` (M4-4b-2) |
 | `maps/<file>.json` | (M6-S7, optional folder, one file a hand-made map, loaded in the files' names' ordinal order into `GameData.Maps`) `{id, displayName, description, players, size, terrain, ramps?, starts, mines, forests}`: see "Implementation (M6-S7)" for every field and check |
 | `ai.json` | (M5-1, per faction, required) `{difficulties {easy, normal, hard}, openings, retreat}` (M5-8a: each opening `{id, displayName, description?, buildOrder, buildOrders?, compositions, attack}`): the shape and every refusal in "AI architecture", "For the data track (M5-1)", "Implementation (M5-8a)". M7-9: `buildOrders` (optional) `{easy?, normal?, hard?}`, each a step list under `buildOrder`'s rules, at least one key and at most two; a seat of a difficulty with an entry plays it, every other seat `buildOrder` ("Implementation (M7-9)"). In `ContentHash` since M5-3 (`buildOrders` only when present) |
 

@@ -37,7 +37,7 @@ public class M6Sh3DrawQaTests
     {
         UnitDef? best = null;
         foreach (int t in w.Data.Factions[w.FactionOf(p)].Units)
-            if (w.Data.Units[t].CostWood == 0 && (best == null || w.Data.Units[t].CostGold < best.CostGold)) best = w.Data.Units[t];
+            if (!w.Data.Units[t].IsSummonedSlot && w.Data.Units[t].CostWood == 0 && (best == null || w.Data.Units[t].CostGold < best.CostGold)) best = w.Data.Units[t];
         return best!;
     }
 

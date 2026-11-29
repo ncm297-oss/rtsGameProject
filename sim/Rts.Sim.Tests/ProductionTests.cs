@@ -535,7 +535,11 @@ public class ProductionTests
         Assert.Empty(d.UnitsTrainedAt(House));
         Assert.Empty(d.UnitsTrainedAt(-1));
         Assert.Empty(d.UnitsTrainedAt(d.Buildings.Length));
-        Assert.Equal(d.Units.Length, Enumerable.Range(0, d.Buildings.Length).Sum(b => d.UnitsTrainedAt(b).Length));
+        // Every unit once, but a summoned row (M8-6, BUG-1972), which no building trains.
+        Assert.Equal(d.Units.Count(u => !u.IsSummonedSlot), Enumerable.Range(0, d.Buildings.Length).Sum(b => d.UnitsTrainedAt(b).Length));
+        foreach (var u in d.Units)
+            if (u.IsSummonedSlot)
+                for (int b = 0; b < d.Buildings.Length; b++) Assert.DoesNotContain(u.Id, d.UnitsTrainedAt(b).ToArray());
     }
 
     [Fact]

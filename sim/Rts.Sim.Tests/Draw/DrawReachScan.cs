@@ -131,17 +131,22 @@ internal static class DrawReachScan
         return gold >= cheapest;
     }
 
-    /// <summary>The unit types the rule looks at for seat <paramref name="p"/>: its faction's, or every type for a seat with no faction (test data).</summary>
+    /// <summary>
+    /// The unit types the rule looks at for seat <paramref name="p"/>: its faction's, or every type for a seat with no faction
+    /// (test data); either way without a summoned-slot type (M8-6, BUG-1972: never trained, as <c>World.CanStillTrain</c> reads it).
+    /// </summary>
     internal static IEnumerable<int> UnitsOf(World w, int p)
     {
         int f = w.FactionOf(p);
         if (f >= 0)
         {
-            foreach (int t in w.Data.Factions[f].Units) yield return t;
+            foreach (int t in w.Data.Factions[f].Units)
+                if (!w.Data.Units[t].IsSummonedSlot) yield return t;
         }
         else
         {
-            for (int t = 0; t < w.Data.Units.Length; t++) yield return t;
+            for (int t = 0; t < w.Data.Units.Length; t++)
+                if (!w.Data.Units[t].IsSummonedSlot) yield return t;
         }
     }
 

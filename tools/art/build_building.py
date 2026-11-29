@@ -275,6 +275,11 @@ def check_kit(b, footprint, reach=None):
         fail(f"{b['id']}: kit has no parts")
     roles = set(b.get("colours", {})) | set(b.get("team", []))
     for i, p in enumerate(parts):
+        # M6-VH11 (BUG-1952): a part that is not an object, or a role that is not one name, named before anything reads it.
+        if not isinstance(p, dict):
+            fail(f"{b['id']}: kit part {i} is a {type(p).__name__} ({json.dumps(p)}), not an object with a shape, size, at and role")
+        if "role" in p and not isinstance(p["role"], str):
+            fail(f"{b['id']}: kit part {i} ({p.get('shape', '?')}): role {json.dumps(p['role'])} is a {type(p['role']).__name__}, not one role name")
         label = f"{b['id']}: kit part {i} ({p.get('shape', '?')}, role {p.get('role', '?')})"
         unknown = sorted(k for k in p if k not in KIT_KEYS)
         if unknown:
@@ -422,6 +427,10 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
         fail(f"{b['id']}: neither a source nor a kit")
     if b.get("keep") and not b.get("source"):
         fail(f"{b['id']}: a keep box crops a source, and there is none")
+    if "colours" in b and not isinstance(b["colours"], dict):
+        # M6-VH11 (BUG-1952): a list (or any other kind) is a "colours" of the wrong kind, not a missing one.
+        fail(f"{b['id']}: \"colours\" is a {type(b['colours']).__name__}, not a map of role names to colours "
+             f"(every building and unit kit entry needs one, {{}} when every part is a team part)")
     if not isinstance(b.get("colours"), dict):
         # BUG-1911: was a bare KeyError.
         fail(f"{b['id']}: the entry has no \"colours\" map; every building and unit kit entry needs one (its non-team materials and kit "

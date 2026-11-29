@@ -553,14 +553,43 @@ tools/
     tipped by it. Only the machine's model tilts: its health bar, marks, cargo marker and selection ring stay level, it is
     picked as before, and figures and capsules always stand upright. The sim is untouched (a machine is still a point with a
     radius to the rules). On the seed-1 map's first ramp (slopes of 0.4-0.6) every footprint corner is on the ground to the
-    millimetre facing along, across and at 45 degrees (`RigidSlopeTest`, `QaM6V33Test` (G)); driving over a ramp at game
-    speed 1, the tilt changes by at most 0.6 degrees a frame (`m6v34-<id>-mid-ramp-20m.png`).
+    millimetre facing along, across and at 45 degrees (`RigidSlopeTest`, `QaM6V33Test` (G)); driving straight up a ramp's
+    middle at game speed 1, the tilt changed by at most 0.6 degrees a frame (`m6v34-<id>-mid-ramp-20m.png`), but not
+    everywhere: see M6-VH11 below.
+  - **Machines on slopes, as built since M6-VH11 (BUG-1956, BUG-1957), in plain words:** a machine stands on its wheels.
+    The view finds them in the model by a general rule (the parts within 2 cm of its lowest point) and tilts the machine to
+    the ground under the corners of the rectangle they cover, instead of under its whole outline. Where the ground bends
+    between the wheels (a ramp's top lip) the machine is raised by half of what the ground stands over that plane, so the
+    wheels float and the middle sinks by the same small amount; where a part beyond the wheels (the Ram's frame, the
+    Catapult's front) would dip into a slope the wheels have not reached (a ramp's foot), the machine is raised clear of
+    it. The drawn tilt follows that plane at no more than 72 degrees a second of game time, so where the plane itself jumps
+    (a corner's line passing a wall cell's corner) the machine glides there in a few frames instead of twitching; it is
+    exact on the first frame a machine is shown and once it stands still, and nothing moves while paused. Measured over
+    every ramp of the seed-1 map: the tilt changes **at most 1.2 degrees a frame** at game speed 1 (QA's pops were 3-7);
+    **no part sinks more than 0.10 m** (Catapult 0.048, Ram 0.092; were 0.243 / 0.393) and none floats over 0.12 m.
+    Pictures, left M6-V34 and right M6-VH11: `m6vh11-crest-ram-20m.png`, `m6vh11-crest-catapult-20m.png`,
+    `m6vh11-foot-20m.png`, `m6vh11-sidewall-20m.png` (`TiltEaseTest -- --shots <dir>`, windowed).
+  - **Questions for the Producer (M6-VH11, rule 67), each with a recommendation:**
+    1. **The rule's plane pops more often than before; only the drawn tilt is smooth.** Fitting to the smaller wheel
+       rectangle and reading the overhang meet more wall-cell vertices: on the still-picture drive 2,419 / 2,843 of 3.5 M
+       1 cm steps change the plane by a degree or more (were 1,132 / 2,230), the largest 10.3 degrees for the Ram (was 7.1).
+       The eased tilt hides all of it (1.2 degrees a frame), at the price of a short lag (the drawn up up to 24 degrees off
+       the plane for a third of a second right after a pop). Recommendation: accept; a continuous wall rule (a per-corner
+       weight instead of the walk's yes / no) is a bigger change than this clean-up, worth it only if QA sees the lag.
+    2. **A rigid machine moving near a ramp now reads up to 21 ground points a frame** (four wheel corners, five crest
+       points, the overhang's 12 / 9), 15.8 microseconds in the Debug build against M6-V34's 4.3; one standing still or with
+       no ramp within reach reads none. Recommendation: accept (40 moving machines on ramps is about 0.6 ms in Debug); trim
+       the overhang to its near half if a bench says otherwise.
+    3. **The tilt is eased in game time,** so Fast (1.5x) moves it 1.8 degrees a frame and a replay at 8x 9.6. Recommendation:
+       keep (the look is the same at every speed in game time; a real-time cap would make the machine lag its ramp at 8x).
   - **Questions for the Producer (rule 67), each with a recommendation:**
     1. **A corner beyond a wall reads the near side of the wall, not the centre's height.** The brief's rule ("read at the
        centre's height when it differs by more than a ramp gives") was built first and measured: driving past a ramp's
        side wall (which grows from 0 m at the ramp's foot) a corner crossed the bound and the machine flipped 18-19 degrees
        in one frame. Reading the near side of the wall, where it begins, gives the same result at plateau edges and cliff
-       feet (the centre's level) and never jumps (at most 0.6 degrees a frame on the test drive). Recommendation: keep it.
+       feet (the centre's level). (M6-VH11 correction: it does not jump as a corner crosses a wall, but it does where a
+       corner's line passes a wall cell's vertex, BUG-1956; the drawn tilt is now eased over those pops, at most 1.2 degrees
+       a frame at game speed 1 measured over every ramp: see the M6-VH11 entry below.) Recommendation: keep it.
     2. **The steepest drawn ramp cells are 0.6 (31 degrees)**, steeper than docs/02's 30-degree rule
        (`MapConstants.MaxRampSlope`): a ramp's first and last cells rise faster than its middle (0.4). A machine there
        leans 31 degrees. Not this task's; recommendation: note it for the map generator's next look (the sim track).

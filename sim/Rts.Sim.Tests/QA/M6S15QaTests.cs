@@ -140,6 +140,7 @@ public class M6S15QaTests
             foreach (int u in d.Factions[f].Units)
             {
                 UnitDef def = d.Units[u];
+                if (def.IsSummonedSlot) continue; // M8-6 (BUG-1972): never trained, left out of "can still train"
                 if (def.MaxAlive > 0 && w.LimitedCount(p, u) + def.SpawnCount > def.MaxAlive) continue;
                 if (g >= def.CostGold && wd >= def.CostWood) return true;
             }

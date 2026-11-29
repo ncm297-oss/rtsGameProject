@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-28-1607, task M6-V34 (QA) |
 | System | unit views (rigid model slope tilt, `UnitViews.GroundPlane` / `Tilt`) |
-| Fixed by | |
+| Fixed by | M6-VH11 (view track) |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6V34Test.tscn` (row (S): every ramp of the seed-1 map swept 0.25 m a
@@ -44,3 +44,6 @@ head), not a slip in the code.
 - Possible fixes for the Producer to choose: fit the plane to the wheel contact points (the mesh's lowest parts, read from
   the model) instead of the footprint's corners; or lift the plane to the highest ground under the footprint's centre line
   (no sinking, a little float at a crest); or blend the tilt over a few frames at a bend.
+
+## Fix (M6-VH11)
+The plane is fitted to the contact points (`UnitModels.Contacts`: the vertices within 2 cm of the mesh's lowest, the wheels' bottoms), raised by half the ground's rise over it between them (a crest) and clear of the overhang's lowest points (a ramp's foot). `QaM6V34Test` (S): deepest sink 0.048 m Catapult, 0.092 m Ram (bound 0.20), no placement more than 0.025 m deeper than M6-V34 drew it, floats at most 0.098 / 0.114 m; mid-ramp contact points within 0.018 m. `RigidModelTest` (B)'s forged scale-1.5 Ram: feet 0.0000 m (was -0.3142).

@@ -410,6 +410,15 @@ public sealed class GameData
                 // M8-5: a teleport's excepted slots, only on that kind (no shipped ability has one, so the shipped hash holds).
                 if (e.Kind == AbilityEffectKind.Teleport) h.Add(e.ExceptSlots);
             }
+            // M8-6 (Request 56 G7): the requirements only when the file names one (a marker, then the ids as written and
+            // resolved), so data without them (or with an empty list) hashes as before.
+            if (!a.Requires.IsDefaultOrEmpty || a.HasRequirement)
+            {
+                h.Add(6);
+                AddAll(ref h, a.Requires);
+                AddAll(ref h, a.RequiresTechs);
+                AddAll(ref h, a.RequiresBuildings);
+            }
         }
         AddAi(ref h);
         if (!Maps.IsDefaultOrEmpty) AddMaps(ref h); // M6-S7: data without maps hashes as before

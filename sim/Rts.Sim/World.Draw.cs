@@ -59,14 +59,16 @@ public sealed partial class World
             dropOffs = 0;
             foreach (Data.BuildingDef b in Data.Buildings)
                 if (b.DropOff && (faction < 0 || b.Faction == faction)) _drawDropOffs[p][dropOffs++] = b.Id;
-            int[] units;
-            if (faction >= 0) units = System.Linq.ImmutableArrayExtensions.ToArray(Data.Factions[faction].Units);
-            else
-            {
-                // Test data without factions: every unit type is the seat's.
-                units = new int[Data.Units.Length];
-                for (int t = 0; t < units.Length; t++) units[t] = t;
-            }
+            // M8-6 (Request 56 G6): a summoned-slot type is never trained (no cost, no producer), so it is no unit the seat
+            // "can still train": left out, or its zero cost would make every seat of its faction always able to.
+            int trainable = 0;
+            for (int t = 0; t < Data.Units.Length; t++)
+                if ((faction < 0 || Data.Units[t].Faction == faction) && !Data.Units[t].IsSummonedSlot) trainable++;
+            int[] units = new int[trainable];
+            trainable = 0;
+            // Faction ids in id order, as the faction's list holds them; test data without factions: every type is the seat's.
+            for (int t = 0; t < Data.Units.Length; t++)
+                if ((faction < 0 || Data.Units[t].Faction == faction) && !Data.Units[t].IsSummonedSlot) units[trainable++] = t;
             _drawUnits[p] = units;
             foreach (int t in units)
                 if (Data.Units[t].CostGold == 0 && Data.Units[t].CostWood == 0) _drawFree[p] = true;

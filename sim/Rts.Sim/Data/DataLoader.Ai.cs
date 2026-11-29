@@ -348,6 +348,9 @@ public static partial class DataLoader
         if (u < 0) c.Error(p, $"unknown unit '{key}' (not in any units.json)");
         else if (ids.Units[u].Faction != faction)
             c.Error(p, $"unit '{key}' belongs to faction '{ids.Folders[ids.Units[u].Faction]}', not '{ids.Folders[faction]}'");
+        // M8-6 (Request 56 G6): a summoned unit is never trained, so neither a train step nor an army mix may name it.
+        else if (ids.Units[u].IsSummonedSlot)
+            c.Error(p, $"unit '{key}' is a '{DataLimits.SummonedSlotId}' unit: it is never trained (only a spawn effect makes it)");
         else return u;
         return -1;
     }

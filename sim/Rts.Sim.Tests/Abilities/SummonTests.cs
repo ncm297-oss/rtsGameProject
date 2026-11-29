@@ -96,7 +96,11 @@ public class SummonTests
         AbilityEffect e = Assert.Single(s.Effects);
         Assert.Equal((AbilityEffectKind.Spawn, Infantry, 3, 400), (e.Kind, e.Unit, e.Count, e.LifetimeTicks));
         Assert.Equal(s.Id, Data.Units[MageType].Abilities[1]);
-        foreach (AbilityDef a in TestSim.Data.Abilities) Assert.NotEqual(AbilityKind.Summon, a.Kind); // none shipped
+        // None in the two factions (BUG-1972: a third faction, the Shadow, may ship one); any shipped summon spawns something.
+        foreach (AbilityDef a in TestSim.TwoFactionData.Abilities) Assert.NotEqual(AbilityKind.Summon, a.Kind);
+        foreach (AbilityDef a in TestSim.Data.Abilities)
+            if (a.Kind == AbilityKind.Summon)
+                Assert.Contains(a.Effects, x => x.Kind == AbilityEffectKind.Spawn && x.Unit >= 0 && x.Count > 0 && x.LifetimeTicks > 0);
     }
 
     /// <summary>

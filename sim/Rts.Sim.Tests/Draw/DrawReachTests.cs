@@ -23,21 +23,21 @@ public class DrawReachTests
         return sim;
     }
 
-    /// <summary>Seat <paramref name="p"/>'s faction unit with the least gold cost (data order on ties).</summary>
+    /// <summary>Seat <paramref name="p"/>'s faction unit with the least gold cost (data order on ties); a summoned-slot type, never trained, is left out (M8-6, BUG-1972).</summary>
     internal static UnitDef CheapestByGold(World w, int p)
     {
         UnitDef? best = null;
         foreach (int t in w.Data.Factions[w.FactionOf(p)].Units)
-            if (best == null || w.Data.Units[t].CostGold < best.CostGold) best = w.Data.Units[t];
+            if (!w.Data.Units[t].IsSummonedSlot && (best == null || w.Data.Units[t].CostGold < best.CostGold)) best = w.Data.Units[t];
         return best!;
     }
 
-    /// <summary>Seat <paramref name="p"/>'s faction unit with the least gold cost among those costing no wood.</summary>
+    /// <summary>Seat <paramref name="p"/>'s faction unit with the least gold cost among those costing no wood (no summoned-slot type).</summary>
     private static UnitDef CheapestGoldOnly(World w, int p)
     {
         UnitDef? best = null;
         foreach (int t in w.Data.Factions[w.FactionOf(p)].Units)
-            if (w.Data.Units[t].CostWood == 0 && (best == null || w.Data.Units[t].CostGold < best.CostGold)) best = w.Data.Units[t];
+            if (!w.Data.Units[t].IsSummonedSlot && w.Data.Units[t].CostWood == 0 && (best == null || w.Data.Units[t].CostGold < best.CostGold)) best = w.Data.Units[t];
         Assert.NotNull(best);
         return best!;
     }
@@ -59,7 +59,7 @@ public class DrawReachTests
         Assert.True(cheap.CostWood > 0, "precondition: the faction's cheapest unit by gold needs wood");
         // No unit at that gold costs no wood (else the bank would pay for it).
         foreach (int t in w.Data.Factions[w.FactionOf(0)].Units)
-            Assert.False(w.Data.Units[t].CostGold <= cheap.CostGold && w.Data.Units[t].CostWood == 0, $"precondition: {w.Data.Units[t].Key}");
+            if (!w.Data.Units[t].IsSummonedSlot) Assert.False(w.Data.Units[t].CostGold <= cheap.CostGold && w.Data.Units[t].CostWood == 0, $"precondition: {w.Data.Units[t].Key}");
         w.Ledger.Gold[0] = cheap.CostGold;
         Assert.False(w.CanStillTrain(0), "gold for the cheapest unit, no wood and no way to get wood");
         Assert.True(w.MatchSpent);
@@ -195,7 +195,7 @@ public class DrawReachTests
         w.Ledger.Gold[0] = def.CostGold;
         w.Ledger.Wood[0] = def.CostWood;
         foreach (int t in d.Factions[w.FactionOf(0)].Units)
-            if (t != heavy) Assert.False(d.Units[t].CostGold <= def.CostGold && d.Units[t].CostWood <= def.CostWood, $"precondition: the bank also pays for {d.Units[t].Key}");
+            if (t != heavy && !d.Units[t].IsSummonedSlot) Assert.False(d.Units[t].CostGold <= def.CostGold && d.Units[t].CostWood <= def.CostWood, $"precondition: the bank also pays for {d.Units[t].Key}");
         UnitLimitTests.PlaceLive(sim, 0, heavy, def.MaxAlive - 1);
         Assert.True(w.CanStillTrain(0), "one below the limit");
         UnitLimitTests.PlaceLive(sim, 0, heavy, 1);

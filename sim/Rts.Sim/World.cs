@@ -381,6 +381,18 @@ public sealed partial class World
         return limit > 0;
     }
 
+    /// <summary>
+    /// M8-6 (Request 56 G7): whether <paramref name="player"/> meets ability <paramref name="abilityId"/>'s <c>requires</c> now
+    /// (techs researched, own finished buildings), so a cast of it may start: what the view's ability button asks ("is this
+    /// ability unlocked for this player"). True for an ability without a requirement; false for out-of-range ids or no such
+    /// player. Read-only, allocation-free; cooldown and range are not part of it.
+    /// </summary>
+    public bool IsAbilityUnlocked(int player, int abilityId)
+    {
+        if ((uint)abilityId >= (uint)Data.Abilities.Length || !_ledger.Has(player)) return false;
+        return Abilities.AbilitySystem.IsUnlocked(this, player, Data.Abilities[abilityId]);
+    }
+
     /// <summary>M8-4: <paramref name="player"/>'s count of <paramref name="unitType"/> against its limit (0 for a type without one); see <see cref="UnitLimit"/>.</summary>
     internal int LimitedCount(int player, int unitType) => _ledger.LimitedCount(player, unitType);
 

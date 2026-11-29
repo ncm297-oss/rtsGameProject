@@ -434,13 +434,16 @@ public partial class QaM6V33Test : Node
             // M6-V34 (BUG-1955 fixed): re-stated from a printed known bug to a check. The points are the footprint's four
             // corners (the mesh's ground plan, where its wheels stand; was the Catapult's four wheel bottoms as literals). A
             // corner whose ground is farther from the centre's than a ramp gives (over the plateau's drop) is the cliff
-            // rule's: the machine is level there, so it is counted apart, not measured.
+            // rule's: the machine is level there, so it is counted apart, not measured. M6-VH11 (BUG-1957): re-stated to the
+            // contact points, the corners of the contact rectangle (UnitModels.Contacts: the wheels' bottoms read from the
+            // mesh), which the plane is now fitted to.
             float worstUnder = 0f, worstOver = 0f;
             int overDrop = 0;
             Aabb box = _units.Models!.MeshBounds(rigid);
+            Vector4 rect = _units.Models.Contacts(rigid);
             float centre = UnitViews.GroundPoint(W, m, 1f).Y;
-            foreach (float cx in new[] { box.Position.X, box.End.X })
-                foreach (float cz in new[] { box.Position.Z, box.End.Z })
+            foreach (float cx in new[] { rect.X, rect.Y })
+                foreach (float cz in new[] { rect.Z, rect.W })
                 {
                     Vector3 w = model.GlobalTransform * new Vector3(cx, box.Position.Y, cz);
                     float ground = TerrainHeight.At(hm, w.X, w.Z);
@@ -453,8 +456,8 @@ public partial class QaM6V33Test : Node
             NVector2 at = U.Position[m];
             Vector3 tilt = _units.ShownTilt(m);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(G) {id} on a {label} at ({at.X:F1}, {at.Y:F1}) facing {Mathf.RadToDeg(U.Facing[m]):F0} deg: its footprint corners are at most {worstOver:F2} m over the ground and {-worstUnder:F2} m under it ({overDrop} over a drop, not measured); tilt slopes {tilt.X:F3} / {tilt.Y:F3}"));
-            Check(worstOver <= 0.05f && -worstUnder <= 0.05f, $"(G) {id} on a {label}: footprint corners {worstOver:F3} m over / {-worstUnder:F3} m under the ground, want within 0.05");
+                $"(G) {id} on a {label} at ({at.X:F1}, {at.Y:F1}) facing {Mathf.RadToDeg(U.Facing[m]):F0} deg: its contact points are at most {worstOver:F2} m over the ground and {-worstUnder:F2} m under it ({overDrop} over a drop, not measured); tilt slopes {tilt.X:F3} / {tilt.Y:F3}"));
+            Check(worstOver <= 0.05f && -worstUnder <= 0.05f, $"(G) {id} on a {label}: contact points {worstOver:F3} m over / {-worstUnder:F3} m under the ground, want within 0.05");
             if (label == "edge") Check(worstOver < 0.005f && -worstUnder < 0.005f, $"(G) {id} at the plateau edge: corners {worstOver:F3} / {-worstUnder:F3}, want the level 0.00 of the base");
             if (label == "ramp") Check(tilt != Vector3.Zero, $"(G) {id} on the ramp: drawn level");
             if (_shots != null)
