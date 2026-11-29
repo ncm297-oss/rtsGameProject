@@ -50,7 +50,9 @@ public class DataLoaderQaTests
             Assert.True(float.IsFinite(u.SpeedPerTick) && u.SpeedPerTick > 0, $"{u.Key} SpeedPerTick {u.SpeedPerTick}");
             Assert.True(float.IsFinite(u.Sight) && u.Sight > 0, $"{u.Key} Sight {u.Sight}");
             Assert.True(float.IsFinite(u.Radius));
-            Assert.True(u.HalfPop >= 0 && u.TrainTicks > 0);
+            // M8-6 (BUG-1972): a summoned row is never trained, so it carries no train time and no population.
+            if (u.IsSummonedSlot) Assert.True(u.HalfPop == 0 && u.TrainTicks == 0, $"{u.Key} summoned: HalfPop {u.HalfPop} TrainTicks {u.TrainTicks}");
+            else Assert.True(u.HalfPop >= 0 && u.TrainTicks > 0);
             Assert.True(u.Attack.CooldownTicks > 0 && u.Attack.WindupTicks >= 0);
             Assert.True(float.IsFinite(u.Attack.Range), $"{u.Key} Range {u.Attack.Range}");
             Assert.True(float.IsFinite(u.Attack.MinRange) && float.IsFinite(u.Attack.Splash));

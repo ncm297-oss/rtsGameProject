@@ -275,6 +275,12 @@ public sealed class PlayerView
     /// <summary>Whether the player has researched tech <paramref name="techId"/>; false for an unknown id.</summary>
     public bool HasTech(int techId) => _world.HasTech(_player, techId);
 
+    /// <summary>
+    /// M8-6 (Request 56 G7): whether the player meets ability <paramref name="abilityId"/>'s <c>requires</c> now
+    /// (<see cref="World.IsAbilityUnlocked"/>). Own seat only: its own techs and finished buildings, no fog question.
+    /// </summary>
+    public bool IsAbilityUnlocked(int abilityId) => _world.IsAbilityUnlocked(_player, abilityId);
+
     // ---------- units ----------
 
     /// <summary>Unit slots in the match (the cursor's range).</summary>

@@ -20,8 +20,10 @@ namespace Rts.Sim.Abilities;
 /// takes the centre of the nearest standable cell within <see cref="SearchRings"/> rings of the wanted cell (any level),
 /// never a cell this cast already gave a snapped unit, or stays where it is. The caster goes first (if it cannot be placed
 /// nothing moves), then the others by ascending slot. Orders are kept; the per-unit caches that assume a continuous walk
-/// are reset (<see cref="Land"/>). No allocation: the carried list borrows <see cref="World.Neighbors"/> (free in phase 6)
-/// and the given cells the flow-field builder's idle per-cell scratch, as a summon does.
+/// are reset (<see cref="Land"/>). M8-6 (BUG-1936): every aimed shot in flight at a unit that moved loses its victim and
+/// misses (<see cref="ProjectileSystem.LoseMovedVictims"/>). No allocation: the carried list borrows <see cref="World.Neighbors"/>
+/// (free in phase 6, and given back at the end of the resolve) and the given cells the flow-field builder's idle per-cell
+/// scratch, as a summon does.
 /// </remarks>
 public static class TeleportSystem
 {
@@ -71,11 +73,18 @@ public static class TeleportSystem
 
         bool boxCleared = false;
         if (!Place(world, caster, point, point, a.Radius, ref boxCleared)) return; // the caster can't be placed: nothing moves
+        // M8-6 (BUG-1936): the units that moved stay listed (ascending, in place: entry k is read before it can be
+        // overwritten), so one pass over the shots in flight below finds theirs. A unit left where it stood (no cell, or set
+        // down exactly on its own place) has not moved and is not listed.
+        int movedCaster = u.Position[caster] != from ? caster : -1;
+        int moved = 0;
         for (int k = 0; k < n; k++)
         {
             int j = carried[k];
-            Place(world, j, point + (u.Position[j] - from), point, a.Radius, ref boxCleared);
+            Vector2 was = u.Position[j];
+            if (Place(world, j, point + (was - from), point, a.Radius, ref boxCleared) && u.Position[j] != was) carried[moved++] = j;
         }
+        ProjectileSystem.LoseMovedVictims(world, movedCaster, carried, moved);
         world.Spatial.Rebuild(u);
     }
 

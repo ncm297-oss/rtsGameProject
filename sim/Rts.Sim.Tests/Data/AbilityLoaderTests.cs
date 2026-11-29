@@ -195,9 +195,13 @@ public class AbilityLoaderTests
         Assert.Equal(2, DataLimits.AbilityKindIds.IndexOf("summon"));
         Assert.Equal(3, DataLimits.AbilityEffectKindIds.IndexOf("spawn"));
         Assert.Equal((2, 3), ((int)AbilityKind.Summon, (int)AbilityEffectKind.Spawn));
-        // Every other effect keeps Unit -1 and no count or lifetime.
-        foreach (AbilityDef a in TestSim.Data.Abilities)
+        // Every other effect keeps Unit -1 and no count or lifetime: every effect of the two factions (none is a spawn; BUG-1972:
+        // a third faction, the Shadow, may ship one), and every shipped effect that is not a spawn.
+        foreach (AbilityDef a in TestSim.TwoFactionData.Abilities)
             foreach (AbilityEffect x in a.Effects) Assert.Equal((-1, 0, 0), (x.Unit, x.Count, x.LifetimeTicks));
+        foreach (AbilityDef a in TestSim.Data.Abilities)
+            foreach (AbilityEffect x in a.Effects)
+                if (x.Kind != AbilityEffectKind.Spawn) Assert.Equal((-1, 0, 0), (x.Unit, x.Count, x.LifetimeTicks));
         // A radius on a spawn-only summon is refused since BUG-0452 (it has no other effect to land within it; with one it is
         // required, below), and the count's ends load.
         Assert.False(LoadWith(a => { Summon(a); a["radius"] = 2; }).Ok);

@@ -39,4 +39,17 @@ public sealed class AbilityDef
     public bool HitsBuildings { get; init; }
     /// <summary>The index in <see cref="Effects"/> of its <c>createZone</c> effect (M4-4b-2; at most one), or -1.</summary>
     public int ZoneEffect { get; init; } = -1;
+    /// <summary>
+    /// M8-6 (Request 56 G7): the <c>requires</c> ids as written (techs and buildings of the ability's own faction); empty
+    /// without the field. Kept for tools; the sim reads <see cref="RequiresTechs"/> / <see cref="RequiresBuildings"/>.
+    /// </summary>
+    public ImmutableArray<string> Requires { get; init; } = ImmutableArray<string>.Empty;
+    /// <summary>M8-6: <see cref="Requires"/>' tech ids, resolved at load as a unit's are, ascending: each must be researched by the caster's owner for a cast to start.</summary>
+    /// <remarks>Set once by the loader; never written afterwards. Empty in hand-built data.</remarks>
+    public ImmutableArray<int> RequiresTechs { get; internal set; } = ImmutableArray<int>.Empty;
+    /// <summary>M8-6: <see cref="Requires"/>' building type ids, resolved at load, ascending: the caster's owner needs an own finished building of each type for a cast to start.</summary>
+    /// <remarks>Set once by the loader; never written afterwards. Empty in hand-built data.</remarks>
+    public ImmutableArray<int> RequiresBuildings { get; internal set; } = ImmutableArray<int>.Empty;
+    /// <summary>M8-6: whether the ability names any requirement (absent or an empty list: none, today's rule).</summary>
+    public bool HasRequirement => !RequiresTechs.IsEmpty || !RequiresBuildings.IsEmpty;
 }

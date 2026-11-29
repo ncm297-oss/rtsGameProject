@@ -23,7 +23,9 @@ decisive fights between minutes 15 and 30.
 Every faction fills the same seven unit slots and ten building slots, so the sim, AI, and UI are
 written once. Factions differ through stats, one unique unit, one signature caster ability, one
 faction bonus, and one faction upgrade. A new faction is JSON plus models, not new systems: a folder under
-`game/data/factions/` and a line appended to the order in `common/factions.json` (M7-3).
+`game/data/factions/` and a line appended to the order in `common/factions.json` (M7-3). Beside the
+seven, a faction may have summoned units (`"slot": "summoned"`, M8-6), which only its abilities make
+and nobody trains (see "Ability system").
 
 | Slot | Role | Default armor class | Counters | Countered by |
 | --- | --- | --- | --- | --- |
@@ -228,7 +230,24 @@ says per effect whether it also reaches enemy buildings and what fraction of it 
 units take (friendly fire; never own buildings), e.g. the Cusser. A `teleport` effect moves the
 caster and its owner's units within the radius of it to the target point in an instant, keeping
 their formation (named slots, e.g. siege, can stay behind; a unit whose spot is blocked takes the
-nearest free cell); it is an ability's only effect, e.g. Shadow-step.
+nearest free cell); it is an ability's only effect, e.g. Shadow-step. A shot already flying at a
+unit the teleport moves loses it: it lands where it was aimed and hits nothing (no splash either),
+as a shot whose target died in flight; a unit left where it stood keeps its incoming shots
+(BUG-1936, since M8-6).
+
+A `spawn` effect (on a summon) makes temporary units: free, no population, gone at the end of
+their lifetime. It may name an ordinary unit of the faction or a **summoned unit**, a unit row
+with `"slot": "summoned"` (since M8-6; the Shadow's Wraith): such a unit is outside the seven
+template slots, nobody trains it (it has no producer, cost, pop, train time, `requires` or limit),
+and only a spawn effect of its own faction makes it. It is no worker and no siege, it takes its
+owner's upgrades like any unit, and the computer player neither trains it nor counts it in its
+memory of the enemy army.
+
+An ability may need research or a building first (`requires`, since M8-6; the Shadow's Summon
+Wraiths after Wraith-binding): the same list a unit has, techs and the player's own finished
+buildings. While it is unmet the ability can't be cast (the order is refused, nothing is spent,
+the cooldown doesn't move) and the computer player leaves it alone. It is tested when a cast
+starts and never after, so a cast already under way finishes even if the required building falls.
 
 Casting: the player selects the ability (hotkey or button), then clicks a target. If several
 casters are selected, only the one nearest the target casts. Abilities flagged `autocast` can be
@@ -678,6 +697,12 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   The shift shows only when the bank, not a saturated producer, limits what is trained: a single barracks that already
   trains the countering unit every time its queue empties cannot train more of it for a heavier weight (measured in D26a,
   BUG-1156; the pages' "How the AI adapts" say where that is the case for each faction).
+  A summoned unit (`"slot": "summoned"`, the Wraith) is not counted: the memory stays seven slots wide (M8-6).
+- The AI casts its abilities by simple rules (built in M5-4c; [03 Implementation (M5-4c)](03-technical-design.md#implementation-m5-4c)):
+  a ground ability at a group of at least `rules.json` `ai.castMinTargets` (2) enemy units it sees within the ability's
+  radius, a self aura or a summon with a radius when that many stand within the radius of the caster, and (M8-6) a summon
+  that only makes units, which has no radius, when that many enemy units it sees stand within the caster's own sight. It
+  never casts an ability whose `requires` it does not meet, nor (until its own rule) a teleport.
 - The AI sees only its own fog-of-war view. It never reads hidden enemy state.
 
 ## Game flow

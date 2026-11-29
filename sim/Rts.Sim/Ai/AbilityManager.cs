@@ -15,7 +15,8 @@ namespace Rts.Sim.Ai;
 /// within <c>radius</c> of the one nearest the caster (BUG-0702 item 1, M5-4f), pulled back to <c>range</c> of the caster; cast there when at least
 /// <c>ai.castMinTargets</c> enemies seen are within <c>radius</c> of it. An ability that hits buildings, with no such group:
 /// the footprint centre of the nearest enemy building seen now (no ghost) within <c>range + radius</c>, pulled back alike.</item>
-/// <item><b>Self / aura, summon.</b> At the caster, when <c>ai.castMinTargets</c> enemies seen are within <c>radius</c> of it.</item>
+/// <item><b>Self / aura, summon.</b> At the caster, when <c>ai.castMinTargets</c> enemies seen are within <c>radius</c> of it.
+/// M8-6 (Request 56 G8): a summon with no radius (spawn effects only) counts those within the caster type's data <c>sight</c>.</item>
 /// <item><b>Friendly fire.</b> An ability whose damage reaches own units is never cast with an own unit within <c>radius</c>
 /// of the point (the caster included).</item>
 /// <item><b>No stacking (BUG-0702).</b> A ground ability whose effects don't add up (no damage and no spawn: its statuses
@@ -26,7 +27,7 @@ namespace Rts.Sim.Ai;
 /// sent again, at most <see cref="MaxTries"/> times at the same point (within a cell), then left alone until the point moves.</item>
 /// </list>
 /// A full queue ends the pass; the rest go next think. M8-5: an ability whose effect is a teleport is never cast (until its
-/// own rule, Request 56 G12).
+/// own rule, Request 56 G12). M8-6: nor one whose <c>requires</c> the seat does not meet (G7), checked first.
 /// </summary>
 internal static class AbilityManager
 {
@@ -72,10 +73,13 @@ internal static class AbilityManager
                 if (!ai.View.TryGetAbilityReady(slot, a, out int ready) || ready > ai.Stamp) continue;
                 if (board.SeenEnemyCount < 0) SeeEnemies(ai);
                 AbilityDef ability = ai.Data.Abilities[def.Abilities[a]];
+                // M8-6 (Request 56 G7): an ability whose requires the seat does not meet is left alone (the door would refuse
+                // it); its own techs and buildings, read through the view.
+                if (ability.HasRequirement && !ai.View.IsAbilityUnlocked(def.Abilities[a])) continue;
                 // M8-5 (docs/01 2026-11-28 (b) (f)): no teleport until its own cast rule exists (Request 56 G12); the ground
                 // rule below would aim it at a clump of enemies and carry the caster's own units into them.
                 if (Abilities.TeleportSystem.IsTeleport(ability)) continue;
-                if (!Target(ai, u.Position, ability, out Vector2 point)) continue;
+                if (!Target(ai, u.Position, ability, def.Sight, out Vector2 point)) continue;
                 bool same = mine && board.CastIndex[slot] == a
                     && Vector2.DistanceSquared(point, board.CastAt[slot]) <= Map.MapConstants.CellSize * Map.MapConstants.CellSize;
                 if (same && board.CastTries[slot] >= MaxTries) continue; // left alone until the point moves
@@ -166,13 +170,19 @@ internal static class AbilityManager
         board.SeenEnemyCount = n;
     }
 
-    /// <summary>Where caster at <paramref name="at"/> casts <paramref name="a"/> now (see the type's summary); false for nowhere.</summary>
-    private static bool Target(AiPlayer ai, Vector2 at, AbilityDef a, out Vector2 point)
+    /// <summary>
+    /// Where caster at <paramref name="at"/> (its type's data sight <paramref name="sight"/>) casts <paramref name="a"/> now (see
+    /// the type's summary); false for nowhere.
+    /// </summary>
+    private static bool Target(AiPlayer ai, Vector2 at, AbilityDef a, float sight, out Vector2 point)
     {
         int min = ai.Rules.CastMinTargets;
         float r2 = a.Radius * a.Radius;
         bool friendly = FriendlyFire(a);
         point = ai.ClampToMap(at); // the door wants a point on the map; a self / aura or summon resolves at the caster anyway
+        // M8-6 (Request 56 G8): a summon with no radius (the loader gives none to a spawn-only summon) counts the enemies seen
+        // within the caster type's sight instead (on it counts); a summon with a radius and a self aura as before.
+        if (a.Kind == AbilityKind.Summon && a.Radius <= 0f) return Count(ai, at, sight * sight) >= min;
         if (a.Kind is AbilityKind.SelfAura or AbilityKind.Summon) return Count(ai, at, r2) >= min && !(friendly && OwnWithin(ai, at, r2));
         Blackboard board = ai.Board;
         float reach = (a.Range + a.Radius) * (a.Range + a.Radius);

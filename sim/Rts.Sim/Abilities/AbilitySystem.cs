@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Rts.Sim.Combat;
 using Rts.Sim.Data;
+using Rts.Sim.Economy;
 using Rts.Sim.Entities;
 using Rts.Sim.Orders;
 
@@ -32,16 +33,27 @@ public static class AbilitySystem
 
     /// <summary>
     /// Whether unit slot <paramref name="i"/> (live) may use ability <paramref name="slot"/> of its type at
-    /// <paramref name="point"/> now: the type has that ability, it is off cooldown, and the point is on the map.
+    /// <paramref name="point"/> now: the type has that ability, its owner meets the ability's <c>requires</c> (M8-6), it is
+    /// off cooldown, and the point is on the map. The one door every cast starts through (a command, a queued cast popped);
+    /// never asked again once a cast is under way, so a cast started before a required building died finishes.
     /// </summary>
     internal static bool CanUse(World world, int i, int slot, Vector2 point)
     {
         UnitStore u = world.Units;
         UnitDef def = world.Data.Units[u.TypeId[i]];
         if ((uint)slot >= (uint)def.Abilities.Length) return false;
+        if (!IsUnlocked(world, u.Owner[i], world.Data.Abilities[def.Abilities[slot]])) return false;
         if (world.TickNumber < u.AbilityReadyTick[i * DataLimits.MaxUnitAbilities + slot]) return false;
         return world.NavGrid.WorldToCell(point, out _, out _);
     }
+
+    /// <summary>
+    /// M8-6 (Request 56 G7): whether <paramref name="player"/> meets ability <paramref name="a"/>'s <c>requires</c> now (every
+    /// tech researched, an own finished building of every type: <see cref="Requirements.Met"/>, the unit rule); true for an
+    /// ability without one. Read-only, allocation-free.
+    /// </summary>
+    internal static bool IsUnlocked(World world, int player, AbilityDef a) =>
+        !a.HasRequirement || Requirements.Met(world, player, a.RequiresTechs, a.RequiresBuildings);
 
     /// <summary>
     /// Ability <paramref name="slot"/> of unit slot <paramref name="i"/>'s type (checked with <see cref="CanUse"/>; the

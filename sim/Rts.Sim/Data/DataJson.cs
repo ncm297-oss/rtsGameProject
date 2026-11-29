@@ -440,6 +440,7 @@ internal sealed class AbilityJson
     public string? Affects { get; set; }
     public bool? Autocast { get; set; }
     public List<AbilityEffectJson?>? Effects { get; set; }
+    public List<string?>? Requires { get; set; } // M8-6 (Request 56 G7): optional, techs and own buildings, as a unit's
 }
 
 internal sealed class AbilityEffectJson

@@ -16,10 +16,27 @@ public sealed class UnitDef
     public required string Key { get; init; }
     /// <summary>Owning faction id.</summary>
     public int Faction { get; init; }
-    /// <summary>Template slot.</summary>
+    /// <summary>Template slot, or (M8-6) <see cref="SummonedSlot"/> for a <c>"slot": "summoned"</c> row.</summary>
     public UnitSlot Slot { get; init; }
     /// <summary>True for the worker slot (<see cref="UnitSlot.Worker"/>): the one "is a worker" rule (gathering, building, combat's scan rule, the AI, the M6-S1 army value).</summary>
     public bool IsWorker => Slot == UnitSlot.Worker;
+
+    /// <summary>
+    /// M8-6 (Request 56 G6): the <see cref="Slot"/> of a <c>"slot": "summoned"</c> row (<see cref="DataLimits.SummonedSlotId"/>),
+    /// one past the seven template slots. Deliberately not a member of <see cref="UnitSlot"/>: that enum is "the seven template
+    /// slots" (its values index the seven-wide tables: the AI's counter memory, <c>ai.counters</c>, the <c>exceptSlots</c> bits),
+    /// and every reader of a slot as an index guards against this value. A summoned-slot type is no worker and no siege.
+    /// </summary>
+    /// <remarks>A static property, not a <c>const</c>: a def type exposes no public field (<c>QA/DataLoaderQaTests.GameDataTypes_ExposeOnlyImmutableMembers</c>).</remarks>
+    public static UnitSlot SummonedSlot => (UnitSlot)7;
+
+    /// <summary>
+    /// M8-6: whether the row is <c>"slot": "summoned"</c>: outside the one-per-slot rule, never trained (no <c>trainedAt</c>,
+    /// cost, pop or train time; the Train command refuses it as <see cref="Economy.TrainError.NotTrainedHere"/>), made only by a
+    /// <c>spawn</c> effect. What a summoned unit is in play (free, no population, expiry, the defeat and draw rules) is keyed
+    /// on <see cref="Entities.UnitStore.IsSummoned"/>, not on this.
+    /// </summary>
+    public bool IsSummonedSlot => Slot == SummonedSlot;
     /// <summary>Player-facing name.</summary>
     public required string DisplayName { get; init; }
     /// <summary>Player-facing tooltip text.</summary>

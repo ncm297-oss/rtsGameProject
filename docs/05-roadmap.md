@@ -1043,6 +1043,11 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       **M6-V32, 2026-11-27-1857: the two box buildings are models** (Stables & Kennels, Breaker's Hall) and the Stone
       Cairn is stacked rocks; all ten Teblor buildings are models. **Not ticked:** the Rider and War-dog models (the
       owner's packs), the re-measure of the plans on the computer player after M6-S15 (D40, next session).
+      **D42, 2026-11-28-2357:** the three plans were searched once per difficulty on today's computer player and all
+      three ship (`teblor/ai.json`; data hash 4A5DDEA4C39B9623): each meets every figure of its bar on the full 64
+      seats (Easy 0 / 0 / 35 / 30 / 33 / 47 / 28, Normal 7 / 19 / 22 / 19 / 37 / 42 / 19, Hard 5 / 21 / 27 / 39 / 44 /
+      49 / 33; BUG-1960 to 1962 closed; BUG-1967 open: Easy and Hard field a smaller army). **Not ticked:** the Rider
+      and War-dog models (the owner's packs).
 
 ## M8 — Shadow
 
@@ -1078,6 +1083,10 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       the shipped hash unchanged; docs/03 "Implementation (M8-5)". **Not ticked:** the Wraith row, ability `requires`
       and the AI's summon cast (Request 56 G6-G8) are not built, BUG-1936 (a shot in flight follows a carried unit)
       is fixed before a roster ships, and no shipped ability carries the effect.
+      **M8-6, 2026-11-28-2357 (on test data, nothing shipped):** the Wraith's row (`"slot": "summoned"`), ability
+      `requires`, the computer player's cast of a spawn-only summon, and BUG-1936 fixed (a shot in flight misses a
+      teleported unit); docs/03 "Implementation (M8-6)". Request 56 G1-G8 are built. **Not ticked:** no Shadow
+      roster is in `game/data/` yet (the data track's next two tasks).
 - [ ] Shadow AI with ambush behavior; models; balance pass (watch early-game stealth, see faction page).
 
 ## M9 — Tiste Andii
