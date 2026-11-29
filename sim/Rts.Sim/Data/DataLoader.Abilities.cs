@@ -131,16 +131,20 @@ public static partial class DataLoader
     /// M4-4b-3b: a <c>spawn</c> effect names a unit of <paramref name="unitKeys"/> (<paramref name="units"/>, null where a
     /// unit failed) of the ability's own faction.
     /// </summary>
-    private static AbilityDef[] BuildAbilities(Checker c, string[] folders, DamageTable? table, StatusDef[]? statuses, KeyIndex unitKeys, UnitDef[] units)
+    private static AbilityDef[] BuildAbilities(Checker c, string[] folders, DamageTable? table, StatusDef[]? statuses, KeyIndex unitKeys, UnitDef[] units,
+        out AbilityFileJson?[] files, out List<(int Faction, int Index)> accepted)
     {
-        var files = new AbilityFileJson?[folders.Length];
+        // M8-6: the files and accepted entries go back out, for each ability's requires (resolved once the techs are read).
+        var fileList = new AbilityFileJson?[folders.Length];
         var firstFile = new Dictionary<string, string>(StringComparer.Ordinal); // load-time only
-        var accepted = new List<(int Faction, int Index)>();
+        var acceptedList = new List<(int Faction, int Index)>();
+        files = fileList;
+        accepted = acceptedList;
         for (int f = 0; f < folders.Length; f++)
         {
             string rel = $"factions/{folders[f]}/abilities.json";
             if (!c.Exists(rel)) continue;
-            AbilityFileJson? file = files[f] = c.Read(rel, DataJsonContext.Default.AbilityFileJson);
+            AbilityFileJson? file = fileList[f] = c.Read(rel, DataJsonContext.Default.AbilityFileJson);
             List<AbilityJson?>? list = file == null ? null : c.Obj(file.Abilities, "abilities");
             for (int i = 0; list != null && i < list.Count; i++)
             {
@@ -151,11 +155,11 @@ public static partial class DataLoader
                 else
                 {
                     firstFile.Add(id, c.CurrentFile);
-                    accepted.Add((f, i));
+                    acceptedList.Add((f, i));
                 }
             }
         }
-        var keys = new KeyIndex(FactionKeys(folders.Length, accepted, (f, i) => files[f]!.Abilities![i]!.Id!));
+        var keys = new KeyIndex(FactionKeys(folders.Length, acceptedList, (f, i) => fileList[f]!.Abilities![i]!.Id!));
         string[]? statusKeys = null;
         if (statuses != null)
         {
@@ -163,10 +167,10 @@ public static partial class DataLoader
             for (int s = 0; s < statuses.Length; s++) statusKeys[s] = statuses[s].Key;
         }
         var defs = new AbilityDef[keys.Length];
-        foreach ((int f, int i) in accepted)
+        foreach ((int f, int i) in acceptedList)
         {
             c.CurrentFile = $"factions/{folders[f]}/abilities.json";
-            AbilityJson a = files[f]!.Abilities![i]!;
+            AbilityJson a = fileList[f]!.Abilities![i]!;
             int id = keys.IdOf(a.Id!);
             defs[id] = BuildAbility(c, a, $"abilities[{i}]", id, f, table, statuses, statusKeys, new UnitRefs(folders, unitKeys, units));
         }
@@ -273,6 +277,8 @@ public static partial class DataLoader
             Effects = effects.ToImmutable(),
             HitsBuildings = hitsBuildings,
             ZoneEffect = zoneEffect,
+            // M8-6 (Request 56 G7): optional, each entry a snake_case id here; resolved to techs and own buildings with the techs.
+            Requires = c.Ids(a.Requires, p + ".requires"),
         };
     }
 

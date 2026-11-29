@@ -62,11 +62,12 @@ public class TeleportQaTests
     }
 
     /// <summary>
-    /// BUG-1936 confirmed by test (the developer filed it from reading): an aimed bolt in flight at a unit a teleport carries
-    /// 10 m turns after it and lands. Pins today's behaviour; flip when the Producer decides Question 4.
+    /// BUG-1936 (filed by the developer from reading, confirmed here by QA at M8-5; flipped at M8-6 as docs/01 2026-11-28 (f)
+    /// (2) decides): an aimed bolt in flight at a unit a teleport carries 10 m keeps its aim point, lands there and misses (a
+    /// shot whose target died in flight); before M8-6 it turned after the unit and hit.
     /// </summary>
     [Fact]
-    public void Bug1936_AnAimedBoltInFlight_FollowsACarriedVictim_AndHits()
+    public void Bug1936_AnAimedBoltInFlight_AtACarriedVictim_KeepsItsAimPoint_AndMisses()
     {
         Simulation sim = Flat(size: 64, combat: true);
         World w = sim.World;
@@ -88,9 +89,17 @@ public class TeleportQaTests
         Vector2 aimed = p.Target[k];
         TeleportSystem.Teleport(w, mage.Index, D.Abilities[D.FindAbility(All)], c + new Vector2(-10f, 0f));
         Assert.True(Vector2.Distance(Pos(sim, victim), c + new Vector2(-8.5f, 0f)) < 0.0001f, "not carried");
-        for (int t = 0; t < left + 2 && p.Alive[k]; t++) sim.Tick();
+        bool missed = false;
+        for (int t = 0; t < left + 2 && p.Alive[k]; t++)
+        {
+            sim.Tick();
+            if (p.Alive[k]) Assert.Equal(aimed, p.Target[k]); // never re-led
+            else foreach (ProjectileImpact impact in w.Impacts) missed |= impact.Position == aimed && !impact.Hit;
+        }
         _out.WriteLine($"bolt aimed at {aimed}, {left} ticks left; victim now at {Pos(sim, victim)}; hp {hp} -> {u.Hp[victim.Index]}");
-        Assert.True(u.Hp[victim.Index] < hp, "the bolt no longer follows (BUG-1936 fixed? flip this row)");
+        Assert.False(p.Alive[k], "the bolt never landed");
+        Assert.True(missed, "no missed impact at the aim point");
+        Assert.Equal(hp, u.Hp[victim.Index]);
     }
 
     private static int InFlightAt(ProjectileStore p, EntityHandle victim)

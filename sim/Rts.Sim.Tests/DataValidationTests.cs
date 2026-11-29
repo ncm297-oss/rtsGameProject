@@ -28,8 +28,10 @@ public class DataValidationTests
         Assert.Contains("whirlwind", data.Factions.Select(f => f.Key));
         foreach (FactionDef f in data.Factions)
         {
-            Assert.Equal(7, f.Units.Length);
-            UnitSlot[] slots = f.Units.Select(id => data.Units[id].Slot).OrderBy(s => s).ToArray();
+            // M8-6: summoned rows ("slot": "summoned", the Shadow's Wraith) stand beside the seven, outside the rule.
+            int[] template = f.Units.Where(id => !data.Units[id].IsSummonedSlot).ToArray();
+            Assert.Equal(7, template.Length);
+            UnitSlot[] slots = template.Select(id => data.Units[id].Slot).OrderBy(s => s).ToArray();
             Assert.Equal(Enum.GetValues<UnitSlot>(), slots);
             Assert.All(f.Units, id => Assert.Equal(f.Id, data.Units[id].Faction));
         }

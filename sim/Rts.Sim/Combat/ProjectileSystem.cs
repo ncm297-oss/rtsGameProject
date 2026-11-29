@@ -33,7 +33,8 @@ public static class ProjectileSystem
     /// a live unit walking no faster than that (BUG-0183): its impact point becomes where the unit will be when it lands, at
     /// its step this tick, and it steers there over its remaining ticks (its landing tick is fixed at firing). A walker on
     /// a flow-field path bends its course at cell corners; one led only at firing would dodge the shots it bends under.
-    /// A dead target, a building, or a unit now faster than the lead speed is not re-led: the shot keeps its course.
+    /// A dead target, a building, or a unit now faster than the lead speed is not re-led: the shot keeps its course. M8-6
+    /// (BUG-1936): nor is a shot whose victim a teleport carried (<see cref="LoseMovedVictims"/>: its victim is lost).
     /// </summary>
     private static void Track(World world)
     {
@@ -55,6 +56,39 @@ public static class ProjectileSystem
             if (!WithinLead(step, lead)) continue;
             // It lands after `left` more Fly steps; the victim walks in the left - 1 ticks before the landing one.
             p.Steer(k, u.Position[v.Index] + step * (left - 1));
+        }
+    }
+
+    /// <summary>
+    /// The <see cref="EntityHandle.Generation"/> a shot's victim takes when the shot loses it (M8-6, BUG-1936): no unit slot
+    /// ever has it (<see cref="UnitStore"/> starts every slot at 1 and only counts up), so the shot's victim is never alive
+    /// again, and a view reading the victim's type through it gets none.
+    /// </summary>
+    internal const int LostVictimGeneration = 0;
+
+    /// <summary>
+    /// M8-6 (BUG-1936, docs/01 2026-11-28 (f) (2)): a teleport has just moved live unit slot <paramref name="caster"/> (-1: the
+    /// caster did not move) and the first <paramref name="count"/> slots of <paramref name="moved"/> (ascending). Every aimed shot in flight at one of them
+    /// (a unit's or a tower's) loses its victim (<see cref="LostVictimGeneration"/>), so from now on it is a shot whose
+    /// target died in flight: never re-led again (<see cref="Track"/>), it lands on its landing tick at its aim point, strikes
+    /// nothing (no direct hit, no splash: <see cref="Strike"/>) and its impact is a miss. Lobs, shots at buildings and units
+    /// not moved keep theirs. Nothing new is stored: the victim handle is saved and hashed as before. One pass over the shots
+    /// in flight, a binary search each; no allocation.
+    /// </summary>
+    internal static void LoseMovedVictims(World world, int caster, int[] moved, int count)
+    {
+        ProjectileStore p = world.Projectiles;
+        if (p.Count == 0) return;
+        UnitStore u = world.Units;
+        System.Collections.Immutable.ImmutableArray<ProjectileDef> projectiles = world.Data.Projectiles;
+        int end = p.End;
+        for (int k = 0; k < end; k++)
+        {
+            if (!p.Alive[k] || p.VictimIsBuilding[k] || projectiles[p.ProjectileTypeId[k]].Kind != ProjectileKind.Aimed) continue;
+            EntityHandle v = p.Victim[k];
+            if (!u.IsAlive(v)) continue;
+            if (v.Index != caster && Array.BinarySearch(moved, 0, count, v.Index) < 0) continue;
+            p.Victim[k] = new EntityHandle(v.Index, LostVictimGeneration);
         }
     }
 

@@ -93,12 +93,14 @@ public static partial class DataLoader
             int id = unitKeys.IdOf(u.Id!);
             units[id] = BuildUnit(c, u, $"units[{i}]", id, f, rules, table, projectiles, statuses);
         }
-        // BUG-0010: every faction fills the seven unit template slots, one unit each (docs/02 "Faction template").
+        // BUG-0010: every faction fills the seven unit template slots, one unit each (docs/02 "Faction template"). M8-6: any
+        // number of summoned rows beside them, outside the rule (skipped here as a broken entry is).
         for (int f = 0; f < folders.Length; f++)
         {
             if (unitFiles[f]?.Units == null) continue;
             c.CurrentFile = $"factions/{folders[f]}/units.json";
-            CheckSlots(c, "units", "unit", DataLimits.SlotIds, accepted, f, k => units[unitKeys.IdOf(unitFiles[f]!.Units![k]!.Id!)] is { } u ? ((int)u.Slot, u.Key) : (-1, ""));
+            CheckSlots(c, "units", "unit", DataLimits.SlotIds, accepted, f,
+                k => units[unitKeys.IdOf(unitFiles[f]!.Units![k]!.Id!)] is { IsSummonedSlot: false } u ? ((int)u.Slot, u.Key) : (-1, ""));
         }
 
         var factions = new FactionDef[folders.Length];
@@ -117,9 +119,13 @@ public static partial class DataLoader
 
         // M4-4a: abilities (optional per faction), then each unit's list; a broken abilities file is reported once.
         int errorsBeforeAbilities = c.Errors.Count;
-        AbilityDef[] abilities = BuildAbilities(c, folders, table, statuses, unitKeys, units);
-        if (c.Errors.Count == errorsBeforeAbilities)
+        AbilityDef[] abilities = BuildAbilities(c, folders, table, statuses, unitKeys, units, out AbilityFileJson?[] abilityFiles, out List<(int Faction, int Index)> acceptedAbilities);
+        bool abilitiesClean = c.Errors.Count == errorsBeforeAbilities;
+        if (abilitiesClean)
+        {
             ResolveUnitAbilities(c, folders, unitFiles, accepted, unitKeys, units, abilities);
+            CheckSummonedNamed(c, folders, unitFiles, accepted, unitKeys, units, abilities); // M8-6
+        }
 
         int errorsBeforeBuildings = c.Errors.Count;
         BuildingDef[] buildings = BuildBuildings(c, folders, rules, table, projectiles, out BuildingFileJson?[] buildingFiles, out List<(int Faction, int Index)> acceptedBuildings);
@@ -146,6 +152,8 @@ public static partial class DataLoader
         if (buildingsClean && unitFilesOk && techs.FilesOk)
         {
             techs.ResolveRequires(buildingFiles, acceptedBuildings, unitFiles, accepted);
+            // M8-6 (Request 56 G7): each ability's requires, resolved exactly as a unit's; a broken abilities file is reported once.
+            if (abilitiesClean) techs.ResolveAbilityRequires(abilities, abilityFiles, acceptedAbilities);
             ageTechs = techs.AgeTechs();
         }
 
@@ -707,7 +715,7 @@ public static partial class DataLoader
     /// <summary>
     /// A list of unit slot names (<see cref="DataLimits.SlotIds"/>) at <paramref name="path"/> as a bit per <see cref="UnitSlot"/>:
     /// M8-1's <c>forestStealth.exceptSlots</c>, M8-5's teleport <c>exceptSlots</c>. One error per bad entry at
-    /// <c>path[i]</c> (null, unknown, or listed twice); 0 for an absent list.
+    /// <c>path[i]</c> (null, unknown, <c>"summoned"</c> (M8-6: not a template slot), or listed twice); 0 for an absent list.
     /// </summary>
     private static int SlotMask(Checker c, List<string?>? list, string path)
     {
@@ -719,6 +727,9 @@ public static partial class DataLoader
             string? key = list[i];
             int slot = key == null ? -1 : DataLimits.SlotIds.IndexOf(key);
             if (key == null) c.Error(at, "missing required field");
+            // M8-6: the list keeps the seven template names (a summoned unit is never forest-hidden, and a teleport carries it).
+            else if (key == DataLimits.SummonedSlotId)
+                c.Error(at, $"'{key}' is not a template slot: this list names only {string.Join(", ", DataLimits.SlotIds)}");
             else if (slot < 0) c.Error(at, $"unknown slot '{key}' (expected one of {string.Join(", ", DataLimits.SlotIds)})");
             else if ((mask & (1 << slot)) != 0) c.Error(at, $"slot '{key}' is listed twice");
             else mask |= 1 << slot;
@@ -782,18 +793,22 @@ public static partial class DataLoader
     {
         string slotKey = c.Text(u.Slot, p + ".slot");
         int slot = DataLimits.SlotIds.IndexOf(slotKey);
-        if (slotKey.Length > 0 && slot < 0)
-            c.Error(p + ".slot", $"unknown slot '{slotKey}' (expected one of {string.Join(", ", DataLimits.SlotIds)})");
+        // M8-6 (Request 56 G6): a summoned row, outside the seven template slots (SummonedRefused checks its fields).
+        bool summoned = slotKey == DataLimits.SummonedSlotId;
+        if (summoned) slot = (int)UnitDef.SummonedSlot;
+        else if (slotKey.Length > 0 && slot < 0)
+            c.Error(p + ".slot", $"unknown slot '{slotKey}' (expected one of {string.Join(", ", DataLimits.SlotIds)}, or '{DataLimits.SummonedSlotId}')");
 
         double radius = c.Pos(u.Radius, p + ".radius");
         if (radius > 0 && (radius <DataLimits.MinUnitRadius || radius > DataLimits.MaxUnitRadius))
             c.Error(p + ".radius", $"radius {radius} is outside {DataLimits.MinUnitRadius}-{DataLimits.MaxUnitRadius} m");
 
-        double pop = c.NonNeg(u.Pop, p + ".pop");
+        if (summoned) SummonedRefused(c, u, p);
+        double pop = summoned ? 0 : c.NonNeg(u.Pop, p + ".pop");
         int halfPop = ToHalfPop(pop);
         if (halfPop < 0) c.Error(p + ".pop", $"pop {pop} is not a multiple of 0.5");
 
-        CostJson? cost = c.Obj(u.Cost, p + ".cost");
+        CostJson? cost = summoned ? null : c.Obj(u.Cost, p + ".cost");
         // M7-1: the view's model scale, optional (1 when absent).
         double scale = u.Scale ?? 1.0;
         if (!(scale >= DataLimits.MinUnitScale && scale <= DataLimits.MaxUnitScale))
@@ -837,22 +852,68 @@ public static partial class DataLoader
             SpeedPerTick = (float)(c.Pos(u.Speed, p + ".speed") / SimConstants.TicksPerSecond),
             Sight = (float)c.Sight(u.Sight, p + ".sight", u.Id!),
             Radius = (float)radius,
-            CostGold = c.Int(cost?.Gold, p + ".cost.gold", 0),
-            CostWood = c.Int(cost?.Wood, p + ".cost.wood", 0),
+            // M8-6: a summoned row has none of the training fields (each written one is refused above): 0, "" and empty.
+            CostGold = summoned ? 0 : c.Int(cost?.Gold, p + ".cost.gold", 0),
+            CostWood = summoned ? 0 : c.Int(cost?.Wood, p + ".cost.wood", 0),
             HalfPop = Math.Max(halfPop, 0),
-            TrainTicks = c.Ticks(u.TrainTime, p + ".trainTime", 1),
-            TrainedAt = c.Text(u.TrainedAt, p + ".trainedAt"),
-            Requires = c.Ids(u.Requires, p + ".requires"),
+            TrainTicks = summoned ? 0 : c.Ticks(u.TrainTime, p + ".trainTime", 1),
+            TrainedAt = summoned ? "" : c.Text(u.TrainedAt, p + ".trainedAt"),
+            Requires = summoned ? ImmutableArray<string>.Empty : c.Ids(u.Requires, p + ".requires"),
             Tags = c.Ids(u.Tags, p + ".tags"),
             // M4-5: optional; a unit without one detects only by proximity.
             Detector = u.Detector == null ? 0f : (float)c.Sight(u.Detector, p + ".detector", u.Id!, "detector"),
             Scale = (float)scale,
             SpawnCount = spawnCount,
             Carry = OptionalCarry(c, u.Carry, p + ".carry", slot == (int)UnitSlot.Worker, u.Id),
-            MaxAlive = OptionalMaxAlive(c, u.MaxAlive, p + ".maxAlive", spawnCount, u.Id), // M8-4
+            MaxAlive = summoned ? 0 : OptionalMaxAlive(c, u.MaxAlive, p + ".maxAlive", spawnCount, u.Id), // M8-4
             StillStealthStatus = stillStatus,
             StillStealthDelayTicks = stillDelay,
         };
+    }
+
+    /// <summary>
+    /// M8-6 (Request 56 G6): a <c>"slot": "summoned"</c> row is never trained, so each training field it carries
+    /// (<c>trainedAt</c>, <c>cost</c>, <c>pop</c>, <c>trainTime</c>, <c>requires</c>, <c>maxAlive</c>) is one error at its path
+    /// naming the unit, whatever its value (an empty list and a JSON <c>null</c> <c>maxAlive</c> included; a JSON <c>null</c>
+    /// elsewhere reads as absent, as for every optional field).
+    /// </summary>
+    private static void SummonedRefused(Checker c, UnitJson u, string p)
+    {
+        void Refuse(bool present, string field)
+        {
+            if (present) c.Error($"{p}.{field}", $"{u.Id}: a '{DataLimits.SummonedSlotId}' unit has no {field} (it is never trained: only a spawn effect makes it)");
+        }
+        Refuse(u.TrainedAt != null, "trainedAt");
+        Refuse(u.Cost != null, "cost");
+        Refuse(u.Pop != null, "pop");
+        Refuse(u.TrainTime != null, "trainTime");
+        Refuse(u.Requires != null, "requires");
+        Refuse(u.MaxAlive != null, "maxAlive");
+    }
+
+    /// <summary>
+    /// M8-6 (Request 56 G6): every <c>"slot": "summoned"</c> row must be named by a <c>spawn</c> effect of an ability of its own
+    /// faction (a spawn naming another faction's unit is refused where it is written); a row none names could never appear,
+    /// one error at its <c>slot</c> naming it. Run only when the abilities loaded clean, so a broken abilities file is
+    /// reported once.
+    /// </summary>
+    private static void CheckSummonedNamed(Checker c, string[] folders, UnitFileJson?[] unitFiles, List<(int Faction, int Index)> accepted,
+        KeyIndex unitKeys, UnitDef[] units, AbilityDef[] abilities)
+    {
+        foreach ((int f, int i) in accepted)
+        {
+            UnitDef u = units[unitKeys.IdOf(unitFiles[f]!.Units![i]!.Id!)];
+            if (u == null || !u.IsSummonedSlot) continue;
+            bool named = false;
+            foreach (AbilityDef a in abilities)
+            {
+                if (a == null || a.Faction != u.Faction) continue;
+                foreach (AbilityEffect fx in a.Effects) named |= fx.Kind == AbilityEffectKind.Spawn && fx.Unit == u.Id;
+            }
+            if (named) continue;
+            c.CurrentFile = $"factions/{folders[f]}/units.json";
+            c.Error($"units[{i}].slot", $"{u.Key}: no spawn effect of faction '{folders[f]}' names this '{DataLimits.SummonedSlotId}' unit, so it could never appear");
+        }
     }
 
     /// <summary>
