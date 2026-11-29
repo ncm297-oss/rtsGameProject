@@ -630,7 +630,8 @@ internal sealed partial class AiPlayer
         Vector2 sum = Vector2.Zero, intruders = Vector2.Zero;
         // M5-4d: the last enemy unit seen, workers too: the one nearest the hunt's target while hunting (the chase stays on
         // what it follows), else nearest the hall (slot order on ties).
-        Vector2 from = Board.WaveActive && Board.Hunting ? Board.WaveTargetPoint : HasHall ? hall : MapSize * 0.5f, sighted = default;
+        bool hunting = Board.WaveActive && Board.Hunting;
+        Vector2 from = hunting ? Board.WaveTargetPoint : HasHall ? hall : MapSize * 0.5f, sighted = default;
         float nearest = float.MaxValue;
         while (View.NextUnit(ref s, out SeenUnit u))
         {
@@ -639,17 +640,22 @@ internal sealed partial class AiPlayer
                 // The enemy memory: the enemy army seen this think (workers aside). M6-S4: an ally's units are neither the
                 // enemy army nor intruders (no defense against them).
                 if (!View.IsEnemy(u.Owner)) continue;
+                bool worker = IsWorkerType[u.TypeId];
+                bool intruder = !worker && HasHall && Vector2.DistanceSquared(u.Position, hall) <= defend;
+                // M6-S16 B (BUG-1932, docs/01 2026-11-28 (d) (3)): while hunting, an enemy soldier inside the defend radius
+                // is the base defense's to answer, not the hunt's sighting (the hunt kept walking home after every raid).
+                // Workers anywhere, units outside the radius and a seat with no hall are as before.
                 float d = Vector2.DistanceSquared(u.Position, from);
-                if (d < nearest)
+                if (d < nearest && !(hunting && intruder))
                 {
                     nearest = d;
                     sighted = u.Position;
                 }
-                if (IsWorkerType[u.TypeId]) continue;
+                if (worker) continue;
                 enemies++;
                 _slotSeen[(int)Data.Units[u.TypeId].Slot]++; // M5-9a: the counter memory's sighting
                 sum += u.Position;
-                if (HasHall && Vector2.DistanceSquared(u.Position, hall) <= defend)
+                if (intruder)
                 {
                     IntruderCount++;
                     intruders += u.Position;

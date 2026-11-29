@@ -16428,6 +16428,41 @@ Train the bank (4 / 29) pays for nothing and the seat is spent, which is the cur
 to what now happens: the Crossbowman at tick 1, bank 4 / 29, "never payable" true, no longer able to train from the Train
 on, no Build, the Laborers still re-sent to the mine (1,282 Gathers; nowhere to deliver).
 
+**B. A hunt leaves the raid on its base to the defense (BUG-1932; docs/01 2026-11-28 (d) (3); `AiPlayer` census).** On the
+base the census took every enemy unit it saw as a candidate for the hunt's sighting (`Board.EnemyUnitPoint` /
+`EnemyUnitTick`), the one nearest the hunt's target; `MilitaryManager.Hunt` follows a fresh sighting before its leg, so a
+hunt whose base was raided walked home after the raid and, once the sighting was forgotten, began its sweep again from
+there (M6-S15's trace: 14 times to sweep point 200). Now, **while the seat is hunting** (`Board.WaveActive &&
+Board.Hunting`, last think's state, as the census's `from` already read it), an enemy unit the same pass counts as an
+intruder (not a worker type, the seat `HasHall`, within `ai.defendRadius` of the hall) is not a candidate. Everything else
+is as before: enemy workers anywhere, enemy units outside the radius, a seat with no hall (`HasHall` is false only with no
+building of its own at all; a site or any building gives a hall point), a seat not hunting (so `BeginHunt`'s first target
+may still be a sighting recorded before the hunt began, the raid's own raiders included), the intruder count and worth,
+the counter memory and the enemy-army centroid. `DefenseManager` is unchanged: it may pull hunt members and may recall
+the whole hunt (`MarkCut`, M6-S15 D) as before. Nothing saved, no format step; 5 lines.
+
+*QA's note on M6-S15 D, worded (documentation only):* `BeginHunt` resumes a cut hunt when it begins within `ai.huntMemory`
+of the **latest** defense's end (`DefendTick + ai.defendFor`), not of the cut. On a base raided often, every raid after the
+cut moves `DefendTick` on, so a later hunt can keep the cut hunt's visited marks (and its pass) longer than
+`ai.huntMemory` after the cut itself. Harmless (the marks only grow, and a pass that ends clears them as always) and kept.
+
+Tests: `Ai/HuntLeavesTheRaidTests` (criterion 2; `HuntCutResumeTests`' free-start map, four Heavy Infantry hunting the
+match's second hunt on a sweep leg, combat off). Red on the base 4f479090: a Raider put 8 m from the Keep (inside the 48 m
+radius, in the Keep's sight): two thinks on the hunt is on the same leg (`HuntSweep` 71, its `WaveTargetPoint`), the
+defense is on (`Defending`, one intruder) and defenders are picked (from the hunt's members, the seat's only army). Guards, green on the base:
+the Raider just outside the radius (beside a Billet, so seen) is followed (`HuntSweep` -1, the target its point); an enemy
+worker (a Camp Follower) inside the radius is followed; a seat with no building left (bank empty so nothing is placed
+again; a held Heavy where the Keep stood sees the Raider) follows it; a seat not hunting records the intruder as its
+sighting as before; twelve raiders still recall the hunt and mark it cut (`HuntCutResumeTests.ToTheCut`). The twin and a
+save between two thinks of the raid (loads equal, saves to the same bytes, 1,000 ticks hash-equal; the twin 2,000).
+`Ai/HuntResumeTests` green unchanged. **Two rows re-staged** (brief criterion 2: a row that staged its sighting inside the
+defend radius): `Ai/HuntTests.WithNoSighting_TheSweepVisitsTheGridInOrder_AndASightingRetargets` (on the 128 m flat map
+its "enemy unit beside the army, far from the hall" stood 47.6 m from the hall, inside the radius: it now stands 11 m from
+the army on the side away from the hall, 51 m out, still in the army's 14 m sight); and
+`Ai/HuntCutResumeTests.AFreshSighting_StillComesFirst_TheMarksKept` (its sighting was the twelve raiders by the Keep,
+recorded at the cut's think while the hunt was still on: the row now lets one think pass after the cut with the raiders
+still standing, which the seat, no longer hunting, records as before, and then removes them; its asserts unchanged).
+
 
 ## Testing strategy
 

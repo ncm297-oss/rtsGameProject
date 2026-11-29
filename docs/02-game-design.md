@@ -522,7 +522,12 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   where the AI last saw an enemy unit (a worker counts) if that was at most `rules.json` `ai.huntMemory` (120 s) ago, else
   it sweeps the map (the centres and the corners of the scout's grid, every second pass the midpoints between them instead,
   plus the map's edges and corners, from the point nearest the army, then always the nearest one not yet walked to or seen;
-  once it reaches the map's edge it walks the whole border round once), and turns at once toward any enemy unit it sees.
+  once it reaches the map's edge it walks the whole border round once), and turns at once toward any enemy unit it sees,
+  except an enemy soldier within `rules.json` `ai.defendRadius` (48 m) of its own Town Hall: that one is its base
+  defense's to answer (the defense may still pull hunters home, or call the whole hunt home, as below), and the hunt keeps
+  its leg (M6-S16, BUG-1932, docs/01's 2026-11-28 (d) row (3): a side raided every few minutes used to walk its hunt home
+  after every raid). Enemy workers by its hall and enemy units anywhere else are still followed, and a side with no
+  building left has no defend radius and follows every sighting.
   From its second hunt of the match on, it first looks at the start locations no player holds (or a defeated player's),
   nearest first, where a beaten side's last depot and workers often stand, then an enemy's own start (M5-H6, BUG-1157 /
   BUG-1162). A hunt that begins within `ai.huntMemory` (120 s) of the last hunt's find going (a building it found and razed)

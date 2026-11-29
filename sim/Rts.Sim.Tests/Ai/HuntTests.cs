@@ -413,8 +413,13 @@ public class HuntTests
         Assert.Equal(3, seen.Count);
         _out.WriteLine($"sweep order {string.Join(", ", seen)} by tick {sim.TickNumber}");
 
-        // A sighting mid-sweep: an enemy unit beside the army, far from player 0's hall.
-        Vector2 by = Centroid(sim, army) + new Vector2(0f, 8f);
+        // A sighting mid-sweep: an enemy unit beside the army, far from player 0's hall. M6-S16 B (re-staged, BUG-1932): on the
+        // flat map the army stands within ai.defendRadius of the hall here, and 8 m south of it was still inside the radius,
+        // which a hunting seat no longer takes as its sighting (the defense's); so the unit stands 11 m from the army on the
+        // side away from the hall (in its 14 m sight), outside the radius (was Centroid + (0, 8)).
+        Vector2 centroid = Centroid(sim, army);
+        Vector2 by = centroid + Vector2.Normalize(centroid - ai.HallPoint) * 11f;
+        Assert.True(Vector2.Distance(by, ai.HallPoint) > ai.Rules.DefendRadius, $"the sighting at {by} is inside the defend radius of {ai.HallPoint}");
         EntityHandle enemy = CombatScenes.Place(sim, 1, Raider, by);
         Vector2 at = sim.World.Units.Position[enemy.Index];
         NextThink(sim);
