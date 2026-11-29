@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 |
-| Status | open |
+| Status | fixed (M8-6 fix round 1, 2026-11-29; tests and docs only) |
 | Found | 2026-11-28-2357, task M8-6 |
 | System | sim tests (`Data/AbilityRequiresLoaderTests`, `DataValidationTests`, `QA/TrainedAtLoaderQaTests`, `ProductionTests`, `QA/DataLoaderQaTests`, `Draw/DrawScenes` / `DrawReachScan`, `SummonTests`, `AbilityLoaderTests`) |
-| Fixed by | |
+| Fixed by | M8-6 fix round 1 (sim, 2026-11-29). Items 2-5: a summoned row is checked as never trained (`TrainedAt` "", `TrainedAtTypeId` -1, train time 0, pop 0, in no `Trains` list) and every template row exactly as before. Item 6: `DrawReachScan.UnitsOf` and `DrawScenes.Cheapest` leave summoned-slot types out as `World.CanStillTrain` does (and so do `DrawReachTests`' and `QA/M6Sh3DrawQaTests`' cheapest-unit helpers and `QA/M6S15QaTests`' clause scan). Items 1 and 7: the "none shipped" pins read `TestSim.TwoFactionData`, plus a check that any shipped requirement resolves to own or common ids and any shipped summon spawns a unit. docs/03 "For the data track (M8-6)" names the hash rows, the now-tolerant sim rows and the Content rows. Rehearsal (scratch `m86-fix1-rehearsal`, the two rows on Teblor): the default loop's only non-Content reds are the five golden-header hash rows |
 
 ## Repro
 Rule 58 rehearsal: a scratch clone of `43757250` (plus QA's two new files) with docs/03 "For the data track (M8-6)"'s two
