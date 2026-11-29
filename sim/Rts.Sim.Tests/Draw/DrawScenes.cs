@@ -214,12 +214,16 @@ internal static class DrawScenes
         return h;
     }
 
-    /// <summary>The gold cost of the cheapest unit of <paramref name="player"/>'s faction (read from the data, not a literal).</summary>
+    /// <summary>
+    /// The gold cost of the cheapest unit <paramref name="player"/>'s faction trains (read from the data, not a literal); a
+    /// summoned-slot type is never trained and costs nothing, so it is left out (M8-6, BUG-1972; as the draw rule reads it).
+    /// </summary>
     internal static int Cheapest(Simulation sim, int player)
     {
         World w = sim.World;
         int best = int.MaxValue;
-        foreach (int t in w.Data.Factions[w.FactionOf(player)].Units) best = Math.Min(best, w.Data.Units[t].CostGold);
+        foreach (int t in w.Data.Factions[w.FactionOf(player)].Units)
+            if (!w.Data.Units[t].IsSummonedSlot) best = Math.Min(best, w.Data.Units[t].CostGold);
         return best;
     }
 

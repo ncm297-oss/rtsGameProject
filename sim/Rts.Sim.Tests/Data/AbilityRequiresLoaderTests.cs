@@ -47,8 +47,17 @@ public class AbilityRequiresLoaderTests
         Assert.Equal(new[] { d.FindBuilding(Tower) }, tower.RequiresBuildings.ToArray());
         Assert.Empty(tower.RequiresTechs);
         Assert.False(d.Abilities[d.FindAbility(SummonWraiths)].HasRequirement);
-        // No shipped ability names a requirement.
-        Assert.All(TestSim.Data.Abilities, a => Assert.False(a.HasRequirement || a.Requires.Length > 0, a.Key));
+        // No ability of the two factions names a requirement (BUG-1972: a third faction, the Shadow, may ship one) ...
+        Assert.All(TestSim.TwoFactionData.Abilities, a => Assert.False(a.HasRequirement || a.Requires.Length > 0, a.Key));
+        // ... and any shipped ability that names one resolves every id to a tech or a building of its own faction (or common).
+        GameData s = TestSim.Data;
+        foreach (AbilityDef a in s.Abilities)
+        {
+            Assert.Equal(a.Requires.Length > 0, a.HasRequirement);
+            Assert.Equal(a.Requires.Distinct().Count(), a.RequiresTechs.Length + a.RequiresBuildings.Length); // repeats collapse
+            foreach (int t in a.RequiresTechs) Assert.True(s.Techs[t].Faction < 0 || s.Techs[t].Faction == a.Faction, a.Key);
+            foreach (int b in a.RequiresBuildings) Assert.Equal(a.Faction, s.Buildings[b].Faction);
+        }
     }
 
     [Theory]
