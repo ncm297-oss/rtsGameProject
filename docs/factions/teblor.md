@@ -233,13 +233,19 @@ proposal for a Teblor-only answer (War-dogs against Ranged) is under "Owner revi
 ### Opening 1: `standard` (War band)
 
 D34's order Q2 (BUG-1612, BUG-1641) on D33's measured variant F3 (BUG-1420), on D32's X7: a War Lodge and the Javelin
-Ground first, the two building kinds Age II needs, and Age II at 6:00; from 8:00 a second Longhouse, from 9:00 the
-Breakers Hall, the Shamans' Circle and a Shaman, from 10:00 the Stables, the Bloodwood Carver, the faction upgrade
-(10:00 since D34; was 11:30) and eight more Gatherers, then Armor (12:00); and one Breaker, one Destrier Rider and one
-War-dog pack, each as soon as its hall stands. **Normal's order since D38 is D37's M1RS** (BUG-1612; docs/01, the second
-2026-11-26 row, (3)): D34's order with one Shaman instead of two, and the Destrier Rider's and the Shaman's train steps
-switched to spend through the reserve (`throughReserve`), so neither waits while the expansion, ahead of the Shaman step
-in the file, saves for its cost. Easy's and Hard's orders are after the composition below. The sketch's Carver and Armor in Age I moved after Age II so the AI saves
+Ground first, the two building kinds Age II needs, and Age II at 6:00; from 8:45 a second Longhouse, from 9:30 the
+Breakers Hall, the Shamans' Circle and a Shaman, from 10:00 the Stables, the faction upgrade (10:00 since D34; was 11:30)
+and eight more Gatherers, from 10:30 the Bloodwood Carver, then Armor (12:00); and one Breaker, one Destrier Rider and
+one War-dog pack, each as soon as its hall stands (Normal's times; Easy's and Hard's differ, below). **Normal's plan
+since D42 is D42's Nc** (BUG-1961; docs/01 2026-11-28 (f) (4)): D37's M1RS (D38 to D42: D34's order with one Shaman
+instead of two, and the Destrier Rider's and the Shaman's train steps switched to spend through the reserve,
+`throughReserve`, so neither waits while the expansion, ahead of the Shaman step in the file, saves for its cost), with
+the expansion due at 8:45 (was 8:00), the Breakers Hall and the Shamans' Circle at 9:30 (were 9:00) and the Bloodwood
+Carver at 10:30 (was 10:00). On today's computer player the expansion at 8:00 was paid in 37 of 64 matches and starved
+the Breakers Hall, which comes due beside the cheaper Circle: Breakers fell to 2 of 64. Due at 8:45 the expansion is
+still paid in 19 (the bar 18), the hall and the Circle come due together after it (the hall first in the file), and
+with the Carver at 10:30 Breakers come in 19 ("The unit mix, third search (D42)" at the end of this page). Easy's and Hard's plans are after the composition
+below. The sketch's Carver and Armor in Age I moved after Age II so the AI saves
 for the age first; the 11 Gatherers at the start became 9. D32 put the expansion first among the Age II steps, since
 nothing else may be due beside it if the bank is ever to hold a Longhouse's cost, and added the Shaman step, since the
 mix's Shaman weight alone fielded a Shaman in 4 of 64 matches. D33 put the three train steps and the Breakers Hall ahead
@@ -269,15 +275,15 @@ here it is 28 ("Easy's Anointing (BUG-1612, D34)" at the end of this page).
 | 16 | pop 70 | build | `teblor_hut` | 1 | The 12th Hut: Longhouse 10 + 12 × 8 = 106, past the 100 cap |
 | 17 | time 360 | research | `age_ii` | 1 | Age II at 6:00 (needs two kinds: the War Lodge and the Javelin Ground) |
 | 18 | time 600 | train | `teblor_breaker` | 1 | One Breaker once the Breakers Hall stands (D33): ahead of the expansion and of the Anointing in the file, so neither's reserve holds it back |
-| 19 | time 600 | build | `teblor_bloodwood_carver` | 1 | The Forge, at 10:00; after the Breaker's step and ahead of the Rider and War-dog steps (D34) |
+| 19 | time 630 | build | `teblor_bloodwood_carver` | 1 | The Forge, at 10:30 (D42; was 10:00); after the Breaker's step and ahead of the Rider and War-dog steps (D34) |
 | 20 | time 600 | research | `teblor_blood_oil_anointing` | 1 | The faction upgrade, at the Bloodwood Carver, at 10:00 (D34; was 11:30, last but two) |
 | 21 | time 600 | train | `teblor_destrier_rider` | 1 (through the reserve) | One Destrier Rider once the Stables stand (D33), paid even while a step ahead of it saves (D38: Riders and Breakers rise, for three Anointings) |
 | 22 | time 600 | train | `teblor_war_dog` | 1 | One War-dog pack (3 dogs) once the Stables stand (D33); no switch: through the reserve it took Normal's Anointing (D37) |
-| 23 | time 540 | build | `teblor_breakers_hall` | 1 | Breakers, at 9:00, ahead of the expansion in the file (D33) |
-| 24 | time 480 | expand | — | 1 | 2nd Longhouse near the nearest free gold mine, at Normal's `expandAfter` (480 s); the first Age II building step after the Breakers Hall |
+| 23 | time 570 | build | `teblor_breakers_hall` | 1 | Breakers, at 9:30 (D42; was 9:00), ahead of the expansion in the file (D33) |
+| 24 | time 525 | expand | — | 1 | 2nd Longhouse near the nearest free gold mine, at 8:45 (D42; was 8:00, Normal's `expandAfter` 480 s); the first Age II building step after the Breakers Hall |
 | 25 | time 600 | build | `teblor_stables` | 1 | Destrier Riders and War-dogs (needs the War Lodge), at 10:00, first of the 10:00 buildings after the expansion (D33) |
-| 26 | time 540 | build | `teblor_shamans_circle` | 1 | Shamans, at 9:00 |
-| 27 | time 540 | train | `teblor_shaman` | 1 (through the reserve) | One Shaman once the Circle stands (D38; was two), paid while the expansion ahead of it saves (BUG-1421 item 1) |
+| 26 | time 570 | build | `teblor_shamans_circle` | 1 | Shamans, at 9:30 (D42; was 9:00) |
+| 27 | time 540 | train | `teblor_shaman` | 1 (through the reserve) | One Shaman once the Circle stands (D38; was two), paid while the expansion ahead of it saves (BUG-1421 item 1); due at 9:00, it waits for the Circle |
 | 28 | time 720 | research | `armor_1` | 1 | The Carver's first upgrade, Armor |
 | 29 | time 600 | train | `teblor_gatherer` | 8 | Workers to 22 in Age II, at 10:00 |
 
@@ -302,8 +308,11 @@ against its share is the sim's (docs/03 "Implementation (M7-2)", BUG-1168).
   a due step once its army is a quarter of the wave, not the whole of it (`rules.json` `ai.reserveArmyShare` 1, which
   every other opening plays). D31 measured it on the files that ship (below).
 
-**Easy's build order (`buildOrders.easy`: D36's K9KC10S, measured by D37, shipped by D38).** Normal's steps, with the
-Carver due at 9:00, the Shamans' Circle at 10:00, the Circle and Shaman steps moved just ahead of the Destrier Rider's,
+**Easy's build order (`buildOrders.easy`: D42's EH12, shipped by D42; D36's K9KC10S from D38 to D42).** K9KC10S with
+the second Hut at 12 pop (was 11, as Normal's). On today's computer player K9KC10S's seat on Raraku against the Whirlwind
+was destroyed in all 8 matches before its Age II steps came due, and its Anointing came in 11 of 64 (BUG-1960); with the
+Hut one pop later that seat stands in all 8 and the Anointing comes in 28 ("The unit mix, third search (D42)" at the end
+of this page). K9KC10S is Normal's steps (D38's) with the Carver due at 9:00, the Shamans' Circle at 10:00, the Circle and Shaman steps moved just ahead of the Destrier Rider's,
 and the Shaman, Rider and War-dog steps through the reserve. An Easy seat acts on a step 30 s after it is due
 (`buildOrderSlack`) and never expands before 15:00 (`expandAfter` 900 s), so all its Age II spending falls in its last
 minutes: the Carver a minute sooner pays for the Anointing, and the switches field the three kinds before the bank runs
@@ -312,11 +321,11 @@ dry. The Shaman step is due at 9:00, before its Circle (10:00); it waits for the
 | # | At | Do | Id | Count | Why |
 | --- | --- | --- | --- | --- | --- |
 | 1 | time 0 | train | `teblor_gatherer` | 9 | Workers to 14 in Age I (5 at the start + 9) |
-| 2 | pop 6 | build | `teblor_hut` | 1 | As Normal's steps 2-16 |
+| 2 | pop 6 | build | `teblor_hut` | 1 | As Normal's steps 2-16, but the second Hut (6) at 12 pop |
 | 3 | pop 7 | build | `teblor_war_lodge` | 1 | |
 | 4 | pop 9 | build | `teblor_woodcutters_lodge` | 1 | |
 | 5 | pop 9 | build | `teblor_javelin_ground` | 1 | |
-| 6 | pop 11 | build | `teblor_hut` | 1 | |
+| 6 | pop 12 | build | `teblor_hut` | 1 | Second Hut, at 12 pop (D42; Normal's 11): BUG-1960's Raraku defeats |
 | 7 | pop 16 | build | `teblor_hut` | 1 | |
 | 8 | pop 22 | build | `teblor_hut` | 1 | |
 | 9 | pop 28 | build | `teblor_hut` | 1 | |
@@ -341,7 +350,10 @@ dry. The Shaman step is due at 9:00, before its Circle (10:00); it waits for the
 | 28 | time 720 | research | `armor_1` | 1 | Armor, at 12:00 |
 | 29 | time 600 | train | `teblor_gatherer` | 8 | Workers to 22 in Age II, at 10:00 |
 
-**Hard's build order (`buildOrders.hard`: QA's QRD1, measured by D36 and D37, shipped by D38).** D34's order with one
+**Hard's build order (`buildOrders.hard`: D42's HST9H, shipped by D42; QA's QRD1 from D38 to D42).** QRD1 with the
+Stables due at 9:00 (was 10:00) and the second Hut at 12 pop (was 11). Each lever alone moved Hard's reduced screen toward
+the bar (the Stables: Riders and War-dogs; the Hut, as on Easy: defeats), and only the two together met every Hard figure
+on the full row (BUG-1962; "The unit mix, third search (D42)" at the end of this page). QRD1 is D34's order with one
 Shaman instead of two, and the Destrier Rider's and the War-dog's train steps through the reserve: a Hard seat's 40%
 gather bonus pays for its expansion and its upgrade, so its Riders and War-dogs, held behind the expansion's saving, are
 what fell short (D-H10).
@@ -349,11 +361,11 @@ what fell short (D-H10).
 | # | At | Do | Id | Count | Why |
 | --- | --- | --- | --- | --- | --- |
 | 1 | time 0 | train | `teblor_gatherer` | 9 | Workers to 14 in Age I (5 at the start + 9) |
-| 2 | pop 6 | build | `teblor_hut` | 1 | As Normal's steps 2-16 |
+| 2 | pop 6 | build | `teblor_hut` | 1 | As Normal's steps 2-16, but the second Hut (6) at 12 pop |
 | 3 | pop 7 | build | `teblor_war_lodge` | 1 | |
 | 4 | pop 9 | build | `teblor_woodcutters_lodge` | 1 | |
 | 5 | pop 9 | build | `teblor_javelin_ground` | 1 | |
-| 6 | pop 11 | build | `teblor_hut` | 1 | |
+| 6 | pop 12 | build | `teblor_hut` | 1 | Second Hut, at 12 pop (D42; Normal's 11) |
 | 7 | pop 16 | build | `teblor_hut` | 1 | |
 | 8 | pop 22 | build | `teblor_hut` | 1 | |
 | 9 | pop 28 | build | `teblor_hut` | 1 | |
@@ -372,24 +384,26 @@ what fell short (D-H10).
 | 22 | time 600 | train | `teblor_war_dog` | 1 (through the reserve) | One War-dog pack once the Stables stand |
 | 23 | time 540 | build | `teblor_breakers_hall` | 1 | Breakers, at 9:00 |
 | 24 | time 480 | expand | — | 1 | 2nd Longhouse, due at 8:00 (Hard's `expandAfter` is 300 s) |
-| 25 | time 600 | build | `teblor_stables` | 1 | Destrier Riders and War-dogs, at 10:00 |
+| 25 | time 540 | build | `teblor_stables` | 1 | Destrier Riders and War-dogs, at 9:00 (D42; was 10:00) |
 | 26 | time 540 | build | `teblor_shamans_circle` | 1 | Shamans, at 9:00 |
 | 27 | time 540 | train | `teblor_shaman` | 1 | One Shaman once the Circle stands; no switch |
 | 28 | time 720 | research | `armor_1` | 1 | Armor, at 12:00 |
 | 29 | time 600 | train | `teblor_gatherer` | 8 | Workers to 22 in Age II, at 10:00 |
 
-**The Age II army (D33, 2026-11-17, BUG-1420; D34, 2026-11-18, BUG-1612; D38, 2026-11-26; D40, 2026-11-28).** Today
-(the computer player of the sim's M6-S15, measured on `bb17bf3b`; "The unit mix, re-measured (BUG-1853, D40)" at the end
-of this page) the Normal AI with M1RS fields Breakers in 2 of 64 matches, Destrier Riders in 27, War-dogs in 33 and a
-Shaman in 34. It has a second Longhouse by 15:00 in 37, researches the Anointing in 15 and is defeated in 13. Four of
-those figures are under the bar (BUG-1961). When D38 shipped M1RS (measured on `7b05cd6`: "The unit mix, shipped
-(BUG-1612, D38)") the same figures were 18, 30, 40, 23, 23, 18 and 9. Before D38, on the 64-match rows (the Teblor against the
+**The Age II army (D33, 2026-11-17, BUG-1420; D34, 2026-11-18, BUG-1612; D38, 2026-11-26; D40, 2026-11-28; D42,
+2026-11-29).** Today (the computer player of the sim's M6-S16, measured on `93e88b22` with D42's file; "The unit mix,
+third search (D42)" at the end of this page) the Normal AI with Nc fields Breakers in 19 of 64 matches, Destrier Riders
+in 37, War-dogs in 42 and a Shaman in 22. It has a second Longhouse by 15:00 in 19, researches the Anointing in 19 and is
+defeated in 7. Every figure meets the bar (BUG-1961 closed). With M1RS on the same computer player (D40's row,
+`bb17bf3b`) the same figures were 2, 27, 33, 34, 37, 15 and 13, four of them under the bar; when D38 shipped M1RS
+(measured on `7b05cd6`: "The unit mix, shipped (BUG-1612, D38)") they were 18, 30, 40, 23, 23, 18 and 9. Before D38, on the 64-match rows (the Teblor against the
 Malazan and the Whirlwind, four maps, seeds 1-8, to 15:00) the Normal AI fielded Javelin Throwers in 55 matches, Breakers
 in 14, Destrier Riders in 22 and War-dogs in 37, a Shaman in 15 and a second Longhouse by 15:00 in 23, researched the
 Anointing in 17, and was defeated in 9 (D34's order Q2). D33's order (F3, `main` until D34) gave Breakers 12, Destrier
 Riders 22, War-dogs 39, a Shaman 25, a second Longhouse 23, the Anointing 11 and 10 defeats; before D33 (QA's row `main`
-of D33, BUG-1613) they were 0, 4, 0, 26, 25, 8 and 12. The Easy and Hard rows are in the table under "The unit mix,
-shipped (BUG-1612, D38)" (D34's under "Easy's Anointing (BUG-1612, D34)") at the end of this page; D33's measurement and
+of D33, BUG-1613) they were 0, 4, 0, 26, 25, 8 and 12. Today's Easy and Hard rows are in the table under "The unit mix,
+third search (D42)", D38's under "The unit mix, shipped (BUG-1612, D38)" (D34's under "Easy's Anointing (BUG-1612,
+D34)") at the end of this page; D33's measurement and
 its 31 variants are under "The Age II army (BUG-1420, D33)".
 
 **The reserve share, measured (D31, 2026-11-14, on the files that ship; `Content/TeblorLandedShareReportTests`).**
@@ -434,9 +448,9 @@ Where the step was sent before D32, on Raraku against the Whirlwind at 8:35, the
 **Houses at the cap (D32, 2026-11-14, measured on the shipped files;
 `QA/Content/AiHouseRuleReportTests.MenuMapNormal_HouseSources_Report` and `MenuMapNormal_TwelfthHouse_Report`).**
 Since M5-4f the executor skips a house step once the population cap is the hard cap (100): the step is done with no
-command sent and no Hut placed. On the menu's map (20 minutes, the other seat idle): Normal, seed 1: the cap reaches 100 at 1007 s; the last Hut step (step 16) is done at a cap of 100; skipped at the hard cap: steps 15, 16; 10 Huts stand at 20:00, 0 past the cap. As on the other pages, the 12th Hut step measured taken out: without the 12th Hut step (step 16) on the same seed, the cap reaches 100 at 1007 s, and 10 Huts stand at 20:00, 0 past the cap. The step stays: on this seed the
+command sent and no Hut placed. On the menu's map (20 minutes, the other seat idle): Normal, seed 1: the cap reaches 100 at 992 s; the last Hut step (step 16) is done at a cap of 100; skipped at the hard cap: steps 15, 16; 10 Huts stand at 20:00, 0 past the cap. As on the other pages, the 12th Hut step measured taken out: without the 12th Hut step (step 16) on the same seed, the cap reaches 100 at 992 s, and 10 Huts stand at 20:00, 0 past the cap. The step stays: on this seed the
 Longhouses and 10 Huts bring the cap to 100, so the 11th and 12th Hut steps (15 and 16) are skipped at the hard cap
-(re-measured 2026-11-26 for D38's Normal order M1RS, the opening's `buildOrder`; on D34's order the cap reached 100 at
+(re-measured 2026-11-29 for D42's Normal plan Nc, the opening's `buildOrder`; on M1RS (2026-11-26) the cap reached 100 at 1007 s, steps 15 and 16 skipped, 10 Huts; on D34's order the cap reached 100 at
 1054 s with 11 Huts and only step 16 skipped; re-measured 2026-11-18
 for D34's order: on D33's the cap reached 100 at 1043 s with 10 Huts, the second Longhouse (+10 pop, D32's expansion)
 standing, and the 11th and 12th Hut steps (15 and 16) were skipped; re-measured 2026-11-17 for D33's opening: the cap was at 100 at 1059 s with 11 Huts, 1 past the cap, and only step 16 skipped; re-measured 2026-11-16 after the sim's M6-S12 AI rules; 2026-11-15, after the sim's M6-S10 gather change: the
@@ -445,17 +459,18 @@ and step 16 never reached); a seat that loses or never builds the second Longhou
 and they cost nothing until they are reached.
 
 **Spending on the menu's map (D32, 2026-11-14, gathering gold 0.85 / wood 0.75 a second; `Content/AiSpendingReportTests.GeneratedNormal_Spending_Report`).**
-Against an idle seat, 12 forests and 8 mines (the menu's), 20 minutes. Normal, seed 1 (the smallest seed in 1-50 whose Normal pick is this opening): the idle base falls at 469 s; in hand at 5 min 245 gold / 120 wood; the first wave at 320 s; Age II in at 425 s (re-printed 2026-11-16 for the sim's M6-S12; was: the idle base falls at 470 s; in hand at 5 min 245 gold / 135 wood; the first wave at 320 s; Age II in at 425 s). Easy, seed 1 (Easy always plays the first opening): the idle base falls at 496 s; in hand at 5 min 215 gold / 75 wood; the first wave at 318 s; Age II in at 450 s (re-printed 2026-11-16 for the sim's M6-S12; was: the idle base falls at 502 s; in hand at 5 min 245 gold / 60 wood; the first wave at 326 s; Age II in at 450 s). Against an active opponent on the same map and seed
-(`QA/Content/TeblorOpeningQaTests`, re-measured in session 2026-11-26-1847 after the sim's M6-S14 AI rules; its rows
+Against an idle seat, 12 forests and 8 mines (the menu's), 20 minutes. Normal, seed 1 (the smallest seed in 1-50 whose Normal pick is this opening): the idle base falls at 469 s; in hand at 5 min 245 gold / 120 wood; the first wave at 320 s; Age II in at 425 s (re-printed 2026-11-16 for the sim's M6-S12; was: the idle base falls at 470 s; in hand at 5 min 245 gold / 135 wood; the first wave at 320 s; Age II in at 425 s). Easy, seed 1 (Easy always plays the first opening): the idle base falls at 487 s; in hand at 5 min 200 gold / 75 wood; the first wave at 312 s; Age II in at 450 s (re-printed 2026-11-29 for D42's Easy plan EH12, its second Hut at 12 pop; was: the idle base falls at 496 s; in hand at 5 min 215 gold / 75 wood; the first wave at 318 s; Age II in at 450 s; re-printed 2026-11-16 for the sim's M6-S12; was: the idle base falls at 502 s; in hand at 5 min 245 gold / 60 wood; the first wave at 326 s; Age II in at 450 s). Against an active opponent on the same map and seed
+(`QA/Content/TeblorOpeningQaTests`, re-measured by D42, 2026-11-29, for Normal's plan Nc; its rows
 pin the ticks and `TheOpponentSentence_QuotesTheReportRows` this sentence): a Normal Teblor seat sends its first wave at
-320 s, is in Age II at 425 s and is defeated at 1,056 s against a Normal Malazan; against a Normal Whirlwind it sends its
-first wave at 320 s, is in Age II at 425 s and still stands at 20:00 (M6-S12's runs, 2026-11-16: the same, but standing at
+320 s, is in Age II at 425 s and is defeated at 1,138 s against a Normal Malazan; against a Normal Whirlwind it sends its
+first wave at 320 s, is in Age II at 425 s and still stands at 20:00 (M6-S14's runs, 2026-11-26, with M1RS: the same, but
+defeated at 1,056 s against the Malazan; M6-S12's runs, 2026-11-16: the same, but standing at
 20:00 against the Malazan too; M6-SH2's runs, 2026-11-15: 321 s and 425 s against
 both; M6-S10's runs, 2026-11-15: 323 s and 448 s against
 the Malazan; 316 s, 429 s and beaten at 1,022 s against the Whirlwind; D31's runs, 2026-11-14: 340 s and 466 s against
 the Malazan; 362 s, 464 s and beaten at 910 s against the Whirlwind). BUG-1240's "beaten before Age II" is gone on this
-seed; from M6-SH2 to M6-S12 the Teblor seat stood at 20:00 in both matches, and since M6-S14 the Malazan beats it at 1,056 s
-(17:36) while the Whirlwind match still stands.
+seed; from M6-SH2 to M6-S12 the Teblor seat stood at 20:00 in both matches, from M6-S14 the Malazan beat it at 1,056 s
+(17:36), and since D42 at 1,138 s (18:58), while the Whirlwind match still stands.
 
 ## Difficulty
 
@@ -1047,13 +1062,173 @@ Per map, 16 seats a map. The figures are defeated / Shaman / Breaker / Rider / W
 - **Normal.** The Breaker is all but gone: 2 of 64, both on Vathar Crossing. D38's row had 2, 6, 5 and 5 of 16 on
   Generated, Raraku, Pale Hills and Vathar Crossing. The second Longhouse comes in 37 seats (was 23), Shamans in 34 (was
   23), and the defeats rise from 9 to 13.
-- **Hard.** One to seven seats fewer on every unit figure and on the Anointing, and two defeats fewer.
+- **Hard.** Five to seven seats fewer on every unit figure and on the Anointing, and two defeats fewer (BUG-1964 item 1,
+  corrected by D42: was "One to seven").
 - **M6-S14 against M6-S15.** QA's row on the M6-S14 tree (BUG-1853's repro, 2026-11-26) already gave Easy and Normal
   exactly these figures. Hard read 9 / 26 / 18 / 34 / 37 / 43 / 21 there. So M6-S14 moved all three difficulties, and
   M6-S15 moved Hard alone, by one seat on each of six figures.
 
 The page's other Teblor figures quote this table from here on. The Normal row in "The Age II army" paragraph under
-"Opening 1" is re-printed from it.
+"Opening 1" is re-printed from it. (Until D42: since D42 they quote "The unit mix, third search (D42)" below.)
+
+## The unit mix, third search (BUG-1960, BUG-1961, BUG-1962, D42, 2026-11-29)
+
+**Every difficulty now ships a plan that meets every figure of its bar; BUG-1960, BUG-1961 and BUG-1962 are closed.**
+D42 searched one plan per difficulty on the computer player of `93e88b22` (the sim's M6-S16; the base gave D40's table
+above cell for cell) against the whole bar of docs/01 2026-11-24 ACCEPT (3)(c), and the file now ships the three it
+found (docs/01 2026-11-28 (f) (4): a difficulty's plan ships only if its full row meets every figure). The data hash
+moved once for the three lists; the name, description, composition, wave and difficulties block are unchanged, and the
+description is still true of each plan (`Content/D42TeblorFixtureTests`).
+
+| difficulty | plan | measured on | defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing | D40's row (bb17bf3b) | bar | figures missed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Easy | `EH12` | `93e88b22` | 0 / 0 / 35 / 30 / 33 / 47 / 28 | 9 / 0 / 45 / 29 / 35 / 47 / 11 | <= 2 / — / >= 25 / >= 20 / >= 20 / >= 40 / >= 20 | 0 |
+| Normal | `Nc` | `93e88b22` | 7 / 19 / 22 / 19 / 37 / 42 / 19 | 13 / 37 / 34 / 2 / 27 / 33 / 15 | <= 10 / >= 18 / >= 20 / >= 12 / >= 22 / >= 37 / >= 17 | 0 |
+| Hard | `HST9H` | `93e88b22` | 5 / 21 / 27 / 39 / 44 / 49 / 33 | 9 / 25 / 17 / 33 / 36 / 42 / 20 | <= 12 / >= 18 / >= 22 / >= 35 / >= 40 / >= 46 / >= 20 | 0 |
+
+The plans, each its difficulty's D38 list (D37's fixture) with these changes and nothing else (steps 1-17 and every
+other step as before; no `noReserve` anywhere, no switch changed):
+
+- **Easy, EH12** (`buildOrders.easy`; `Fixtures/teblor_standard_d42_easy.json`): K9KC10S with the second Hut step (6)
+  at 12 pop instead of 11.
+- **Normal, Nc** (`buildOrder`; `Fixtures/teblor_standard_d42_normal.json`): M1RS with the `expand` step due at 8:45
+  (525 s; was 480), the Breakers Hall and the Shamans' Circle at 9:30 (570; were 540) and the Bloodwood Carver at 10:30
+  (630; was 600).
+- **Hard, HST9H** (`buildOrders.hard`; `Fixtures/teblor_standard_d42_hard.json`): QRD1 with the Stables due at 9:00
+  (540; was 600) and the second Hut step at 12 pop instead of 11.
+
+How it was measured: `Content/D42TeblorPlanSearchReportTests` (Stress, by name) plays each candidate on its own
+difficulty's row, D38's: the Teblor against the Malazan on seat 0 and against the Whirlwind on seat 1, the same difficulty
+on both seats, four maps, to 15:00; a full row is seeds 1-8, 64 seats. Every candidate is named by its edits to the D38
+list of its difficulty (`Candidates`, in the class; `D42_VARIANTS`, `D42_DIFFS`, `D42_SEEDS`, `D42_EXTRA`, `D42_SEATS`
+narrow a run, and `D42_TRACE` prints one seat's thinks). The table above is `Content/D38ShippedOrdersReportTests` on the
+shipped file itself (each seat playing its difficulty's list), which equals the candidates' full rows cell for cell;
+`QA/Content/D38ShippedOrdersQaStressTests` plays the same row through QA's own loop. Both rows read this table.
+
+**The bar's verdict, per difficulty and figure** ("margin" is how far a figure is inside its bar):
+
+| difficulty | defeated | 2nd Longhouse | Shaman | Breaker | Destrier Rider | War-dog | Anointing | smallest margin |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Easy | 0: met (<= 2) | 0: no bar | 35: met (>= 25) | 30: met (>= 20) | 33: met (>= 20) | 47: met (>= 40) | 28: met (>= 20) | 2 (defeated) |
+| Normal | 7: met (<= 10) | 19: met (>= 18) | 22: met (>= 20) | 19: met (>= 12) | 37: met (>= 22) | 42: met (>= 37) | 19: met (>= 17) | 1 (2nd Longhouse) |
+| Hard | 5: met (<= 12) | 21: met (>= 18) | 27: met (>= 22) | 39: met (>= 35) | 44: met (>= 40) | 49: met (>= 46) | 33: met (>= 20) | 3 (2nd Longhouse, War-dog) |
+
+Per map, 16 seats a map (defeated / Shaman / Breaker / Rider / War-dog / Anointing):
+
+- Easy, EH12: Generated 0 / 3 / 6 / 1 / 7 / 4, Raraku 0 / 8 / 8 / 8 / 16 / 8, Pale Hills 0 / 8 / 8 / 8 / 8 / 16,
+  Vathar Crossing 0 / 16 / 8 / 16 / 16 / 0.
+- Normal, Nc: Generated 3 / 2 / 0 / 5 / 8 / 1, Raraku 3 / 0 / 0 / 7 / 12 / 0, Pale Hills 0 / 11 / 15 / 12 / 7 / 9,
+  Vathar Crossing 1 / 9 / 4 / 13 / 15 / 9.
+- Hard, HST9H: Generated 3 / 0 / 4 / 9 / 11 / 2, Raraku 2 / 9 / 9 / 4 / 7 / 4, Pale Hills 0 / 9 / 15 / 15 / 15 / 13,
+  Vathar Crossing 0 / 9 / 11 / 16 / 16 / 14.
+
+**What the bar does not cover** (summed over the 64 seats of each row; reported, not judged): Gatherers alive at 15:00,
+the army's gold + wood worth at 10:00 and at 15:00, and the first wave's time (the mean over the seats that wave).
+
+| difficulty | plan | Gatherers at 15:00 | army worth at 10:00 | army worth at 15:00 | first wave |
+| --- | --- | --- | --- | --- | --- |
+| Easy | K9KC10S (D38's) | 923 | 52,740 | 34,710 | 5:35 (64 seats) |
+| Easy | EH12 | 953 | 62,280 | 19,210 | 5:34 (64 seats) |
+| Normal | M1RS (D38's) | 628 | 27,810 | 11,400 | 5:44 (63 seats) |
+| Normal | Nc | 752 | 33,240 | 16,730 | 5:44 (63 seats) |
+| Hard | QRD1 (D38's) | 701 | 63,090 | 40,520 | 5:17 (64 seats) |
+| Hard | HST9H | 889 | 57,750 | 36,310 | 5:17 (63 seats) |
+
+Easy's army at 15:00 is the one figure that falls by much (34,710 to 19,210 over 64 seats, while its army at 10:00 rises
+by 9,540): EH12's seats spend their last minutes on the Age II buildings, the Anointing and the units the bar counts,
+and fight more of their armies away by 15:00 (read from the sums; not traced). Hard's army is smaller at both times
+(63,090 to 57,750 at 10:00, 40,520 to 36,310 at 15:00; not traced) and one seat fewer sends a wave by 15:00. Normal's army is larger at both times, and
+Normal's and Hard's Gatherers rise by 124 and 188.
+
+All full rows (64 seats; "!" marks a miss of the bar; the reduced screens below only chose them):
+
+| candidate | difficulty | defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing | figures missed | seats short |
+| --- | --- | --- | --- | --- |
+| E0 (K9KC10S, the shipped list) | Easy | 9! / 0 / 45 / 29 / 35 / 47 / 11! | 2 | 16 |
+| **EH12** (ships) | Easy | 0 / 0 / 35 / 30 / 33 / 47 / 28 | 0 | 0 |
+| EH12A | Easy | 0 / 0 / 35 / 38 / 27 / 39! / 36 | 1 | 1 |
+| EH2A | Easy | 0 / 0 / 44 / 27 / 29 / 31! / 32 | 1 | 9 |
+| N0 (M1RS, the shipped list) | Normal | 13! / 37 / 34 / 2! / 27 / 33! / 15! | 4 | 19 |
+| NX845HC | Normal | 7 / 19 / 29 / 11! / 41 / 47 / 22 | 1 | 1 |
+| NXJ | Normal | 7 / 14! / 24 / 17 / 33 / 44 / 22 | 1 | 4 |
+| NXM | Normal | 7 / 19 / 23 / 11! / 33 / 44 / 22 | 1 | 1 |
+| Na | Normal | 8 / 19 / 28 / 13 / 40 / 45 / 22 | 0 | 0 |
+| Nb | Normal | 7 / 19 / 22 / 16 / 23 / 42 / 31 | 0 | 0 |
+| **Nc** (ships) | Normal | 7 / 19 / 22 / 19 / 37 / 42 / 19 | 0 | 0 |
+| Nd | Normal | 7 / 19 / 29 / 11! / 41 / 47 / 22 | 1 | 1 |
+| Ne | Normal | 7 / 19 / 29 / 11! / 41 / 47 / 22 | 1 | 1 |
+| Nf | Normal | 7 / 19 / 29 / 11! / 41 / 47 / 22 | 1 | 1 |
+| Ng | Normal | 7 / 19 / 30 / 3! / 36 / 47 / 24 | 1 | 9 |
+| Nh | Normal | 7 / 19 / 28 / 12 / 41 / 47 / 22 | 0 | 0 |
+| Nac | Normal | 7 / 19 / 35 / 15 / 31 / 34! / 14! | 2 | 6 |
+| Nch | Normal | 7 / 19 / 22 / 19 / 37 / 42 / 18 | 0 | 0 |
+| Nc615 | Normal | 7 / 19 / 25 / 14 / 34 / 46 / 18 | 0 | 0 |
+| H0 (QRD1, the shipped list) | Hard | 9 / 25 / 17! / 33! / 36! / 42! / 20 | 4 | 15 |
+| HST9 | Hard | 5 / 24 / 23 / 30! / 44 / 46 / 32 | 1 | 5 |
+| HST9C | Hard | 6 / 24 / 32 / 25! / 45 / 53 / 28 | 1 | 10 |
+| **HST9H** (ships) | Hard | 5 / 21 / 27 / 39 / 44 / 49 / 33 | 0 | 0 |
+| HST9SH | Hard | 5 / 21 / 36 / 34! / 44 / 49 / 33 | 1 | 1 |
+| HST9CH | Hard | 6 / 21 / 33 / 33! / 47 / 50 / 33 | 1 | 2 |
+
+The candidates (edits to the difficulty's D38 list; `t:` a time in seconds, `p:` a pop mark, `r+` / `r-`
+`throughReserve` on / off, `b:` / `a:` moved just before / after a step): NX845HC the expand at 525, the Breakers Hall
+and the Circle at 570; NXJ / NXM as NX845HC with the hall at 560 / 565; Na NX845HC with the Stables at 630; Nb with
+`r-` on the Rider; **Nc with the Carver at 630**; Nd with `r+` on the Breaker; Ne the Breaker at 570; Nf the Anointing at
+630; Ng the Breaker step moved just after the hall; Nh the Circle at 585; Nac the Carver and the Stables at 630; Nch the
+Carver at 630 and the Circle at 585; Nc615 the Carver at 615. EH12A / EH2A: the second Hut at 12 / 13 pop with Armor at
+840. HST9: the Stables at 540; HST9C with the Carver at 630; **HST9H with the second Hut at 12 pop**; HST9SH HST9H with
+`r+` on the Shaman; HST9CH HST9H with the Carver at 630. Every candidate, screened ones included, is listed with its
+edits in the class.
+
+**Why these three.** Nc, Na, Nb, Nh, Nch and Nc615 all meet every Normal figure. Nh's Breakers sit exactly on the bar
+(12); Na, Nb, Nch and Nc615 each leave one seat on two figures or more; Nc is the one whose figures other than the 2nd
+Longhouse (19 in every plan with the expansion at 8:45) are all at least 2 inside the bar, and it has the most Breakers
+(19, with Nch; the figure BUG-1961 was opened for). EH12 and HST9H are the only full rows on their difficulty that meet every
+figure.
+
+**The levers (rule 78).** Reduced rows (seeds 1-4 on Normal and Hard, 32 seats; seeds 1-2 on Easy, 16 seats, and for the
+last screen of each difficulty) chose the candidates and are not evidence; 129 candidates in all (the three shipped lists included), each in the class. On
+Easy the four fixed maps play the same match on every seed (both seats always play their first opening), so seeds 1-2
+already show 6 of the 8 kinds of seat.
+
+| lever | values tried (candidates) | full rows | what the rows show |
+| --- | --- | --- | --- |
+| the Breaker step's time | 9:00 (NT9), 9:30 (Ne, HL5, EL6), 10:00 | 9:30 (Ne), 10:00 | nothing alone: the step waits for its hall (Ne gives NX845HC's figures) |
+| the Breaker step's position | first (all), just after the hall (Ng) | Ng | after the hall it trains later and loses Breakers (Ng 3, NX845HC 11) |
+| the Breaker step's `throughReserve` | on (NB, NHB, Nd, NXA, HB, EL7), off | Nd | changes nothing: the Breaker is held by its hall, not by the reserve (Nd gives NX845HC's figures) |
+| the expand step's position against the Age II train steps | after the hall (all), after the Stables (NXS), after the Shaman (NX1, NHX, NX10S, HL7), last (NX2, NX9L, NX10L, NX11L) | after the hall | changes nothing on Normal's screen while its time is 8:00 (NX1, NX2, NXS give N0's figures) |
+| the expand step's time (Normal; Easy's `expandAfter` 900 s holds it; Hard 300 s) | 8:00, 8:15 (NX815), 8:20 (NXG), 8:30 (NX830...), 8:45 (NX845, NX845HC and every N-full row), 8:50 (NXD), 9:00 (NX9, HX9), 9:30 to 12:00 (NX930 to NX12, HX10) | 8:00, 8:45 | 8:00 pays the expansion in 37 of 64 and takes the Breakers Hall's money (Breakers 2); 9:00 or later never pays it (0 of 32 on the screen) and cuts the defeats (7 to 2 of 32); 8:45 pays it in 19 and gives the hall its turn |
+| the Breakers Hall's time and position | 8:00 (NH8X), 8:30 (NH8, NH8C10, HST9B), 9:00, 9:15 to 9:45 (NXB, NXJ, NXM, NX845HC, NXK); ahead of the Breaker step (NH, NHB, NHX) | 9:00, 9:20, 9:25, 9:30 | sooner than the expansion it takes the expansion's money (NH8: 2nd Longhouse 0 of 32); at 9:15 the expansion again loses (NXB 2 of 32); ahead of the train steps in the file it costs Riders and the Anointing (NH) |
+| the Shaman step's count | 1, 2 (EL1, NL1, HL1) | 1 | a second Shaman costs a Breaker or a Rider and the Anointing (NL1: Breaker 2, Anointing 1 of 16) |
+| the Shaman step's position | after the expand (Normal, Hard), ahead of the Carver (HSC, HSCS, NL3), ahead of the Breaker (EL5); Easy's ahead of the Rider | as shipped | no gain on any screen (HSC = HS; NL3 = Nc on the figures) |
+| the Shaman step's `throughReserve` | Normal's and Easy's on; off (ES, ESR); Hard's off, on (HS, HSCS, HST9S, HST9SH, HST9BS) | on Hard: HST9SH | on Hard it pays Shamans (27 to 36) and takes Breakers (39 to 34); off on Easy it takes Shamans (12 to 7 of 16) |
+| the Rider's `throughReserve` | on (Normal, Easy, Hard as shipped); off (Nb, ER, ESR) | Nb | off: Riders fall to 23 and the Anointing rises to 31 on Normal |
+| the War-dog's `throughReserve` | Normal off, on (NC10D); Easy on, off (EL3); Hard on | as shipped | Normal: no gain (NC10D); off on Easy it takes War-dogs (6 of 16) |
+| the Shamans' Circle's time and position | 8:30 (HC830), 9:00, 9:30 (NC930, NX845HC...), 9:45 (Nh, Nch), 10:00 (NC10, NC10D, NC10K, NC10S, NX9C10, NXL), 10:30 (NC1030), 11:00 (EC11); after the Shaman step (NCA) | 9:30, 9:45 | 10:00 or later costs Shamans and the Anointing (NC10: Shaman 0 of 32); at 9:45 Breakers 12 (Nh) |
+| the Carver's time and position | 8:30 (EK830), 9:00 (Easy), 9:30 (NC10K), 10:00, 10:15 (Nc615), 10:30 (Nc, Nac, Nch, HST9C, HST9CH); ahead of the Breaker (EL2, NL2, HL2) | 10:00, 10:15, 10:30 | on Normal 10:30 is the Breaker's margin (11 to 19) for three Anointings (22 to 19); on Hard it costs Breakers (HST9C 25); ahead of the Breaker it changes nothing on any screen |
+| the Anointing's time and position | 9:00 (EA9), 9:30 (HL6), 10:00, 10:30 (Nf); ahead of the Breaker (EAB, NL5, HL4) | 10:00, 10:30 | its time alone changes nothing (Nf gives NX845HC's figures: it waits for the Carver); ahead of the Breaker it takes Breakers (EAB 3, NL5 1 of 16) |
+| the Stables' time | 8:00 (HST8), 8:30 (HST830), 9:00 (HST9 family, NC10S), 9:30, 10:00, 10:30 (Na, Nac), 11:00 (EST11); ahead of the hall in the file (HSTH, HSTb) | 9:00 (Hard), 10:00, 10:30 | on Hard 9:00 lifts Riders and War-dogs (36 / 42 to 44 / 46); sooner (HST830, HST8) costs Shamans and Breakers |
+| `noReserve` on `armor_1` | on (EAN, EL4, NL4, HL3), off | off | changes nothing before 15:00 on any screen (docs/01 2026-11-26 (4)) |
+| Armor's time | 12:00, 14:00 (EAR, EH12A, EH2A, EH3A, HAR) | 12:00, 14:00 | on Easy it frees the Carver for the Anointing (EH12A 36) but costs War-dogs (39) |
+| the Hut steps' pop marks | the first at 7 (EH17); the second at 12 (EH12, HH12, HST9H, NL6), 13 (EH2), 14 (EH14); the third at 14, 17, 18, 19 (EH3E, EH317, EH318, EH3); the fourth at 24 (EH4) | the second at 11, 12, 13 | Easy's Raraku defeats go with the second Hut at 12 or 13 (0 of 64 at 12); at 14 they come back; on Normal the Hut at 12 costs the 2nd Longhouse and the Anointing (NL6) |
+| shared: the opening's `attack` block, the Age II weights | not varied | — | not needed: each difficulty's list alone met its bar (the brief's rule: shared levers only when no list alone does) |
+
+Not levers (the brief): the `difficulties` block, any unit, building or tech number, any file but `teblor/ai.json`.
+
+## Questions for the Producer (D42, 2026-11-29)
+
+Raised by D42 (BUG-1960 to 1962, BUG-1851, BUG-1963), each with the developer's recommendation.
+
+1. **Easy's army at 15:00 nearly halves with EH12, and Hard's army is smaller with HST9H** (Easy 34,710 to 19,210
+   summed over the 64 seats at 15:00, while its army at 10:00 rises by 9,540; Hard 63,090 to 57,750 at 10:00 and 40,520
+   to 36,310 at 15:00, and one Hard seat fewer waves by 15:00). The bar does not count either. Recommendation: accept;
+   the bar is the owner's measure of a plan and every figure it names is met, but QA's focus (3) should read these, and
+   if the owner wants an army floor it belongs in the bar (docs/01) before the next search.
+2. **Normal's 2nd Longhouse is 19, one seat above the bar, in every plan with the expansion at 8:45.** A later sim change
+   to the computer player can push it under. Recommendation: accept, and name `Content/D38ShippedOrdersReportTests` in
+   the next computer-player brief as a row that will move (as D40's Question 1 did).
+3. **The re-stated "Fast Age II" rule's "threshold table"** (malazan.md "The Fast Age II wave size on Normal and Hard
+   (D42)", its Question 1): Normal's table only, as built, or Normal's and Hard's? Recommendation: Normal's only.
 
 ## Questions for the Producer (D40, 2026-11-28)
 
@@ -1066,6 +1241,8 @@ Raised by D40 (BUG-1853), with the developer's recommendation.
    session right after that computer-player task, using the levers D36 and D37 varied ("The levers" tables above). Begin
    with Normal's Breaker (2 of 64, bar 12), the largest shortfall. Until then, both D38 rows pin this table, so the next
    sim session that moves Teblor play will see these rows go red.
+   **Accepted (docs/01 2026-11-28 (c) (4)) and done by D42 (2026-11-29):** "The unit mix, third search (D42)" above; both
+   D38 rows read D42's table now.
 
 ## Questions for the Producer (D38, 2026-11-26)
 

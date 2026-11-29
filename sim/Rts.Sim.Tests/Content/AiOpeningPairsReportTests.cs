@@ -310,13 +310,14 @@ public class AiOpeningPairsReportTests
     /// BUG-0982, decided by measurement (D-H6): Malazan <c>cadre_rush</c> v Whirlwind <c>raider_rush</c>, Normal v Normal on
     /// the menu's map, 20 minutes, on the pairing's three smallest seeds, with <c>cadre_rush</c>'s <c>attack.minArmyPop</c>
     /// at 18 (D21's number), 16 and 14 and <c>minArmyCost</c> the floor of the Age I mix at that pop (D21's rule). The rule
-    /// (the Producer's, re-stated by D33 under BUG-1524): take the lowest threshold of at most 16 at which seed 8 (the BUG's
-    /// seed) waves, no seed that stands at 20:00 at 18 is defeated, and Age II comes on every measured seed no more than 60 s
-    /// later than at 18; else keep 18 (D-H6's rule had no "no seed lost" test, and since the sim's M6-S10 it picked 14, where
-    /// seed 8 falls). Prints the table the malazan page quotes and the rule's pick; asserts the pick and the shipped number
-    /// (a sim change that moves the outcome fails here, and the page and this rule are re-read then): since D40 they are
-    /// <see cref="Bug1851RuleAgainstFile"/> (the rule picks 18, the file ships 16; was "the shipped number is the pick"
-    /// until the sim's M6-S14). Every run asserts its own pick of openings.
+    /// is <see cref="CadreRushRule"/> since D42 (docs/01 2026-11-28 (f) (4): seed 8 waves, Age II no more than 60 s later than
+    /// at 18 on every seed of this table, and over the nine pairing seeds on Normal and on Hard at most one more Malazan side
+    /// destroyed than at 18; the shipped threshold stays while it passes, else the lowest of 16 or less that passes, else 18);
+    /// this run is its threshold table and the 18 pairing matches come from malazan.md. Prints the table the malazan page
+    /// quotes and the rule's pick; asserts that the pick is the shipped number (a sim change that moves the outcome fails
+    /// here, and the page and the rule are re-read then). History: D33's rule (BUG-1524: "no seed standing at 18 defeated"
+    /// instead of the pairing count) picked 16 on the sim of M6-S12 and 18 from M6-S14, held by BUG-1851's allowance
+    /// <c>Bug1851RuleAgainstFile</c> (picks 18, ships 16) from D40 until D42 closed it. Every run asserts its own pick of openings.
     /// </summary>
     [Fact]
     [Trait("Category", "Stress")]
@@ -367,46 +368,27 @@ public class AiOpeningPairsReportTests
                 _out.WriteLine(printed[^1]);
             }
         }
-        int pick = pops[0];
-        for (int i = pops.Length - 1; i >= 1; i--)
-        {
-            bool seedEightWaves = waved[i, 1] >= 0;
-            bool ageTwoInTime = true, noneLost = true;
+        // D42 (BUG-1851, BUG-1963): the rule as docs/01 2026-11-28 (f) (4) re-states it (CadreRushRule): this run is its
+        // threshold table, and the 18 pairing matches are read from malazan.md (D40's Normal table and D42's Hard table,
+        // each pinned by its own Stress row). Was D33's rule on this run alone, with BUG-1851's allowance (picks 18, ships 16).
+        var table = new List<CadreRushRule.ThresholdRow>();
+        for (int i = 0; i < pops.Length; i++)
             for (int j = 0; j < seeds.Length; j++)
-            {
-                if (ageTwo[0, j] >= 0 && (ageTwo[i, j] < 0 || ageTwo[i, j] > ageTwo[0, j] + 60 * Tps)) ageTwoInTime = false;
-                if (fell[0, j] < 0 && fell[i, j] >= 0) noneLost = false;
-            }
-            _out.WriteLine($"  {pops[i]} pop: seed 8 waves {(seedEightWaves ? "yes" : "no")}; no seed standing at 18 defeated {(noneLost ? "yes" : "no")}; Age II no more than 60 s later than at 18 on every seed {(ageTwoInTime ? "yes" : "no")}");
-            if (seedEightWaves && noneLost && ageTwoInTime) { pick = pops[i]; break; }
+                table.Add(new CadreRushRule.ThresholdRow(AiDifficulty.Normal, pops[i], seeds[j], waved[i, j] >= 0, ageTwo[i, j] < 0 ? -1 : ageTwo[i, j] / Tps, fell[i, j] < 0 ? -1 : fell[i, j] / Tps));
+        string[] page = PageTables.FactionLines("malazan");
+        var pairs = CadreRushRule.NormalPairRows(page).Concat(CadreRushRule.HardPairRows(page)).ToList();
+        foreach (int pop in pops)
+        {
+            CadreRushRule.Verdict v = CadreRushRule.Test(pop, table, pairs);
+            _out.WriteLine($"  {pop} pop: seed 8 waves {v.SeedEightWaves}; Age II no more than 60 s later than at 18 on every seed {v.AgeTwoInTime}; Malazan sides destroyed over the 18 pairing matches {v.Destroyed} against {v.DestroyedAtEighteen} at 18; passes {v.Passes}");
         }
+        int pick = CadreRushRule.Pick(shipped.AttackMinHalfPop / 2, table, pairs);
         _out.WriteLine($"  the rule picks {pick} pop; cadre_rush ships {shipped.AttackMinHalfPop / 2.0} pop / {shipped.AttackMinCost}");
-        AssertBug1851Allowance(pick, shipped, "the three seeds");
+        CadreRushRule.AssertPickIsShipped(pick, shipped, "the three seeds and the 18 pairing matches");
         // The malazan page's table is this output, cell for cell (re-print it from the lines above when a number moves).
         (string[] header, List<string[]> rows) = PageTables.NamedTable(PageTables.FactionLines("malazan"), Bug0982Section, "malazan.md");
         Assert.Equal(PageTables.Cells("| minArmyPop / minArmyCost | seed | waved at (waves) | Age II at | defeated at | peak army pop |"), header);
         Assert.Equal(printed.Select(r => string.Join(" | ", PageTables.Cells(r))), rows.Select(r => string.Join(" | ", r)));
-    }
-
-    /// <summary>
-    /// BUG-1851 (open, S3; D40, 2026-11-28, measured on <c>bb17bf3b</c>): the one named allowance between BUG-0982's rule
-    /// and the file. Since the sim's M6-S14 the rule picks 18 pop (16 and 14 both lose seed 8, which stands at 18) on the
-    /// three seeds and on QA's five, while <c>cadre_rush</c> ships 16 (D33); D40 ships no data (docs/01 2026-11-28 (b) (3))
-    /// and recommends keeping 16 with the rule re-stated (malazan.md, under the threshold table). Exact both ways: the
-    /// report row, <c>QA/Content/DH6ThresholdQaTests.Bug0982_KeepEighteen_*</c> and the prose pin
-    /// <c>QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_*</c> fail when the rule's pick or the shipped value moves,
-    /// so the allowance is re-decided (or BUG-1851 closed) then, never carried along.
-    /// </summary>
-    internal static readonly (int RulePicks, int Ships) Bug1851RuleAgainstFile = (18, 16);
-
-    /// <summary>The rule's <paramref name="pick"/> over <paramref name="seeds"/> and the shipped wave are exactly <see cref="Bug1851RuleAgainstFile"/>.</summary>
-    internal static void AssertBug1851Allowance(int pick, AiOpening shipped, string seeds)
-    {
-        (int RulePicks, int Ships) now = (pick, shipped.AttackMinHalfPop / 2);
-        Assert.True(now == Bug1851RuleAgainstFile,
-            $"BUG-1851's allowance is (the rule picks {Bug1851RuleAgainstFile.RulePicks}, cadre_rush ships {Bug1851RuleAgainstFile.Ships}); over {seeds} "
-            + $"the rule now picks {now.RulePicks} and the file ships {now.Ships}: re-read the table, the malazan page's measurement and recommendation, "
-            + "and re-decide the allowance (or close BUG-1851)");
     }
 
     /// <summary>The header of the malazan page's second table in <see cref="Bug0982Section"/>: what each threshold costs on the <c>cadre_rush</c> pairings.</summary>

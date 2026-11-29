@@ -37,9 +37,11 @@ public class DH6ThresholdQaTests
     /// alone would argue otherwise. D33 (2026-11-17, BUG-1524): the "no seed lost" test is D33's re-statement of the rule
     /// (D-H6's rule picked 14 since the sim's M6-S10, where seed 8 falls), and the shipped number is 16 since D33; the row
     /// keeps its name ("KeepEighteen" was D-H6's decision) so its history stays findable. D40 (2026-11-28, on <c>bb17bf3b</c>,
-    /// BUG-1851, un-skipped): since the sim's M6-S14 the rule over five seeds picks 18 while the file ships 16; the row asserts
-    /// exactly that through <c>AiOpeningPairsReportTests.Bug1851RuleAgainstFile</c> (red when either side moves), and pins
-    /// malazan.md's sentence on the 4th and 5th seeds and its five-seed pick to this run.
+    /// BUG-1851, un-skipped): since the sim's M6-S14 D33's rule over five seeds picked 18 while the file ships 16, held by the
+    /// allowance <c>Bug1851RuleAgainstFile</c>. D42 (2026-11-29, BUG-1851 and BUG-1963 closed): the rule is the re-stated one
+    /// (<c>Content/CadreRushRule</c>), its threshold table these five seeds and its 18 pairing matches malazan.md's; the row
+    /// asserts that its pick is the shipped value, and pins malazan.md's sentence on the 4th and 5th seeds and its five-seed
+    /// pick to this run.
     /// </summary>
     [Fact]
     [Trait("Category", "Stress")]
@@ -94,19 +96,21 @@ public class DH6ThresholdQaTests
                 _out.WriteLine($"| {pop} / {cost} | {seeds[j]} | {Sec(waved[i, j])} ({sim.AiOf(0)!.Board.WavesStarted}) | {Sec(ageTwo[i, j])} | {Sec(fell[i, j])} | {peak / 2.0} | whirlwind waves {sim.AiOf(1)!.Board.WavesStarted}, defeated {Sec(sim.World.IsDefeated(1) ? 0 : -1)}");
             }
         }
-        int pick = 18;
-        for (int i = pops.Length - 1; i >= 1; i--)
-        {
-            bool seedEight = waved[i, 1] >= 0;
-            bool inTime = true, noneLost = true;
+        // D42 (BUG-1851, BUG-1963): the re-stated rule (Content/CadreRushRule, docs/01 2026-11-28 (f) (4)) with these five
+        // seeds as its threshold table and the 18 pairing matches read from malazan.md. Was D33's rule over the five seeds
+        // ("no seed standing at 18 defeated" in place of the pairing count), held by BUG-1851's allowance from D40 to D42.
+        var table = new List<Rts.Sim.Tests.Content.CadreRushRule.ThresholdRow>();
+        for (int i = 0; i < pops.Length; i++)
             for (int j = 0; j < seeds.Length; j++)
-            {
-                if (ageTwo[0, j] >= 0 && (ageTwo[i, j] < 0 || ageTwo[i, j] > ageTwo[0, j] + 60 * Tps)) inTime = false;
-                if (fell[0, j] < 0 && fell[i, j] >= 0) noneLost = false;
-            }
-            _out.WriteLine($"  {pops[i]} pop over 5 seeds: seed 8 waves {seedEight}; no seed standing at 18 defeated {noneLost}; Age II within 60 s on every seed {inTime}");
-            if (seedEight && noneLost && inTime) { pick = pops[i]; break; }
+                table.Add(new(AiDifficulty.Normal, pops[i], seeds[j], waved[i, j] >= 0, ageTwo[i, j] < 0 ? -1 : ageTwo[i, j] / Tps, fell[i, j] < 0 ? -1 : fell[i, j] / Tps));
+        string[] lines = Rts.Sim.Tests.Content.PageTables.FactionLines("malazan");
+        var pairs = Rts.Sim.Tests.Content.CadreRushRule.NormalPairRows(lines).Concat(Rts.Sim.Tests.Content.CadreRushRule.HardPairRows(lines)).ToList();
+        foreach (int pop in pops)
+        {
+            var v = Rts.Sim.Tests.Content.CadreRushRule.Test(pop, table, pairs);
+            _out.WriteLine($"  {pop} pop over 5 seeds: seed 8 waves {v.SeedEightWaves}; Age II within 60 s on every seed {v.AgeTwoInTime}; Malazan sides destroyed over the 18 pairing matches {v.Destroyed} against {v.DestroyedAtEighteen}; passes {v.Passes}");
         }
+        int pick = Rts.Sim.Tests.Content.CadreRushRule.Pick(shipped.AttackMinHalfPop / 2, table, pairs);
         // Would the new seeds alone change anything? (a lower threshold makes a seed wave that never waved at 18)
         for (int i = 1; i < pops.Length; i++)
             for (int j = 3; j < seeds.Length; j++)
@@ -124,8 +128,8 @@ public class DH6ThresholdQaTests
             "the sentence's shape (seed 18: no wave, no Age II, destroyed; seed 23: no wave, Age II, destroyed) no longer holds: re-write it");
         Assert.Contains($"at every threshold seed {seeds[3]} sends no wave, never reaches Age II and is destroyed at {Sec(fell[0, 3])} (peak {peaks[0, 3] / 2.0} pop), "
             + $"and seed {seeds[4]} sends no wave, reaches Age II at {Sec(ageTwo[0, 4])} and is destroyed at {Sec(fell[0, 4])} (peak {peaks[0, 4] / 2.0}). "
-            + $"The rule over all five seeds picks {pick}.", page, StringComparison.Ordinal);
-        Rts.Sim.Tests.Content.AiOpeningPairsReportTests.AssertBug1851Allowance(pick, shipped, "QA's five seeds");
+            + $"The re-stated rule over all five seeds picks {pick} ", page, StringComparison.Ordinal);
+        Rts.Sim.Tests.Content.CadreRushRule.AssertPickIsShipped(pick, shipped, "QA's five seeds and the 18 pairing matches");
     }
 
     /// <summary>Easy picks opening 0 on both seats for seeds 1-50, read from the constructed simulation (the AI's own pick), not the test-side mirror.</summary>

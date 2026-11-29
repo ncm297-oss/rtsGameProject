@@ -77,7 +77,8 @@ public class TeblorOpeningFixtureTests
     /// D38 (BUG-1612; the row's name kept): the shipped opening is no longer the D34 fixture but D37's three fixtures
     /// (<see cref="D38TeblorOrders.Problems"/>: <c>buildOrder</c> Normal's, <c>buildOrders</c> Easy's and Hard's, every other
     /// field each fixture's); the D34 fixture stays as the record of what D34 shipped, the order the base played, and a
-    /// one-sided edit of the shipped opening still fails by name.
+    /// one-sided edit of the shipped opening still fails by name. D42 (BUG-1960 to 1962): the three fixtures are D42's
+    /// (<c>Fixtures/teblor_standard_d42_*.json</c>; were D37's), so the problems name the D42 fixtures.
     /// </summary>
     [Fact]
     public void TheShippedOpening_IsTheD34Fixture()
@@ -85,13 +86,13 @@ public class TeblorOpeningFixtureTests
         Assert.Empty(D38TeblorOrders.Problems(TeblorOpeningVariantsReportTests.Shipped()));
         JsonObject words = TeblorOpeningVariantsReportTests.Shipped();
         words["description"] = (string)words["description"]! + " ";
-        Assert.Contains("description differs from the D37 easy fixture's", D38TeblorOrders.Problems(words));
+        Assert.Contains("description differs from the D42 easy fixture's", D38TeblorOrders.Problems(words));
         JsonObject moved = TeblorOpeningVariantsReportTests.Shipped();
         moved["buildOrder"]![16]!["at"] = new JsonObject { ["time"] = 420 };
-        Assert.Contains("buildOrder differs from the D37 normal fixture", D38TeblorOrders.Problems(moved));
+        Assert.Contains("buildOrder differs from the D42 normal fixture", D38TeblorOrders.Problems(moved));
         JsonObject share = TeblorOpeningVariantsReportTests.Shipped();
         share["attack"]!["reserveArmyShare"] = 0.5;
-        Assert.Contains("attack differs from the D37 hard fixture's", D38TeblorOrders.Problems(share));
+        Assert.Contains("attack differs from the D42 hard fixture's", D38TeblorOrders.Problems(share));
         // The D34 fixture (what the base shipped) differs from the shipped opening in buildOrder and buildOrders only.
         Assert.Equal(new[] { "buildOrder differs from the D34 fixture", "the shipped opening has 7 fields, the D34 fixture 6" },
             ShippedVersus(TeblorOpeningVariantsReportTests.Shipped(), D34Fixture(), "D34"));

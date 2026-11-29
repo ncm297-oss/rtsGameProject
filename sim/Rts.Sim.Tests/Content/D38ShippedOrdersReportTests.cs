@@ -10,32 +10,37 @@ namespace Rts.Sim.Tests.Content;
 /// the Teblor against the Malazan on seat 0 and the Whirlwind on seat 1, the same difficulty on both seats, four maps,
 /// seeds 1-8, to 15:00; 64 seats a difficulty). Each difficulty's seven figures (defeated / 2nd Longhouse / Shaman /
 /// Breaker / Destrier Rider / War-dog / Anointing) must equal that difficulty's row of teblor.md's latest measured table,
-/// read from the page (never typed here): K9KC10S on Easy, M1RS on Normal, QRD1 on Hard. Until the sim's M6-S14 that was
-/// D37's table; since D40 (BUG-1853) it is "The unit mix, re-measured (BUG-1853, D40, 2026-11-28)", whose rows carry the
-/// commit they were measured on. A sim change that moves Teblor play moves these rows; the data task after it
+/// read from the page (never typed here). Until the sim's M6-S14 that was D37's table; from D40 (BUG-1853) "The unit mix,
+/// re-measured (BUG-1853, D40, 2026-11-28)"; since D42 (BUG-1960 to 1962, the file ships EH12 on Easy, Nc on Normal and
+/// HST9H on Hard) "The unit mix, third search (D42)", whose rows carry the commit they were measured on. A sim change that moves Teblor play moves these rows; the data task after it
 /// re-measures them and writes a new dated table (rule 41). <c>D38_DIFFS</c> (default all three), <c>D38_THREADS</c>
 /// (default and cap 6) narrow a run; a run on fewer seeds is not possible (the comparison is the full row).
 /// </summary>
 [Trait("Category", "Stress")]
 public class D38ShippedOrdersReportTests(ITestOutputHelper output)
 {
-    /// <summary>The order D37 named for each difficulty, as teblor.md's D37 table writes it.</summary>
-    internal static string OrderOf(AiDifficulty x) => x switch
-    {
-        AiDifficulty.Easy => D37TeblorNormalOrderReportTests.EasyOrder,
-        AiDifficulty.Normal => D37TeblorNormalOrderReportTests.NormalOrder,
-        _ => D37TeblorNormalOrderReportTests.HardOrder,
-    };
+    /// <summary>
+    /// The plan each difficulty ships, as teblor.md's D42 table names it (D42's candidates EH12, Nc, HST9H:
+    /// <see cref="D42TeblorPlanSearchReportTests.Shipped"/>; D37's K9KC10S, M1RS and QRD1 from D38 to D42).
+    /// </summary>
+    internal static string OrderOf(AiDifficulty x) => D42TeblorPlanSearchReportTests.Shipped(x);
 
-    /// <summary>D40's section on teblor.md: the 21 figures re-measured on the computer player of the sim's M6-S15 (BUG-1853).</summary>
-    internal const string MeasuredSection = "## The unit mix, re-measured (BUG-1853, D40, 2026-11-28)";
+    /// <summary>D40's section on teblor.md: the 21 figures re-measured on the computer player of the sim's M6-S15 (BUG-1853); a dated record since D42.</summary>
+    internal const string D40Section = "## The unit mix, re-measured (BUG-1853, D40, 2026-11-28)";
 
-    /// <summary>The first table of <see cref="MeasuredSection"/>'s header: one row a difficulty, the commit measured on, the seven figures.</summary>
-    internal static readonly string[] MeasuredHeader =
+    /// <summary>The first table of <see cref="D40Section"/>'s header (a record; <c>QA/Content/D40PagesQaTests</c> reads it).</summary>
+    internal static readonly string[] D40Header =
         { "difficulty", "order", "measured on", "defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing", "D38's row (7b05cd6)", "bar", "figures missed" };
 
+    /// <summary>D42's section on teblor.md: the three plans that ship, measured on the shipped file (BUG-1960 to 1962). Was <see cref="D40Section"/> from D40 to D42.</summary>
+    internal const string MeasuredSection = "## The unit mix, third search (BUG-1960, BUG-1961, BUG-1962, D42, 2026-11-29)";
+
+    /// <summary>The first table of <see cref="MeasuredSection"/>'s header: one row a difficulty, its plan, the commit measured on, the seven figures.</summary>
+    internal static readonly string[] MeasuredHeader =
+        { "difficulty", "plan", "measured on", "defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing", "D40's row (bb17bf3b)", "bar", "figures missed" };
+
     /// <summary>
-    /// D40 (BUG-1853): <paramref name="x"/>'s row of teblor.md's re-measured table (<see cref="MeasuredSection"/>): its
+    /// D40 (BUG-1853), since D42 D42's table: <paramref name="x"/>'s row of teblor.md's measured table (<see cref="MeasuredSection"/>): its
     /// seven figures, and in <paramref name="commit"/> the commit they were measured on. The row's order must be the one
     /// <see cref="OrderOf"/> names for the difficulty.
     /// </summary>
@@ -61,8 +66,9 @@ public class D38ShippedOrdersReportTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The 64-seat rows of the shipped file equal teblor.md's re-measured table (D40, BUG-1853; was D37's table until the
-    /// sim's M6-S14 moved Teblor play, skipped with BUG-1853 from M6-S14 to D40).
+    /// The 64-seat rows of the shipped file equal teblor.md's measured table (D42's since D42, when the file took D42's
+    /// plans; D40's from D40 to D42, BUG-1853; D37's until the sim's M6-S14 moved Teblor play, skipped with BUG-1853 from
+    /// M6-S14 to D40).
     /// </summary>
     [Fact]
     public void ShippedFile_SixtyFourSeats_EqualTheMeasuredTable_Report()

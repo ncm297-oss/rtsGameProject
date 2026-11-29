@@ -41,7 +41,8 @@ public class D40PagesQaTests
     {
         string[] lines = PageTables.FactionLines("teblor");
         string page = string.Join("\n", lines);
-        int h = PageTables.Heading(lines, D38ShippedOrdersReportTests.MeasuredSection, "teblor.md");
+        // D42: the D40 section is a dated record now (D38ShippedOrdersReportTests.MeasuredSection is D42's); this row keeps reading it.
+        int h = PageTables.Heading(lines, D38ShippedOrdersReportTests.D40Section, "teblor.md");
         List<List<string>> tables = PageTables.TablesInSection(lines, h);
         Assert.True(tables.Count >= 2, "the D40 section needs the figures table and the verdict table");
         int totalMissed = 0, totalShort = 0;

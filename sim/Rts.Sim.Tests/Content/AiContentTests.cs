@@ -603,8 +603,18 @@ public class AiContentTests
                         }
                         if (s.Action == AiStepAction.Expand)
                         {
+                            // A time step, never due before Normal's expandAfter, and due exactly when its 'Why' says: "at
+                            // Normal's `expandAfter` (480 s)", or a clock time ("due at 8:00", "at 8:45"). D42 (BUG-1961): the
+                            // Teblor Normal plan Nc expands at 8:45, after expandAfter (was: every expand step at expandAfter).
                             Assert.Equal(AiStepTrigger.Time, s.Trigger);
-                            Assert.Equal(Data.Ai[f].Difficulty(AiDifficulty.Normal).ExpandAfterTicks, s.At);
+                            int expandAfter = Data.Ai[f].Difficulty(AiDifficulty.Normal).ExpandAfterTicks;
+                            Match ea = Regex.Match(why, @"^[^|]*?at Normal's `expandAfter` \((\d+) s\)");
+                            Match clock = Regex.Match(why, @"\bat (\d+):(\d\d)\b");
+                            Assert.True(ea.Success || clock.Success, $"{faction} {named} step {i + 1}: the expand step's 'Why' names no time: '{why}'");
+                            int due = ea.Success ? int.Parse(ea.Groups[1].Value, CultureInfo.InvariantCulture)
+                                : int.Parse(clock.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + int.Parse(clock.Groups[2].Value, CultureInfo.InvariantCulture);
+                            Assert.True(due * SimConstants.TicksPerSecond == s.At, $"{faction} {named} step {i + 1}: the 'Why' says due at {due} s, the file {s.At / SimConstants.TicksPerSecond} s");
+                            Assert.True(s.At >= expandAfter, $"{faction} {named} step {i + 1}: the expand step is due before Normal's expandAfter");
                         }
                     }
                     int expands = order.Count(s => s.Action == AiStepAction.Expand);

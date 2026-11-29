@@ -412,8 +412,10 @@ at a cost. D33 lowered the wave from 18 to 16 army pop by BUG-0982's rule, re-st
 comes at 7:02 (7:32 at 18) and seed 7's at 8:05 (8:36 at 18). Since the sim's M6-S14 seed 8 is destroyed at 17:49 at 16
 where at 18 it stands, and at 14 seed 8 is destroyed at 16:21.
 
-The rule now picks 18; `cadre_rush` still ships 16 (BUG-1851, with D40's recommendation, keep 16 and re-state the
-rule). The measurement and the recommendation are under "Fast Age II against the raider rush" at the end of this page.
+D33's rule picks 18 on this table. The rule as D42 re-stated it (2026-11-29, reading Normal and Hard together) picks
+16, the value `cadre_rush` ships, so BUG-1851 and BUG-1963 are closed with no data change. The measurement and the rule
+are under "Fast Age II against the raider rush" and "The Fast Age II wave size on Normal and Hard (D42)" at the end of
+this page.
 
 ## Difficulty
 
@@ -592,20 +594,29 @@ Earlier measurements:
 - **M6-S10** (D-R39, 2026-11-15), at 18 pop. Seed 7: first wave 10:44 (4), Age II 8:24, peak 36. Seed 8: 9:01 (4), Age II
   8:22, peak 30. Seed 14: no wave, Age II 8:19, destroyed at 11:34, peak 13. At 14 pop seed 8 was destroyed at 19:28.
 
-**The rule** (the Producer's default for D-H6, re-stated by D33 under BUG-1524; the owner may revisit): take the lowest
-threshold of 16 or less at which seed 8 waves, no seed that stands at 20:00 at 18 is destroyed, and Age II comes on
-every measured seed no more than 60 s later than at 18; else keep 18.
+**The rule** (docs/01 2026-11-28 (f) (4), re-stated by D42 to read Normal and Hard together; the owner may revisit): a
+threshold passes when seed 8 waves at it, Age II comes on every seed of the threshold table no more than 60 s later than
+at 18, and over the nine pairing seeds on Normal and on Hard (18 matches) at most one more Malazan side is destroyed than
+at 18. The shipped threshold stays while it passes; when it fails, take the lowest threshold of 16 or less that passes;
+else 18. "The threshold table" is the table above (Normal's three seeds), as docs/01's own worked example reads it; the
+same seeds at Hard, and what the other reading would pick, are under "The Fast Age II wave size on Normal and Hard (D42)"
+below.
 
-D-H6's rule had only the first and the last test. Since the sim's M6-S10 seed 8 waves at every threshold, so that rule
-picked 14, where seed 8 is destroyed. D33's re-stated rule picked 16 on the sim of M6-S12.
+D-H6's rule had only the seed-8 and Age II tests. Since the sim's M6-S10 seed 8 waves at every threshold, so that rule
+picked 14, where seed 8 is destroyed. D33 re-stated it (BUG-1524) as: take the lowest threshold of 16 or less at which
+seed 8 waves, no seed that stands at 20:00 at 18 is destroyed, and Age II comes on every measured seed no more than 60 s
+later than at 18; else keep 18. That rule picked 16 on the sim of M6-S12.
 
-**On today's table the rule picks 18:** at 16 and at 14 seed 8 is destroyed (17:49, 16:21), where at 18 it stands.
-`cadre_rush` ships 16 army pop and 1,184 since D33 (2026-11-17), and its description says so. D40 ships no game data
-(docs/01 2026-11-28 (b) (3)). So BUG-1851 stays open, named once in the tests as the allowance
-`AiOpeningPairsReportTests.Bug1851RuleAgainstFile` (the rule picks 18, the file ships 16). Three rows assert that pair
-exactly: the report row above, QA's five-seed row below, and the prose pin
-(`QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_MatchesTheThresholdTable`). If the rule's pick or the shipped
-value moves, they go red.
+**On today's table D33's rule would pick 18:** at 16 and at 14 seed 8 is destroyed (17:49, 16:21), where at 18 it
+stands. **The re-stated rule picks 16:** seed 8 waves at 16 (7:02), Age II comes no later than at 18 on any of the three
+seeds, and over the 18 pairing matches 16 loses 5 Malazan sides against 4 at 18 (one more is allowed). 16 passes, so the
+shipped value stays. `cadre_rush` ships 16 army pop and 1,184 since D33 (2026-11-17), and its description says so. D42
+ships no Malazan byte. BUG-1851 and BUG-1963 are closed, and the allowance `Bug1851RuleAgainstFile` (D40 to D42: "the
+rule picks 18, the file ships 16") is gone. Three rows now compute the re-stated rule's pick and assert that it is the
+shipped value: the report row above, QA's five-seed row below, and the prose pin
+(`QA/Content/DR35ProsePinQaTests.Malazan_Bug0982Prose_MatchesTheThresholdTable`). They read the 18 pairing matches from
+the D40 table below and from D42's Hard table, and the threshold table from their own run or from this page. If the
+rule's pick or the shipped value moves, they go red.
 
 On seed 14 the army never reaches 14 pop, so no threshold in this range would send a wave. A fix there would have to be
 something other than this number, for example the sim-side "send what you have when the base is being lost" that
@@ -614,8 +625,9 @@ BUG-0982's notes name (BUG-1010). That is a new mechanic, so it is not data.
 QA's `QA/Content/DH6ThresholdQaTests` runs the same thresholds on the pairing's 4th and 5th seeds too (18 and 23), and
 the same rule over all five seeds. D40 re-measured it on `bb17bf3b`, and since D40 the row pins this sentence: at
 every threshold seed 18 sends no wave, never reaches Age II and is destroyed at 11:58 (peak 7 pop), and seed 23 sends no
-wave, reaches Age II at 8:22 and is destroyed at 13:16 (peak 9). The rule over all five seeds picks 18. So the two seeds
-read the same at 16 and at 18 pop. Earlier measurements of these two seeds:
+wave, reaches Age II at 8:22 and is destroyed at 13:16 (peak 9). The re-stated rule over all five seeds picks 16 (with
+the five as its threshold table and the 18 pairing matches as above; D33's rule over the five picked 18 at D40). So the
+two seeds read the same at 16 and at 18 pop. Earlier measurements of these two seeds:
 
 - D33, the sim of M6-S12: seed 18 destroyed at 12:42; seed 23 Age II 8:11, destroyed at 13:44, peak 10. The five-seed
   rule picked 16.
@@ -716,7 +728,8 @@ that pop, rounded down) and nothing else. Not varied:
 - the map (the menu's only);
 - the computer player's rules (`ai.*` in `rules.json`).
 
-Easy plays `standard` only, so `cadre_rush` is played on Normal and Hard. Hard was not measured.
+Easy plays `standard` only, so `cadre_rush` is played on Normal and Hard. Hard was not measured (QA did, BUG-1963; D42
+measured both tables on Hard and re-stated the rule: "The Fast Age II wave size on Normal and Hard (D42)" below).
 
 The same thing happens to `crossbow_push` (BUG-1010; D-H6's third seed per pairing, `QA/Content/D21OpeningsQaTests`, and
 QA's 4th and 5th, `QA/Content/DH6ThresholdQaTests`). Against `raider_rush` it sends no wave on 1 of the pairing's 5
@@ -760,6 +773,112 @@ Earlier counts:
 `standard` sends a wave on 8 of its 9 measured pairing seeds (3 Whirlwind openings x 3 seeds; the pairing runs and
 `QA/Content/D21OpeningsQaTests`, D40 on `bb17bf3b`). The ninth is `raider_rush` seed 2: its side sends no wave and is
 destroyed at 16:52, before its first wave was ever due (BUG-1856, since the sim's M6-S14; until then all 9 waved).
+
+## The Fast Age II wave size on Normal and Hard (BUG-1851, BUG-1963, D42, 2026-11-29)
+
+**The re-stated rule keeps 16; no Malazan byte changes.** docs/01 2026-11-28 (f) (4) re-stated BUG-0982's rule to read
+Normal and Hard together ("The rule" above). D42 measured both difficulties' tables on `93e88b22` (the computer player of
+the sim's M6-S16) with `Content/D42CadreRushRuleReportTests` (Stress): Malazan `cadre_rush` on seat 0 against each
+Whirlwind opening on seat 1, the same difficulty on both seats, the menu's map, 20 minutes, at 18, 16 and 14 army pop
+(each with `minArmyCost` the Age I mix's cost at that pop, rounded down; the shipped 16 plays the file as loaded, 18 and
+14 set `attack` alone on a copy). At Hard the pairings fall on the same seeds as at Normal: 13, 16 and 17 (`standard`),
+7, 8 and 14 (`raider_rush`), 20, 24 and 27 (`holy_war`). Normal's two tables equal the D40 tables above cell for cell
+(the report pins them there); Hard's are below, and the report pins them too.
+
+Hard's threshold table (`raider_rush`'s seeds; the columns as in the table above):
+
+| minArmyPop / minArmyCost | seed | waved at (waves) | Age II at | defeated at | peak army pop |
+| --- | --- | --- | --- | --- | --- |
+| 18 / 1,332 | 7 | 12:34 (1) | 6:00 | never | 62 |
+| 18 / 1,332 | 8 | never (0) | 6:00 | 13:38 | 15 |
+| 18 / 1,332 | 14 | 15:43 (1) | 6:00 | never | 32 |
+| 16 / 1,184 | 7 | 12:34 (1) | 6:00 | never | 62 |
+| 16 / 1,184 | 8 | never (0) | 6:00 | 13:38 | 15 |
+| 16 / 1,184 | 14 | 15:00 (1) | 6:00 | never | 31 |
+| 14 / 1,036 | 7 | 11:28 (2) | 6:00 | never | 49 |
+| 14 / 1,036 | 8 | never (0) | 6:00 | 13:38 | 15 |
+| 14 / 1,036 | 14 | 14:56 (1) | 6:00 | never | 31 |
+
+Hard's nine pairing seeds (the columns as in D40's table above):
+
+| minArmyPop / minArmyCost | Whirlwind opening | seed | Malazan first wave (waves) | Malazan defeated at | Whirlwind first wave (waves) | Whirlwind defeated at |
+| --- | --- | --- | --- | --- | --- | --- |
+| 18 / 1,332 | `standard` | 13 | 8:14 (2) | never | 6:31 (1) | 19:45 |
+| 18 / 1,332 | `standard` | 16 | 9:04 (2) | never | 6:18 (4) | never |
+| 18 / 1,332 | `standard` | 17 | 9:34 (2) | never | 5:53 (4) | never |
+| 18 / 1,332 | `raider_rush` | 7 | 12:34 (1) | never | 5:52 (4) | never |
+| 18 / 1,332 | `raider_rush` | 8 | never (0) | 13:38 | 4:48 (2) | never |
+| 18 / 1,332 | `raider_rush` | 14 | 15:43 (1) | never | 4:26 (4) | never |
+| 18 / 1,332 | `holy_war` | 20 | 9:41 (2) | never | 6:13 (6) | never |
+| 18 / 1,332 | `holy_war` | 24 | never (0) | 19:27 | 6:37 (4) | never |
+| 18 / 1,332 | `holy_war` | 27 | 10:35 (1) | never | 5:43 (5) | never |
+| 16 / 1,184 | `standard` | 13 | 8:12 (1) | never | 6:31 (1) | 14:28 |
+| 16 / 1,184 | `standard` | 16 | 8:42 (3) | never | 6:18 (3) | never |
+| 16 / 1,184 | `standard` | 17 | 8:38 (3) | never | 5:53 (6) | never |
+| 16 / 1,184 | `raider_rush` | 7 | 12:34 (1) | never | 5:52 (4) | never |
+| 16 / 1,184 | `raider_rush` | 8 | never (0) | 13:38 | 4:48 (2) | never |
+| 16 / 1,184 | `raider_rush` | 14 | 15:00 (1) | never | 4:26 (4) | never |
+| 16 / 1,184 | `holy_war` | 20 | 9:07 (2) | never | 6:13 (4) | never |
+| 16 / 1,184 | `holy_war` | 24 | never (0) | 19:27 | 6:37 (4) | never |
+| 16 / 1,184 | `holy_war` | 27 | 9:18 (3) | 18:06 | 5:43 (4) | never |
+| 14 / 1,036 | `standard` | 13 | 6:48 (2) | never | 6:31 (1) | 14:05 |
+| 14 / 1,036 | `standard` | 16 | 8:29 (3) | never | 6:18 (4) | never |
+| 14 / 1,036 | `standard` | 17 | 8:25 (3) | never | 5:53 (4) | never |
+| 14 / 1,036 | `raider_rush` | 7 | 11:28 (2) | never | 5:52 (4) | never |
+| 14 / 1,036 | `raider_rush` | 8 | never (0) | 13:38 | 4:48 (2) | never |
+| 14 / 1,036 | `raider_rush` | 14 | 14:56 (1) | never | 4:26 (4) | never |
+| 14 / 1,036 | `holy_war` | 20 | 9:03 (2) | never | 6:13 (3) | never |
+| 14 / 1,036 | `holy_war` | 24 | never (0) | 19:27 | 6:37 (4) | never |
+| 14 / 1,036 | `holy_war` | 27 | 8:49 (3) | 17:38 | 5:43 (4) | never |
+
+Over the nine seeds of each difficulty:
+
+| difficulty | wave | Malazan sides that wave | Malazan waves | Malazan sides destroyed | Whirlwind sides destroyed |
+| --- | --- | --- | --- | --- | --- |
+| Normal | 18 / 1,332 | 8 of 9 | 25 | 2: `raider_rush` 14 (11:17), `holy_war` 24 (18:25) | 0 |
+| Normal | 16 / 1,184 (ships) | 8 of 9 | 24 | 2: `raider_rush` 8 (17:49) and 14 (11:17) | 2 |
+| Normal | 14 / 1,036 | 8 of 9 | 31 | 3: `raider_rush` 8 (16:21) and 14 (11:17), `holy_war` 24 (19:06) | 1 |
+| Hard | 18 / 1,332 | 7 of 9 | 11 | 2: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) | 1 |
+| Hard | 16 / 1,184 (ships) | 7 of 9 | 14 | 3: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) and 27 (18:06) | 1 |
+| Hard | 14 / 1,036 | 7 of 9 | 16 | 3: `raider_rush` 8 (13:38), `holy_war` 24 (19:27) and 27 (17:38) | 1 |
+
+**The rule, threshold by threshold** (the threshold table is Normal's, above; the 18 pairing matches are Normal's nine
+and Hard's nine):
+
+| wave | seed 8 waves | Age II no more than 60 s later than at 18 on every seed | Malazan sides destroyed (Normal + Hard), against 18's | passes |
+| --- | --- | --- | --- | --- |
+| 18 / 1,332 | yes (7:32) | yes | 2 + 2 = 4, against 4 | yes |
+| 16 / 1,184 (ships) | yes (7:02) | yes (8:13, 8:14, 8:23; at 18 8:13, 8:35, 8:23) | 2 + 3 = 5, against 4: one more | yes |
+| 14 / 1,036 | yes (6:56) | yes | 3 + 3 = 6, against 4: two more | no |
+
+The shipped 16 passes, so it stays: **the rule picks 16**, the value the file ships. BUG-1851 (the rule against the
+file) and BUG-1963 (the recommendation read on Normal only) are closed with no data change. The pick is computed from
+this page's tables by `Content/D42CadreRushRuleTests.TheRulesPick_FromThePagesTables_IsTheShippedValue` (default loop),
+and the three former BUG-1851 rows compute it too ("The rule" above).
+
+**The other reading.** Read with Hard's threshold table as well, the first test fails at every threshold, 18 included:
+at Hard seed 8 never waves (its army peaks at 15 pop, under even 14 × 1.25) and is destroyed at 13:38 whatever the
+wave. Then no threshold passes and only the rule's "else 18" is left, a pick no test supports. Age II at Hard comes at
+6:00 at every threshold, so the second test reads the same either way. D42 reads the rule as docs/01's worked example
+does (D40 had no Hard threshold table and the example picks 16 "5 destroyed against 4"); Question 1 below asks the
+Producer to confirm.
+
+What the Hard rows show: at 16, `holy_war` seed 27 is destroyed at 18:06 where at 18 it stands; nothing else is lost or
+saved. 16 sends 14 waves against 11 at 18, and on the seven seeds that wave at both the first wave comes no later and
+up to 77 s sooner (`raider_rush` seed 7: the same 12:34; `holy_war` seed 27: 9:18 against 10:35).
+
+**Levers (rule 78).** Varied: `attack.minArmyPop` at 14, 16 and 18 with its `minArmyCost`, and the difficulty (Normal
+and Hard, both seats). Not varied: `minArmyCost` on its own and the values 15 and 17; the opening's build order,
+compositions, share and description; the other Malazan openings and the Whirlwind side; the map (the menu's only); the
+computer player's rules.
+
+### Questions for the Producer (D42, 2026-11-29)
+
+1. **"The threshold table" in the re-stated rule: Normal's only, or Normal's and Hard's?** At Hard seed 8 waves at no
+   threshold, so the wider reading fails every threshold and falls to "else 18". Recommendation: Normal's only (as
+   docs/01's example reads it, and as built); a threshold that 18 itself fails cannot tell thresholds apart. If the
+   Producer rules the other way, the pick is 18, no Malazan byte ships in D42 either, and the allowance comes back named
+   with these tables.
 
 ## Age II against the Whirlwind (M5-4g, 2026-10-26)
 

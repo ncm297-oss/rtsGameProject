@@ -11,6 +11,8 @@ namespace Rts.Sim.Tests.Content;
 /// (<see cref="D38TeblorOrders"/>): the file is the three fixtures step for step, each difficulty's seat resolves and plays
 /// its own list, the data hash moved once (from the base, D34's order without <c>buildOrders</c>), and teblor.md's three
 /// step tables are their lists both ways. The 64-seat rows on the shipped file are <see cref="D38ShippedOrdersReportTests"/>.
+/// D42 (BUG-1960 to 1962): the file ships D42's three plans (EH12, Nc, HST9H; <see cref="D38TeblorOrders.FixtureSet"/>), so
+/// every row here reads D42's fixtures (the row names keep "D37" so their history stays findable); the hash moved again.
 /// </summary>
 public class D38ShippedOrdersTests(ITestOutputHelper output)
 {
@@ -43,11 +45,11 @@ public class D38ShippedOrdersTests(ITestOutputHelper output)
             edit(o);
             return o;
         }
-        Assert.Contains("buildOrders.easy differs from the D37 easy fixture",
+        Assert.Contains("buildOrders.easy differs from the D42 easy fixture",
             D38TeblorOrders.Problems(Edited(o => o["buildOrders"]!["easy"]![17]!["at"] = new JsonObject { ["time"] = 610 })));
-        Assert.Contains("buildOrders.hard differs from the D37 hard fixture",
+        Assert.Contains("buildOrders.hard differs from the D42 hard fixture",
             D38TeblorOrders.Problems(Edited(o => o["buildOrders"]!["hard"]![21]!.AsObject().Remove("throughReserve"))));
-        Assert.Contains("buildOrder differs from the D37 normal fixture",
+        Assert.Contains("buildOrder differs from the D42 normal fixture",
             D38TeblorOrders.Problems(Edited(o => o["buildOrder"]![26]!["count"] = 2)));
         Assert.Contains("buildOrders holds 'easy, hard, normal', expected 'easy, hard'",
             D38TeblorOrders.Problems(Edited(o => o["buildOrders"]!["normal"] = o["buildOrder"]!.DeepClone())));
@@ -70,7 +72,7 @@ public class D38ShippedOrdersTests(ITestOutputHelper output)
 
     // ---- criterion 2: each difficulty resolves and plays its list
 
-    /// <summary>A fixture's order as the loader reads it (on a shipped copy whose <c>standard</c> is the fixture).</summary>
+    /// <summary>A shipped fixture's order (D42's; was D37's) as the loader reads it (on a shipped copy whose <c>standard</c> is the fixture).</summary>
     private static ImmutableArray<AiStep> LoadedFixture(string difficulty) =>
         TeblorOpeningVariantsReportTests.DataWith(D38TeblorOrders.Fixture(difficulty)).Ai[Data.FindFaction("teblor")].Openings[0].BuildOrder;
 
@@ -82,7 +84,7 @@ public class D38ShippedOrdersTests(ITestOutputHelper output)
         foreach (string key in D38TeblorOrders.Difficulties)
         {
             AiDifficulty x = D38TeblorOrders.Difficulty(key);
-            Assert.True(LoadedFixture(key).SequenceEqual(o.BuildOrderFor(x)), $"{x} does not resolve the D37 {key} fixture's list");
+            Assert.True(LoadedFixture(key).SequenceEqual(o.BuildOrderFor(x)), $"{x} does not resolve the {D38TeblorOrders.FixtureSet} {key} fixture's list");
         }
         Assert.True(o.BuildOrder.SequenceEqual(o.BuildOrderFor(AiDifficulty.Normal)), "Normal does not play buildOrder");
     }
@@ -108,7 +110,7 @@ public class D38ShippedOrdersTests(ITestOutputHelper output)
             Simulation sim = AiScenes.Generated(seats, 1, false, out _, data: Data);
             AiPlayer ai = sim.AiOf(0)!;
             Assert.Equal(0, ai.OpeningIndex);
-            Assert.True(LoadedFixture(key).SequenceEqual(ai.Steps), $"the {x} seat does not play the D37 {key} fixture's list");
+            Assert.True(LoadedFixture(key).SequenceEqual(ai.Steps), $"the {x} seat does not play the {D38TeblorOrders.FixtureSet} {key} fixture's list");
             played.Add(ai.Steps);
         }
         Assert.False(played[0].SequenceEqual(played[1]));

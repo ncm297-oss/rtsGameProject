@@ -107,6 +107,13 @@ public class GatherWedgeQaTests
     // byte for byte as before (header data-hash and checksum only; checksum C7D815619BB83C73 -> C304BF4537406081). Item B's
     // commit wrote F498968DB96D5F07 (the field hashed unconditionally); item F made the term conditional and wrote the header
     // once more: one shipped value, one move from B7947DC602B1E11B.
+    // D42 (data track, the session's one hash move; rule 51, BUG-0750's rule): regenerated once more, 3BB926FD74795B9E ->
+    // 4A5DDEA4C39B9623, because the Teblor standard opening ships three new build orders (BUG-1960, BUG-1961, BUG-1962): its
+    // buildOrder is D42's Normal plan Nc (the expand step at 8:45, the Breakers' Hall and the Shamans' Circle at 9:30, the
+    // Bloodwood Carver at 10:30), buildOrders.easy is EH12 (the second Hut at 12 pop) and buildOrders.hard is HST9H (the Stables
+    // at 9:00, the second Hut at 12 pop); each step's trigger is in GameData.ContentHash. The golden's one seat is a Malazan
+    // human seat, so its k lines are byte for byte as before (header data-hash and checksum only; checksum C304BF4537406081 ->
+    // 920B8B7E626F7CD4).
 
     /// <summary>
     /// Ticks the replay must still match its recorded checkpoints: all of them (M4-H1, BUG-0211; before the re-recording

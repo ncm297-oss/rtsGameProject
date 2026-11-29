@@ -106,6 +106,9 @@ public class DR35ProsePinQaTests
     /// it (was the 18-pop row), and the sentences quote both the shipped row's and the 18-pop row's first waves. D40
     /// (2026-11-28, BUG-1851): skipped from M6-S14 to D40; re-written on the table of <c>bb17bf3b</c> (seed 8 falls at 16 and
     /// 14), and the rule's pick computed from the table must be <c>AiOpeningPairsReportTests.Bug1851RuleAgainstFile</c>.
+    /// D42 (2026-11-29, BUG-1851 and BUG-1963 closed): the pick is the re-stated rule's (<see cref="CadreRushRule"/>),
+    /// computed from the page's threshold table and its 18 pairing matches, and must be the shipped value; D33's rule is
+    /// still computed from the threshold table for the history sentence that quotes it.
     /// </summary>
     [Fact]
     public void Malazan_Bug0982Prose_MatchesTheThresholdTable()
@@ -146,9 +149,15 @@ public class DR35ProsePinQaTests
         Assert.Equal($"{Wave("14 / 1,036", 8)} (1)", Row("14 / 1,036", 8).Groups[1].Value);
         string w8 = Wave(shipped, 8), w7 = Wave(shipped, 7), w8At18 = Wave("18 / 1,332", 8), w7At18 = Wave("18 / 1,332", 7);
         string d8Shipped = Defeat(shipped, 8);
-        // The pick, from the table's cells by the rule as the page states it (Content/AiOpeningPairsReportTests' loop).
+        // D42 (BUG-1851, BUG-1963 closed): the pick by the re-stated rule (Content/CadreRushRule, docs/01 2026-11-28 (f) (4)),
+        // computed from the page's tables (the threshold table and the 18 pairing matches, Normal's and Hard's), must be the
+        // shipped value. Was D33's rule from the threshold table alone, held by BUG-1851's allowance (picks 18, ships 16).
+        string[] lines = PageTables.FactionLines("malazan");
+        int pick = CadreRushRule.PickFromPage(lines, shippedPop, out var table, out var pairs);
+        CadreRushRule.AssertPickIsShipped(pick, cadre, "malazan.md's tables");
+        // D33's rule, still quoted as history ("D33's rule would pick 18"), from the threshold table's cells.
         int Tick(string cell) => Regex.Match(cell, @"^(\d+):(\d\d)$") is { Success: true } m ? (int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value)) : -1;
-        int pick = 18;
+        int d33 = 18;
         for (int i = all.Length - 1; i >= 1; i--)
         {
             bool seedEightWaves = Wave(all[i], 8) != "", inTime = true, noneLost = true;
@@ -158,20 +167,25 @@ public class DR35ProsePinQaTests
                 if (at18 >= 0 && (atI < 0 || atI > at18 + 60)) inTime = false;
                 if (Defeat(all[0], seed) == "never" && Defeat(all[i], seed) != "never") noneLost = false;
             }
-            if (seedEightWaves && inTime && noneLost) { pick = int.Parse(all[i].Split(' ')[0]); break; }
+            if (seedEightWaves && inTime && noneLost) { d33 = int.Parse(all[i].Split(' ')[0]); break; }
         }
-        AiOpeningPairsReportTests.AssertBug1851Allowance(pick, cadre, "malazan.md's threshold table");
         // The cadre_rush opening's paragraph.
         Assert.Contains($"are destroyed (seed 14 at {d14}, 18 at", page, StringComparison.Ordinal);
         Assert.Contains($"Seeds 7 and 8 wave, and at the shipped {shippedPop} army pop seed 8 sends one wave ({w8}) and is destroyed at {d8Shipped} while seed 7 stands at 20:00.", page, StringComparison.Ordinal);
         Assert.Contains($"so seed 8's first wave comes at {w8} ({w8At18} at 18) and seed 7's at {w7} ({w7At18} at 18).", page, StringComparison.Ordinal);
         Assert.Contains($"seed 8 is destroyed at {d8At16} at 16 where at 18 it stands, and at 14 seed 8 is destroyed at {d8At14}.", page, StringComparison.Ordinal);
-        Assert.Contains($"The rule now picks {pick}; `cadre_rush` still ships {shippedPop} (BUG-1851", page, StringComparison.Ordinal);
+        Assert.Contains($"D33's rule picks {d33} on this table. The rule as D42 re-stated it (2026-11-29, reading Normal and Hard together) picks {pick}, the value `cadre_rush` ships", page, StringComparison.Ordinal);
+        // The re-stated rule's sentence quotes the pick's three tests at the shipped value, each read from the tables.
+        CadreRushRule.Verdict v = CadreRushRule.Test(shippedPop, table, pairs);
+        Assert.True(v.SeedEightWaves && v.AgeTwoInTime && v.FewEnoughLost);
+        foreach (int seed in new[] { 7, 8, 14 }) Assert.True(Tick(AgeTwo(shipped, seed)) <= Tick(AgeTwo(all[0], seed)), $"seed {seed}: Age II later at the shipped value than at 18");
+        Assert.Contains($"**The re-stated rule picks {pick}:** seed 8 waves at {shippedPop} ({w8}), Age II comes no later than at 18 on any of the three seeds, "
+            + $"and over the 18 pairing matches {shippedPop} loses {v.Destroyed} Malazan sides against {v.DestroyedAtEighteen} at 18", page, StringComparison.Ordinal);
         // The threshold section.
         Assert.Contains($"At every threshold seed 14 is destroyed at {d14} without a wave, after its Age II ({AgeTwo("18 / 1,332", 14)})", page, StringComparison.Ordinal);
         Assert.Contains($"At 16 pop seed 8 sends one wave ({Wave("16 / 1,184", 8)}) and is destroyed at {d8At16}; at 14 pop it sends one wave ({Wave("14 / 1,036", 8)}) and is destroyed at {d8At14}.", page, StringComparison.Ordinal);
         Assert.Contains($"at 16, seed 8's first wave comes at {Wave("16 / 1,184", 8)} ({w8At18} at 18) and seed 7's at {Wave("16 / 1,184", 7)} ({w7At18} at 18).", page, StringComparison.Ordinal);
-        Assert.Contains($"**On today's table the rule picks {pick}:** at 16 and at 14 seed 8 is destroyed ({d8At16}, {d8At14}), where at 18 it stands.", page, StringComparison.Ordinal);
+        Assert.Contains($"**On today's table D33's rule would pick {d33}:** at 16 and at 14 seed 8 is destroyed ({d8At16}, {d8At14}), where at 18 it stands.", page, StringComparison.Ordinal);
         Assert.Contains($"`cadre_rush` ships {shippedPop} army pop and {cadre.AttackMinCost:#,0} since D33", page, StringComparison.Ordinal);
         // The Age II table's twin cells are the shipped runs: the threshold table's shipped row.
         string a7 = Row(shipped, 7).Groups[2].Value, a8 = Row(shipped, 8).Groups[2].Value, a14 = Row(shipped, 14).Groups[2].Value;

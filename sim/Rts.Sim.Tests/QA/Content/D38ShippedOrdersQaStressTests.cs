@@ -24,20 +24,21 @@ public class D38ShippedOrdersQaStressTests(ITestOutputHelper output)
     // play, so the row now reads the page's dated table (PageRow), as the developer's row does, through its own reader.
 
     /// <summary>
-    /// D40: <paramref name="x"/>'s seven figures in teblor.md's latest measured table ("The unit mix, re-measured (BUG-1853,
-    /// D40, ...)"): the row whose first cell is the difficulty; its fourth cell holds the figures in D37's column order.
+    /// D40: <paramref name="x"/>'s seven figures in teblor.md's latest measured table: the row whose first cell is the
+    /// difficulty; its fourth cell holds the figures in D37's column order. D42 (BUG-1960 to 1962, the file ships D42's
+    /// plans): the latest table is "The unit mix, third search (... D42 ...)"'s first; was D40's "re-measured" table.
     /// </summary>
     private static string PageRow(AiDifficulty x)
     {
         string[] lines = PageTables.FactionLines("teblor");
-        int h = PageTables.HeadingStartingWith(lines, "## The unit mix, re-measured (BUG-1853, D40");
-        Assert.True(h >= 0, "teblor.md has no D40 re-measured section");
+        int h = PageTables.HeadingStartingWith(lines, "## The unit mix, third search (BUG-1960, BUG-1961, BUG-1962, D42");
+        Assert.True(h >= 0, "teblor.md has no D42 section");
         List<string>? table = PageTables.TablesInSection(lines, h).FirstOrDefault();
-        Assert.True(table != null, "teblor.md's D40 section has no table");
+        Assert.True(table != null, "teblor.md's D42 section has no table");
         string[] header = PageTables.Cells(table![0]);
         Assert.Equal("defeated / 2nd Longhouse / Shaman / Breaker / Rider / War-dog / Anointing", header[3]);
         string[]? row = table.Skip(2).Select(r => PageTables.Cells(r)).FirstOrDefault(c => c[0] == x.ToString());
-        Assert.True(row != null, $"teblor.md's D40 table has no {x} row");
+        Assert.True(row != null, $"teblor.md's D42 table has no {x} row");
         Assert.Matches(@"^\d+ / \d+ / \d+ / \d+ / \d+ / \d+ / \d+$", row![3]);
         return row[3];
     }
