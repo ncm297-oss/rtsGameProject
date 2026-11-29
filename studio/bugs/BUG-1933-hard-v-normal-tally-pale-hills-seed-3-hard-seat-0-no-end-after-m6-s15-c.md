@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (a measure-and-report row that ended on the base no longer ends; not a pinned criterion row) |
-| Status | open (triaged at the 2026-11-27-1857 ACCEPT; Producer ruling in docs/01, the 2026-11-27-1857 ACCEPT row, Q4: traced first at the sim's next AI task, the computer player should end this match, not the draw rule) |
+| Status | open (traced in M6-S16 D: `Stress/TallyHardSeatStallTraceTests`; cause in docs/03 "Implementation (M6-S16)" D; cure decided at the 2026-11-28-1607 ACCEPT, docs/01 2026-11-28 (e) (1): while a seat has a worker and no building that trains a non-worker unit, finished or a site, the first due build step of such a building is the reserved step whatever `MayReserve` says, and other build steps pay only above it; the sim's clean-up M6-SH4, a pin move) |
 | Found | 2026-11-27-1857, task M6-S15 (criterion 9, the per-item table; the item: C; filed from the developer's patch, confirmed by QA) |
 | System | AI production (C) and the draw rule's "can produce" (BUG-1894's family) |
 | Fixed by | |
@@ -24,3 +24,4 @@ Keep and Billets that seat 1's last 4 units raze, never a producer (538 / 50 at 
 ## Notes
 - The Hard v Normal tally reads 32 / 5 / 0 / 5 with this row (was 32 / 4 / 0 / 6).
 - docs/03 "Implementation (M6-S15)" question 4.
+- **M6-S16 D (traced, not cured):** A, B and C do not make the match end (no end by 72,000 on C's tree, hash 3B985F7DE3274DA4). Seat 0 loses its last unit building at 51,919; its wood, the only kind a Barracks needs (0 / 150), goes first to the hall (`HallFirst` banks the Keep's 275 / 275 while the hall is down: 51,919-54,900 and from about 69,490) and then, a load at a time, to every cheaper build step (12 Billets at population 9 between 54,920 and 64,520, the Armory, two Watchtowers). No step is ever the reserved step (`MayReserve` false: a seat with no army is under `ai.reserveArmyShare` of its wave), and a reserve does not hold `build` steps (`TryBuild` asks the whole bank). Its gold (538) is idle because nothing it builds needs much gold. Recommended cure (question 1): with a worker and no building that trains a non-worker unit, the first due `build` step of such a building is the reserved step whatever `MayReserve` says, and other build steps pay only above it (about 15 lines, a pin move).

@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed (M6-S16 A, 6d7f9ec6) |
 | Found | 2026-11-27-1857, task M6-S15 (QA, focus 3: "a seat that sits", a shape C does not name) |
 | System | AI production (`ProductionManager.SpendInstead`, `AiPlayer.PickNeverPayable` / `CanEverPay`) |
-| Fixed by | |
+| Fixed by | M6-S16 A (6d7f9ec6): a kind is obtainable only while the seat has a finished drop-off of its own or a drop-off site; the gate covers the known node and the worker sent to it |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~M6S15QaTests.C_NoDropOffAndNoneItCanPay_AKnownMine"`
@@ -33,3 +33,4 @@ long as it stands.
   ("part (ii) as `Starved` reads it"). The same test of income in both would cover this seat. The brief's guard ("a seat
   that knows a node it may gather of the short kind waits as today") was written for a seat that can deliver.
 - Not caused by M6-S15 (the base waited the same); a shape the oracle of QA focus 3 asked for.
+- **M6-S16 A (fixed):** `AiPlayer.Obtainable` answers yes only with `HasDropOff || HasDropOffSite()`, for both terms; `PickNeverPayable` and `Starved` read it. QA's row `C_NoDropOffAndNoneItCanPay_AKnownMine_AnotherMixUnitPayable_TrainsIt` is un-skipped and green (its "can still train" check asked before the first tick: after the Train the seat is spent, the cure's point); the `_Measured` twin re-stated (the Crossbowman at tick 1, bank 4 / 29). Tests: `Ai/IncomeNeedsDropOffTests`.

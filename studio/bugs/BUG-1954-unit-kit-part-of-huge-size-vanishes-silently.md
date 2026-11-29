@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (M6-V34, 65587e6a; verified by QA and at the 2026-11-28-1607 ACCEPT) |
 | Found | 2026-11-28-0327, task M6-V33 |
 | System | import tooling (`tools/art/build_building.py --unit`, `check_kit` with no footprint) |
-| Fixed by | |
+| Fixed by | M6-V34 (65587e6a, 2026-11-28-1607) |
 
 ## Repro
 1. `powershell -File tools/qa/unit-kit-errors-v33.ps1` (needs Blender 5.2).
@@ -33,3 +33,13 @@ refused with the part's label like the other rows. The same script shows BUG-195
 the same way on the unit path (`TypeError` / `AttributeError` with no entry id); every other bad-input shape QA tried on a
 unit kit is refused cleanly (negative and string sizes, NaN rotate, fractional sides, empty or map kit, colours as a list,
 an unknown role, a `keep`, no team part).
+
+## Fix (M6-V34)
+`check_kit` takes a `reach` on the unit path (`UNIT_REACH` = 10 m, the bug's suggestion): a part with a corner that is not
+finite, or farther than 10 m from the origin along any axis, is refused before the ground check with
+`FAIL <id>: kit part <n> (<shape>, role <role>): reaches a point that is not finite ...` or `... reaches <d> m from the
+origin, over 10 m ...`, a non-zero exit and no model. The building path is unchanged (its footprint bounds it). A size of
+1e308 is finite in JSON but infinite in Blender's single-precision vectors, so the `huge` row reads "not finite".
+Regression rows: `tools/art/test-unit-kit-errors.ps1` `inside` (a part reaching 9.95 m builds), `far` (10.6 m), `farneg`
+(12.1 m on -z), `tall` (a 10.2 m pole), `huge` (1e308), `overflow` (1.7e308 + 1.7e308); `tools/qa/unit-kit-errors-v33.ps1`
+row `huge` now ok (the script still exits 1 on BUG-1952's `rolelist` and `partstr`).
