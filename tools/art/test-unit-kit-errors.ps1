@@ -20,6 +20,14 @@
 #   tall        a pole 10.2 m tall                                  -> FAIL ... reaches 10.2 m
 #   huge        a size of 1e308 (finite in JSON, inf in float32)    -> FAIL ... reaches a point that is not finite
 #   overflow    a size and at of 1.7e308 (their sum overflows)      -> FAIL ... reaches a point that is not finite
+# M6-V35: moving parts (an entry's "movingParts", a part's "part"):
+#   moving      an arm (a swing) carrying a stone (a shot)          -> RESULT with "parts": arm and stone, a .glb written
+#   partname    a part naming no movingParts entry                  -> FAIL ... is not the name of one of the entry's movingParts
+#   nobody      a movingParts entry no kit part belongs to          -> FAIL ... no kit part belongs to it
+#   shotparent  a shot whose parent is not a swing                  -> FAIL ... a shot rides a swing
+#   swingaxis   a swing about axis "w"                              -> FAIL ... axis "w" is not one of x, y, z
+#   swingzero   a swing of 0 degrees                                -> FAIL ... is not a finite turn within 180 degrees
+#   movingkey   a moving part with "turn"                           -> FAIL ... unknown key turn
 # NaN and Infinity are written as the strings __NaN__ / __Inf__ and replaced in the text by the bare tokens (json.load reads
 # them), as test-kit-errors.ps1 does. Needs Blender 5.2 (found as tools/import-assets.ps1 finds it); no pack file is read.
 # Usage: powershell -File tools/art/test-unit-kit-errors.ps1   prints UNIT KIT ERRORS TEST PASS and exits 0, else FAIL lines, exit 1.
@@ -39,6 +47,10 @@ New-Item -ItemType Directory -Force $root | Out-Null
 $frame = @{ shape = 'box'; size = @(0.8, 0.2, 1.6); at = @(0, 0.3, 0); role = 'timber' }
 $wheel = @{ shape = 'cylinder'; axis = 'x'; sides = 8; size = @(0.1, 0.5, 0.5); at = @(0.5, 0, 0.5); role = 'timber' }
 $cloth = @{ shape = 'box'; size = @(0.6, 0.2, 0.1); at = @(0, 0.5, -0.7); role = 'cloth' }
+$arm = @{ shape = 'box'; size = @(0.1, 1.0, 0.1); at = @(0, 0.4, 0.3); rotate = @(40, 0, 0); role = 'timber'; part = 'arm' }
+$stone = @{ shape = 'box'; size = @(0.12, 0.1, 0.12); at = @(0, 1.1, 0.9); role = 'timber'; part = 'stone' }
+$swing = [ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = -50 }
+$shot = [ordered]@{ name = 'stone'; motion = 'shot'; parent = 'arm' }
 $cases = [ordered]@{
     ok         = @{ want = 'RESULT'; kit = @($frame, $wheel, $cloth) }
     wide       = @{ want = 'RESULT'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.2, 0.2); at = @(3, 0, 0); role = 'timber' }) }
@@ -57,6 +69,14 @@ $cases = [ordered]@{
     tall       = @{ want = 'kit part 2 (pole, role timber): reaches 10.2 m from the origin, over 10 m'; kit = @($frame, $cloth, @{ shape = 'pole'; size = @(0.05, 10.2, 0.05); at = @(0, 0, 0); role = 'timber' }) }
     huge       = @{ want = 'kit part 2 (box, role timber): reaches a point that is not finite'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(1e308, 1, 0.2); at = @(0, 0, 0); role = 'timber' }) }
     overflow   = @{ want = 'kit part 2 (box, role timber): reaches a point that is not finite'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(1.7e308, 1, 0.2); at = @(1.7e308, 0, 0); role = 'timber' }) }
+    # M6-V35: moving parts.
+    moving     = @{ want = 'RESULT'; parts = 'arm,stone'; kit = @($frame, $cloth, $arm, $stone); moving = @($swing, $shot) }
+    partname   = @{ want = 'kit part 2 (box, role timber): part "lever" is not the name of one of the entry''s movingParts'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.1, 1.0, 0.1); at = @(0, 0.4, 0.3); role = 'timber'; part = 'lever' }); moving = @($swing) }
+    nobody     = @{ want = 'moving part 1 (stone): no kit part belongs to it'; kit = @($frame, $cloth, $arm); moving = @($swing, $shot) }
+    shotparent = @{ want = 'moving part 0 (stone): a shot rides a swing'; kit = @($frame, $cloth, $stone); moving = @($shot) }
+    swingaxis  = @{ want = 'moving part 0 (arm): axis "w" is not one of x, y, z'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'w'; swingDegrees = -50 }) }
+    swingzero  = @{ want = 'moving part 0 (arm): swingDegrees 0 is not a finite turn within 180 degrees'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = 0 }) }
+    movingkey  = @{ want = 'moving part 0 (arm): unknown key turn'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = -50; turn = 1 }) }
 }
 $failures = New-Object System.Collections.Generic.List[string]
 foreach ($name in $cases.Keys) {
@@ -69,6 +89,7 @@ foreach ($name in $cases.Keys) {
     if ($null -ne $c.kit) { $entry.kit = @($c.kit) }
     if ($c.source) { $entry.source = $c.source }
     if ($c.noColours) { $entry.Remove('colours') }
+    if ($c.moving) { $entry.movingParts = @($c.moving) }
     $manifest = Join-Path $work "$name.json"
     $json = (@{ rigidModels = @($entry) } | ConvertTo-Json -Depth 8) -replace '"__NaN__"', 'NaN' -replace '"__Inf__"', 'Infinity'
     [IO.File]::WriteAllText($manifest, $json)
@@ -83,9 +104,12 @@ foreach ($name in $cases.Keys) {
     $fail = $lines | Where-Object { $_ -like 'FAIL *' } | Select-Object -First 1
     $result = $lines | Where-Object { $_ -like 'RESULT *' } | Select-Object -First 1
     if ($c.want -eq 'RESULT') {
-        $kind = if ($result) { ($result.Substring(7) | ConvertFrom-Json).kind } else { '' }
-        $ok = $result -and -not $fail -and $p.ExitCode -eq 0 -and (Test-Path -LiteralPath $glb) -and $kind -eq 'unit'
-        $said = if ($fail) { $fail } else { "exit $($p.ExitCode), kind '$kind', model written: $(Test-Path -LiteralPath $glb)" }
+        $parsed = if ($result) { $result.Substring(7) | ConvertFrom-Json } else { $null }
+        $kind = if ($parsed) { $parsed.kind } else { '' }
+        # M6-V35: a case with moving parts names the part nodes the result must list.
+        $parts = if ($parsed -and $parsed.parts) { ($parsed.parts.PSObject.Properties | ForEach-Object { $_.Name }) -join ',' } else { '' }
+        $ok = $result -and -not $fail -and $p.ExitCode -eq 0 -and (Test-Path -LiteralPath $glb) -and $kind -eq 'unit' -and ($parts -eq "$($c.parts)")
+        $said = if ($fail) { $fail } else { "exit $($p.ExitCode), kind '$kind', parts '$parts', model written: $(Test-Path -LiteralPath $glb)" }
     } else {
         # Contains, not -like: a wanted text may hold [ ] (a size), which -like reads as a character class.
         $ok = $fail -and $fail.Contains($c.want) -and -not $result -and $p.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $glb)

@@ -26,6 +26,14 @@
 # unit figure faces (docs/04 "Scale and dimensions"), so no yaw is applied.
 # M6-V34 (BUG-1954): a unit kit has no footprint, so check_kit bounds it instead: a part reaching beyond UNIT_REACH (10 m)
 # from the origin along any axis, or to a point that is not finite, is refused with its label like every other bad part.
+# M6-V35: a unit kit may name moving parts. A kit part with `"part": "<name>"` belongs to the entry's `movingParts` entry of
+# that name instead of the body: `{ "name", "motion": "swing", "pivot": [x, y, z], "axis": "x"|"y"|"z", "swingDegrees" }`
+# (a part the view turns about the pivot, from rest to `swingDegrees` and back: the Catapult's throwing arm) or
+# `{ "name", "motion": "shot", "parent": <a swing's name> }` (the stone lying in the bucket, which rides the swing and which the
+# view hides while its shot is in the air). Each moving part becomes its own mesh node in the same file, a child of the body
+# (a shot: of its swing), its origin at the pivot (a shot: the centre of its parts); still one material, one atlas, one file.
+# The hidden-face pass keeps every face some camera sees in some pose: the body's faces against the body alone, a moving
+# part's at rest, halfway and at the swing's end. The view reads the parts from the body node's extras (`parts`).
 import bmesh
 import bpy
 import json
@@ -167,7 +175,11 @@ def mark_team_faces(b, bm, me, names):
 
 KIT_SHAPES = ("box", "ridge", "pyramid", "cone", "cylinder", "pole", "awning")
 # BUG-1911: every key a part may carry; any other (a typo: "turn" for "rotate") is refused, not ignored.
-KIT_KEYS = ("shape", "size", "at", "role", "rotate", "sides", "axis", "top")
+KIT_KEYS = ("shape", "size", "at", "role", "rotate", "sides", "axis", "top", "part")
+# M6-V35: a moving part's keys, its motions, and the axes a swing turns about.
+MOVING_KEYS = ("name", "motion", "pivot", "axis", "swingDegrees", "parent")
+MOTIONS = ("swing", "shot")
+SWING_AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 # The axes a shape takes (shape_geometry): a ridge's ridge line, a cylinder's axis.
 KIT_AXES = {"ridge": ("x", "z"), "cylinder": ("x", "y", "z")}
 # The gap the view keeps between a fitted model and each footprint edge (game/scripts/BuildingModels.cs FitMargin). A kit
@@ -180,6 +192,8 @@ AWNING_MAX = 0.3
 # footprint to bound it, and a part 1e308 m wide overflowed float32 and was dropped from the model without a word; a
 # machine is about 2 m long, so 10 m only catches a slip (1e3 typed for 1.0).
 UNIT_REACH = 10.0
+# M6-V35: the face layer that records each kit face's moving part while the model is built (removed before export).
+PART_LAYER = "rts_part"
 
 
 def godot_to_blender(v):
@@ -303,6 +317,8 @@ def check_kit(b, footprint, reach=None):
             fail(f"{label}: an awning {size[1]} thick, over {AWNING_MAX}: a box, not an awning")
         if p.get("role") not in roles:
             fail(f"{label}: role has no colour and is not a team part")
+        if "part" in p and p["part"] not in [mp.get("name") for mp in b.get("movingParts", []) if isinstance(mp, dict)]:
+            fail(f"{label}: part {json.dumps(p['part'])} is not the name of one of the entry's movingParts")
         m = kit_part_matrix(p)
         corners = [m @ c for c in shape_geometry(p)[0]]
         if reach is not None:
@@ -319,6 +335,190 @@ def check_kit(b, footprint, reach=None):
             worst = max(max(abs(c.x) - hx, abs(c.z) - hz) for c in corners)
             if worst > 1e-6:
                 fail(f"{label}: {worst:.3f} m outside its {footprint[0]:g} x {footprint[1]:g} m footprint less {FIT_MARGIN} m")
+
+
+def check_moving(b, unit):
+    """M6-V35: fails with a clear line on a bad `movingParts` list: on a building (buildings never move), not a list of
+    objects, an unknown key, a name missing or used twice, a motion not one of MOTIONS, a swing without a finite pivot, an
+    axis of x / y / z or a finite swingDegrees within 180, a shot whose parent is not an earlier swing, or a moving part no
+    kit part belongs to. Returns the list (empty when the entry has none)."""
+    moving = b.get("movingParts", [])
+    if moving and not unit:
+        fail(f"{b['id']}: movingParts on a building; only a rigid unit model has moving parts")
+    if not isinstance(moving, list):
+        fail(f"{b['id']}: movingParts is a {type(moving).__name__}, not a list of moving parts")
+    names = []
+    for i, mp in enumerate(moving):
+        if not isinstance(mp, dict):
+            fail(f"{b['id']}: moving part {i} is a {type(mp).__name__}, not an object")
+        label = f"{b['id']}: moving part {i} ({mp.get('name', '?')})"
+        unknown = sorted(k for k in mp if k not in MOVING_KEYS)
+        if unknown:
+            fail(f"{label}: unknown key {', '.join(unknown)} (a moving part takes {', '.join(MOVING_KEYS)})")
+        name = mp.get("name")
+        if not isinstance(name, str) or not name or name in names or name == b["id"]:
+            fail(f"{label}: needs a name of its own (not empty, not used twice, not the entry's id)")
+        if mp.get("motion") not in MOTIONS:
+            fail(f"{label}: motion {json.dumps(mp.get('motion'))} is not one of {', '.join(MOTIONS)}")
+        if mp["motion"] == "swing":
+            pivot = mp.get("pivot")
+            if not isinstance(pivot, list) or len(pivot) != 3 or any(not is_number(a) for a in pivot):
+                fail(f"{label}: pivot {pivot} is not three finite numbers")
+            if mp.get("axis") not in SWING_AXES:
+                fail(f"{label}: axis {json.dumps(mp.get('axis'))} is not one of {', '.join(SWING_AXES)}")
+            if not is_number(mp.get("swingDegrees")) or abs(mp["swingDegrees"]) > 180.0 or mp["swingDegrees"] == 0:
+                fail(f"{label}: swingDegrees {mp.get('swingDegrees')} is not a finite turn within 180 degrees")
+            if "parent" in mp:
+                fail(f"{label}: a swing turns about the body; it takes no parent")
+        else:
+            parent = mp.get("parent")
+            swings = [m["name"] for m in moving[:i] if isinstance(m, dict) and m.get("motion") == "swing"]
+            if parent not in swings:
+                fail(f"{label}: a shot rides a swing: parent {json.dumps(parent)} is not an earlier swing's name")
+            for key in ("pivot", "axis", "swingDegrees"):
+                if key in mp:
+                    fail(f"{label}: a shot takes no {key} (it moves with its parent)")
+        if not any(isinstance(p, dict) and p.get("part") == name for p in b.get("kit") or []):
+            fail(f"{label}: no kit part belongs to it (\"part\": \"{name}\")")
+        names.append(name)
+    return moving
+
+
+def visible_faces(coords, polys, normals, test, occluders, dirs, nudge):
+    """M6-V35: the indices in `test` of the faces some ray toward the sky reaches past `occluders` (hidden_faces' rule on
+    lists: `coords` the vertex positions, `polys` each face's vertex indices, `normals` its normal)."""
+    bvh = BVHTree.FromPolygons(coords, [polys[k] for k in occluders])
+    seen_set = set()
+    for k in test:
+        n = normals[k]
+        pts = [coords[v] for v in polys[k]]
+        centre = sum(pts, Vector()) / len(pts)
+        points = [centre] + [centre + (p - centre) * 0.85 for p in pts]
+        seen = False
+        for p in points:
+            for d in dirs:
+                if n.dot(d) <= 0.0:
+                    continue
+                hit, _, _, _ = bvh.ray_cast(p + n * nudge + d * nudge, d)
+                if hit is None:
+                    seen = True
+                    break
+            if seen:
+                break
+        if seen:
+            seen_set.add(k)
+    return seen_set
+
+
+def hidden_faces_moving(bm, min_elevation, layer, moving, origin):
+    """M6-V35: hidden_faces for a kit with moving parts. A body face is kept when the body alone does not hide it (a moving
+    part may swing out of its way); a moving part's face when it is seen at rest, halfway or at the end of its swing (the
+    whole model posed so). Returns the faces no camera sees in any pose."""
+    dirs = view_directions(min_elevation)
+    faces = list(bm.faces)
+    verts = list(bm.verts)
+    base = [v.co.copy() for v in verts]
+    index = {v: i for i, v in enumerate(verts)}
+    polys = [[index[v] for v in f.verts] for f in faces]
+    lo = Vector((min(c[i] for c in base) for i in range(3)))
+    hi = Vector((max(c[i] for c in base) for i in range(3)))
+    nudge = 1e-4 * ((hi - lo).length or 1.0)
+    part_of = [f[layer] for f in faces]
+    body = [k for k in range(len(faces)) if part_of[k] == 0]
+    moved = [k for k in range(len(faces)) if part_of[k] != 0]
+    keep = visible_faces(base, polys, [f.normal.copy() for f in faces], body, body, dirs, nudge)
+    # Which swing moves each part index (a shot rides its parent's).
+    swing_of = {}
+    for i, mp in enumerate(moving):
+        swing_of[i + 1] = mp if mp["motion"] == "swing" else next(m for m in moving if m["name"] == mp["parent"])
+    for share in (0.0, 0.5, 1.0):
+        coords = list(base)
+        rot = {}
+        for mp in moving:
+            if mp["motion"] != "swing":
+                continue
+            axis = godot_to_blender(SWING_AXES[mp["axis"]])
+            pivot = godot_to_blender([float(a) for a in mp["pivot"]]) + origin
+            rot[mp["name"]] = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(float(mp["swingDegrees"]) * share), 4, axis) @ Matrix.Translation(-pivot)
+        for k in moved:
+            m = rot[swing_of[part_of[k]]["name"]]
+            for v in polys[k]:
+                coords[v] = m @ base[v]
+        normals = []
+        for k in range(len(faces)):
+            if part_of[k] != 0:
+                normals.append((rot[swing_of[part_of[k]]["name"]].to_3x3() @ faces[k].normal).normalized())
+            else:
+                normals.append(faces[k].normal.copy())
+        keep |= visible_faces(coords, polys, normals, moved, range(len(faces)), dirs, nudge)
+    return [faces[k] for k in range(len(faces)) if k not in keep]
+
+
+def split_moving(b, obj, moving, layer_name):
+    """M6-V35: moves each moving part's faces out of the body's mesh into a mesh node of its own, a child of the body (a
+    shot: of its swing), its origin at its pivot (a shot: the centre of its parts' bounds), sharing the body's one
+    material. Returns {name: (object, triangles)} and the extras the view reads (Godot's axes)."""
+    me = obj.data
+    mat = me.materials[0]
+    out = {}
+    extras = {}
+    nodes = {}
+    for i, mp in enumerate(moving):
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        layer = bm.faces.layers.int[layer_name]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != i + 1], context='FACES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        if not bm.faces:
+            fail(f"{b['id']}: moving part {mp['name']}: every face of it is hidden from every camera")
+        if mp["motion"] == "swing":
+            at = godot_to_blender([float(a) for a in mp["pivot"]]) + obj_shift(obj)
+        else:
+            xs, ys, zs = ([v.co[k] for v in bm.verts] for k in range(3))
+            at = Vector(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, (min(zs) + max(zs)) / 2.0))
+        for v in bm.verts:
+            v.co -= at
+        pme = bpy.data.meshes.new(mp["name"])
+        bm.to_mesh(pme)
+        bm.free()
+        pme.materials.append(mat)
+        part = bpy.data.objects.new(mp["name"], pme)
+        bpy.context.scene.collection.objects.link(part)
+        parent_at = Vector((0.0, 0.0, 0.0))
+        if mp["motion"] == "swing":
+            part.parent = obj
+        else:
+            parent_obj, parent_at = nodes[mp["parent"]]
+            part.parent = parent_obj
+        part.location = at - parent_at
+        nodes[mp["name"]] = (part, at)
+        pme.calc_loop_triangles()
+        out[mp["name"]] = (part, len(pme.loop_triangles))
+        g = blender_to_godot(at)
+        entry = {"motion": mp["motion"], "origin": [round(float(c), 6) for c in g]}
+        if mp["motion"] == "swing":
+            entry["axis"] = list(SWING_AXES[mp["axis"]])
+            entry["degrees"] = float(mp["swingDegrees"])
+        else:
+            entry["parent"] = mp["parent"]
+        extras[mp["name"]] = entry
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    layer = bm.faces.layers.int[layer_name]
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != 0], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(me)
+    bm.free()
+    for m in [me] + [o.data for o, _ in out.values()]:
+        if layer_name in m.attributes:
+            m.attributes.remove(m.attributes[layer_name])
+    return out, extras
+
+
+# M6-V35: the shift build_building gave the mesh (its origin to the ground plan's centre at its lowest point), kept on the
+# object so a swing's pivot, written in the kit's frame, follows it.
+def obj_shift(obj):
+    return Vector(obj.get("_rts_shift", (0.0, 0.0, 0.0)))
 
 
 def footprint_of(b, repo):
@@ -345,11 +545,13 @@ def material_slot(me, name):
     return len(me.materials) - 1
 
 
-def add_kit(b, bm, me, origin):
+def add_kit(b, bm, me, origin, layer=None):
     """Adds the kit's parts to `bm` (Blender's axes), each part's faces on its role's material, `origin` (Blender's axes)
     the point the kit's positions count from. Faces wound outward (every shape is convex), then triangulated. Returns the
-    triangles added."""
+    triangles added. M6-V35: with `layer` (a face int layer), each face records which moving part it belongs to (0: the
+    body; k: the entry's k-th movingParts entry, from 1)."""
     slots = {p["role"]: material_slot(me, p["role"]) for p in b["kit"]}
+    part_index = {mp["name"]: i + 1 for i, mp in enumerate(b.get("movingParts", []))}
     added = []
     for p in b["kit"]:
         m = kit_part_matrix(p)
@@ -365,6 +567,8 @@ def add_kit(b, bm, me, origin):
                 idx = tuple(reversed(idx))
             face = bm.faces.new([verts[i] for i in idx])
             face.material_index = slots[p["role"]]
+            if layer is not None:
+                face[layer] = part_index.get(p.get("part"), 0)
             added.append(face)
     result = bmesh.ops.triangulate(bm, faces=added)
     return len(result["faces"])
@@ -439,6 +643,7 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
         # M6-V31: a kit with no source is drawn in meters, so it is checked against the building's footprint (M6-V33: a
         # unit has none; M6-V34, BUG-1954: it is bounded by UNIT_REACH instead).
         check_kit(b, None if b.get("source") or unit else footprint_of(b, repo), UNIT_REACH if unit else None)
+    moving = check_moving(b, unit)
     if b.get("source"):
         objs = import_gltf(os.path.join(src_root, b["source"]))
         meshes = [o for o in objs if o.type == 'MESH']
@@ -489,11 +694,17 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
         origin = Vector(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, min(zs)))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.triangulate(bm, faces=bm.faces)
-    kit_triangles = add_kit(b, bm, me, origin) if kit is not None else 0
+    # M6-V35: a face layer records which moving part each kit face belongs to (only when the entry has moving parts, so
+    # every other file is built exactly as before).
+    part_layer = bm.faces.layers.int.new(PART_LAYER) if moving else None
+    kit_triangles = add_kit(b, bm, me, origin, part_layer) if kit is not None else 0
     if not b.get("source"):
         source_triangles = kit_triangles
     bm.normal_update()
-    dead = hidden_faces(bm, b.get("viewElevationDegrees", 15))
+    if moving:
+        dead = hidden_faces_moving(bm, b.get("viewElevationDegrees", 15), part_layer, moving, origin)
+    else:
+        dead = hidden_faces(bm, b.get("viewElevationDegrees", 15))
     bmesh.ops.delete(bm, geom=dead, context='FACES_ONLY')
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context='VERTS')
@@ -524,6 +735,9 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
     shift = Vector((-(lo[0] + hi[0]) / 2.0, -(lo[1] + hi[1]) / 2.0, -lo[2]))
     yaw = math.radians(float(b.get("yawDegrees", 0)))
     me.transform(Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Translation(shift))
+    if moving:
+        # M6-V35: a swing's pivot is written in the kit's frame; the shift moves it with the mesh (a unit has no yaw).
+        obj["_rts_shift"] = tuple(shift)
 
     # Flat shading: the pack's low-poly look, and no custom normals left from the source to disagree with the decimation.
     if me.has_custom_normals:
@@ -532,6 +746,8 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
     me.polygons.foreach_set("use_smooth", np.zeros(len(me.polygons), dtype=bool))
 
     atlas, layout = build_atlas(b, obj, team, work)
+    # M6-V35: the moving parts out of the body into nodes of their own (after the atlas: their faces keep their tiles).
+    parts, part_extras = split_moving(b, obj, moving, PART_LAYER) if moving else ({}, {})
     for img in list(bpy.data.images):
         if img is not atlas:
             bpy.data.images.remove(img)
@@ -544,8 +760,11 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
     me.name = b["id"]
     # The atlas layout as glTF extras on the mesh node (UnitModels reads the first node that has extras).
     obj["atlas"] = layout
+    if part_extras:
+        # M6-V35: the moving parts, by node name (UnitModels.PartsKey).
+        obj["parts"] = part_extras
 
-    tris = triangles(obj)
+    tris = triangles(obj) + sum(t for _, t in parts.values())
     if tris > int(b["maxTriangles"]):
         fail(f"{b['id']}: {tris} triangles, over the {b['maxTriangles']} cap (from {source_triangles}; {after_hidden} after the hidden faces)")
     if [m.name for m in me.materials] != ["team"]:
@@ -553,6 +772,12 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
     co = np.empty(len(me.vertices) * 3, dtype=np.float64)
     me.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
+    if parts:
+        bpy.context.view_layer.update()
+    for part, _ in parts.values():
+        # M6-V35: the size takes every node at rest (each part's vertices moved by its place under the body).
+        pco = np.array([tuple(part.matrix_world @ v.co) for v in part.data.vertices], dtype=np.float64).reshape(-1, 3)
+        co = np.concatenate([co, pco])
     lo, hi = co.min(axis=0), co.max(axis=0)
     dest = os.path.join(repo, b["destination"])
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -573,6 +798,9 @@ def build_building(manifest, b, src_root, repo, work, unit=False):
     if unit:
         # M6-V33: the import script prints a unit's line (meters as kitted, no fit).
         result["kind"] = "unit"
+    if parts:
+        # M6-V35: each moving part's node and its triangles (counted in "triangles" too).
+        result["parts"] = {name: t for name, (_, t) in parts.items()}
     return result
 
 

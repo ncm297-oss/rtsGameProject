@@ -21,7 +21,11 @@ namespace Rts.Game.Tests;
 /// </summary>
 /// <remarks>
 /// Headless, in the scene loop: <c>&amp; $env:GODOT --headless --path game res://tests/QaM6VH11Test.tscn</c>; prints
-/// "QA M6-VH11 TEST PASS" or FAIL lines. Rows:
+/// "QA M6-VH11 TEST PASS" or FAIL lines. M6-V35: the long measured-only sweeps run in full only with
+/// <c>-- --full-sweep</c> (<see cref="FullSweepFlag"/>, the whole of QA's run, about 6 minutes alone): (D)'s frame rates and
+/// game speeds other than the checked 60 fps x 1, (R)'s real-view rates other than 60 fps x 1, (Y) at 40,000 placements a
+/// type instead of 8,000, and (K) / (H) at 0.25 m steps instead of 0.5. Without it every row still runs (the checked ones in full) and the scene takes under 3 minutes
+/// alone, inside the scene loop's 600 s limit; it prints each section's time. Rows:
 /// <list type="bullet">
 /// <item>(X) the static drawing (ground + lift, yaw x TiltBasis x scale) equals the real view's model transform (so the sweeps
 /// below measure what Sync draws).</item>
@@ -50,6 +54,20 @@ public partial class QaM6VH11Test : Node
     private const string Tag = "QA M6-VH11 TEST";
     private const float FrameBoundDeg = 1.5f;
 
+    /// <summary>The command-line flag (after <c>--</c>) that runs the long measured-only sweeps in full (M6-V35).</summary>
+    public const string FullSweepFlag = "--full-sweep";
+
+    private bool _full;
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    private double _sectionAt;
+
+    private void Section(string name)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"(time) {name}: {now - _sectionAt:F1} s (total {now:F1} s)"));
+        _sectionAt = now;
+    }
+
     private readonly List<string> _failures = new();
     private GameData _data = null!;
     private int[] _rigid = Array.Empty<int>();
@@ -67,6 +85,8 @@ public partial class QaM6VH11Test : Node
         UnitModels.ModelRoot = "res://assets/models/";
         string? forged = null;
         bool onlyY = Array.IndexOf(OS.GetCmdlineUserArgs(), "--only-y") >= 0;
+        _full = Array.IndexOf(OS.GetCmdlineUserArgs(), FullSweepFlag) >= 0;
+        GD.Print($"{Tag}: {(_full ? "full sweeps (" + FullSweepFlag + ")" : "the checked sweeps in full, the measured-only ones short (" + FullSweepFlag + " runs them all)")}");
         try
         {
             await Frames(1);
@@ -83,7 +103,9 @@ public partial class QaM6VH11Test : Node
                 StartMatch(_data);
                 foreach (int type in _rigid) LoadVerts(type);
                 foreach (int type in _rigid) EquivalenceRows(type);
-                foreach (int type in _rigid) RandomPlacementRows(type, onlyY ? 40_000 : 40_000);
+                Section("(X)");
+                foreach (int type in _rigid) RandomPlacementRows(type, onlyY || _full ? 40_000 : 8_000);
+                Section("(Y)");
                 // The worst placements the 400,000-placement run found (QA 2026-11-28-2357), printed in detail.
                 ProbeRow(_rigid[1], new NVector2(31.66f, 168.36f), 161.9f);
                 ProbeRow(_rigid[0], new NVector2(165.95f, 64.11f), 306.5f);
@@ -92,18 +114,22 @@ public partial class QaM6VH11Test : Node
                 if (!onlyY)
                 foreach (int type in _rigid)
                     foreach ((int fps, float speed) in new[] { (60, 1f), (30, 1f), (144, 1f), (60, 1.5f), (60, 2f), (60, 4f) })
-                        DriveSweep(type, fps, speed, fps == 60 && speed == 1f);
+                        if (_full || (fps == 60 && speed == 1f)) DriveSweep(type, fps, speed, fps == 60 && speed == 1f);
+                Section("(D)");
                 if (!onlyY)
                 {
                     foreach (int type in _rigid) CrestSweep(type, 1f);
                     foreach (int type in _rigid) CrestSweep(type, 1.5f);
+                    Section("(K) (H)");
                     RealViewRows();
+                    Section("(R)");
                     ReuseRows();
                 }
                 await EndMatch();
 
                 if (!onlyY) forged = Path.Combine(Path.GetTempPath(), $"qa-m6vh11-data-{System.Environment.ProcessId}");
                 if (forged != null) await ForgedRows(dataDir, forged, ids);
+                Section("(U) (G)");
             }
         }
         catch (Exception ex)
@@ -296,6 +322,7 @@ public partial class QaM6VH11Test : Node
         Vector3[] verts = _verts[type];
         float s = _data.Units[type].Scale;
         float mps = _data.Units[type].SpeedPerTick * SimConstants.TicksPerSecond;
+        Vector3[] oh = OverhangOf(type);
         float frame = 1f / fps, step = mps * speed * frame;
         var seen = new HashSet<int>();
         long frames = 0, over15 = 0, lagFrames = 0, deepFrames = 0, ruleDeepFrames = 0;
@@ -344,7 +371,8 @@ public partial class QaM6VH11Test : Node
                         Vector3 plane = _units.RulePlane(hm, ground, yaw, type);
                         if (!have) { shown = UnitViews.SnapTilt(plane, yaw, out shownUp); have = true; continue; }
                         Vector3 before = shownUp;
-                        shown = UnitViews.EaseTilt(shown, ref shownUp, plane, yaw, false, frame * speed);
+                        // M6-V35 (BUG-1981): what Sync draws, the eased tilt lifted clear of the ground under its contacts.
+                        shown = UnitViews.EaseTiltClear(hm, ground, yaw, shown, ref shownUp, plane, false, frame * speed, _units.TiltFootprint(type), oh);
                         float deg = Mathf.RadToDeg(before.AngleTo(shownUp));
                         frames++;
                         if (deg >= FrameBoundDeg) over15++;
@@ -371,6 +399,15 @@ public partial class QaM6VH11Test : Node
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"(D) {id} {fps} fps x speed {speed}: {frames} frames, {over15} at {FrameBoundDeg} deg or more; frame-to-frame worst {worst:F3} deg at {worstAt}; shown up at most {worstLag:F2} deg off the rule's plane at {lagAt}, longest over 2 deg {longestLag:F3} s of game time at {longAt}; {lagFrames} lagging frames: eased sink at most {worstEasedSink:F3} m, at most {worstExcess:F3} m deeper than the rule's own drawing at {excessAt}; {deepFrames} lagging frames sink over 0.20 m (the rule's drawing {ruleDeepFrames}), the longest run {longestDeep:F3} s; the rule's own drawing in those frames sinks at most {ruleMax:F3} m at {ruleMaxAt}"));
         if (check) Check(frames > 10_000 && worst < FrameBoundDeg, $"(D) {id} 60 fps x 1: frame-to-frame {worst} deg at {worstAt}");
+    }
+
+    // The overhang points at the data scale, as UnitViews passes them (M6-V35).
+    private Vector3[] OverhangOf(int type)
+    {
+        Vector3[] o = _units.Models!.Overhang(type);
+        var scaled = new Vector3[o.Length];
+        for (int k = 0; k < o.Length; k++) scaled[k] = o[k] * _data.Units[type].Scale;
+        return scaled;
     }
 
     private static string At(NVector2 p, float facing) => string.Create(CultureInfo.InvariantCulture, $"({p.X:F2}, {p.Y:F2}) facing {Mathf.RadToDeg(facing):F0}");
@@ -404,7 +441,7 @@ public partial class QaM6VH11Test : Node
                 if (half <= 0f) continue;
                 NVector2 across = new(-up.Y, up.X);
                 float axis = MathF.Atan2(up.Y, up.X);
-                for (float a = -(half + 3f); a <= half + 3f; a += 0.25f)
+                for (float a = -(half + 3f); a <= half + 3f; a += _full ? 0.25f : 0.5f) // M6-V35: 0.5 m steps unless --full-sweep
                     for (int k = -2; k <= 2; k++)
                     {
                         NVector2 at = mid + up * a + across * (k * width / 5f);
@@ -459,6 +496,7 @@ public partial class QaM6VH11Test : Node
         foreach (int fps in new[] { 30, 60, 144 })
             foreach (float speed in new[] { 1f, 2f, 4f })
             {
+                if (!_full && !(fps == 60 && speed == 1f)) continue; // M6-V35: measured only; --full-sweep runs them
                 float facing = deg * MathF.PI / 180f;
                 var dir = new NVector2(MathF.Cos(facing), MathF.Sin(facing));
                 (float worst, float lag) = DriveReal(type, at - dir * 4f, dir, facing, 8f, fps, speed, null);

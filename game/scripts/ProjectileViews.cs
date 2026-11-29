@@ -36,6 +36,11 @@ namespace Rts.Game;
 /// the live unit or its corpse; a building or an unknowable victim: <see cref="LaunchHeight"/>). Each end's height is kept per
 /// slot, and a landing's flash takes the victim height of the dead slot whose last aim point it is (none: <see cref="LaunchHeight"/>).
 /// The view queries no spatial hash.</para>
+/// <para><b>From the bucket</b> (M6-V35): a shot whose shooter has a shot part (<see cref="UnitViews.ShotStart"/>: the Catapult's
+/// stone lying in its bucket) is drawn from that part's place with the arm at the stop beam, read the first frame the shot is
+/// drawn: the gap between that point and the shot's usual start is added to its drawn place and eases to nothing over the
+/// first <see cref="StartBlendShare"/> of the flight, so the shot leaves the bucket, joins its usual arc and lands where it
+/// always did. A shooter dead, hidden by the fog or without the part leaves the shot as before.</para>
 /// Views hold no gameplay state: shots are redrawn from the store each frame; the tracker and the marks are presentation.
 /// Everything is made in <see cref="Bind"/>, so a steady frame allocates nothing.
 /// </remarks>
@@ -91,6 +96,11 @@ public partial class ProjectileViews : Node3D
     private int[] _dead = Array.Empty<int>();
     private float[] _markHeight = Array.Empty<float>();
     private long _heightsTick = long.MinValue;
+    // M6-V35, per projectile slot: whether its start is still to be read from its shooter's view, and the gap between the
+    // drawn start (the bucket) and the usual one (zero: drawn as before).
+    private bool[] _startPending = Array.Empty<bool>();
+    private Vector3[] _startOffset = Array.Empty<Vector3>();
+    private Vector3[] _drawnGap = Array.Empty<Vector3>();
     private static readonly Transform3D Hidden = new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
 
     /// <summary>
@@ -114,6 +124,18 @@ public partial class ProjectileViews : Node3D
 
     /// <summary>The fog whose visible cells the shots and marks are drawn in (M4-V4); null draws all of them.</summary>
     public FogOfWar? Fog { get; set; }
+
+    /// <summary>The unit views a shot's drawn start is read from (M6-V35: <see cref="UnitViews.ShotStart"/>); null draws every shot from its usual start.</summary>
+    public UnitViews? Units { get; set; }
+
+    /// <summary>The gap (m) between projectile slot <paramref name="slot"/>'s drawn start and its usual one (M6-V35: a stone from the bucket; zero otherwise).</summary>
+    public Vector3 StartOffset(int slot) => (uint)slot < (uint)_startOffset.Length ? _startOffset[slot] : Vector3.Zero;
+
+    /// <summary>The share of its flight over which a shot drawn from its shooter's bucket joins its usual arc (M6-V35).</summary>
+    public const float StartBlendShare = 0.5f;
+
+    /// <summary>How much of its start gap drawn shot <paramref name="k"/> carries this frame (M6-V35): its drawn place less this is where it was drawn before.</summary>
+    public Vector3 DrawnStartGap(int k) => _drawnGap[k];
 
     /// <summary>Shots in flight not drawn this frame because their cell is not visible.</summary>
     public int HiddenShots { get; private set; }
@@ -198,6 +220,9 @@ public partial class ProjectileViews : Node3D
         _knownVictim = new EntityHandle[projectileCapacity];
         _dead = new int[projectileCapacity];
         _heightsTick = long.MinValue;
+        _startPending = new bool[projectileCapacity];
+        _startOffset = new Vector3[projectileCapacity];
+        _drawnGap = new Vector3[projectileCapacity];
         _drawnSlot = new int[projectileCapacity];
         _drawnAt = new Vector3[projectileCapacity];
         _drawnLob = new bool[projectileCapacity];
@@ -289,6 +314,9 @@ public partial class ProjectileViews : Node3D
                 int shooter = ends.ShooterUnitType, victim = ends.VictimUnitType(world.Units.Alive, world.Units.Generation, world.Units.TypeId);
                 _fromHeight[i] = shooter >= 0 ? HeightFor(ScaleOf(shooter)) : TowerHeight(ends);
                 _toHeight[i] = victim >= 0 ? HeightFor(ScaleOf(victim)) : LaunchHeight;
+                // M6-V35: a new shot's drawn start is read from its shooter's view the first frame it is drawn.
+                _startPending[i] = shooter >= 0;
+                _startOffset[i] = Vector3.Zero;
             }
             _knownAim[i] = target[i];
         }
@@ -358,10 +386,12 @@ public partial class ProjectileViews : Node3D
             System.Numerics.Vector2 at = System.Numerics.Vector2.Lerp(prev[i], pos[i], a);
             float ground = TerrainHeight.At(world.Heightmap, at.X, at.Y);
             bool lob = Tracker.IsLob[i];
+            if (_startPending[i]) ReadStart(world, i, lob);
+            Vector3 gap = FromStart(i, at);
             Vector3 origin;
             if (lob)
             {
-                origin = new Vector3(at.X, ground + StoneRide + Tracker.ArcHeight(i, at), at.Y);
+                origin = new Vector3(at.X, ground + StoneRide + Tracker.ArcHeight(i, at), at.Y) + gap;
                 _lobs.SetInstanceTransform(nLobs++, new Transform3D(Basis.Identity, origin));
             }
             else
@@ -369,7 +399,7 @@ public partial class ProjectileViews : Node3D
                 System.Numerics.Vector2 d = pos[i] - prev[i];
                 if (d.LengthSquared() < 1e-8f) d = target[i] - pos[i];
                 float yaw = d.LengthSquared() < 1e-8f ? 0f : MathF.Atan2(d.X, d.Y);
-                origin = new Vector3(at.X, ground + AimedHeight(i, at), at.Y);
+                origin = new Vector3(at.X, ground + AimedHeight(i, at), at.Y) + gap;
                 _aimed.SetInstanceTransform(nAimed, new Transform3D(new Basis(Vector3.Up, yaw), origin));
                 int o = owner[i];
                 _aimed.SetInstanceColor(nAimed, (uint)o < (uint)_streakColors.Length ? _streakColors[o] : Colors.White);
@@ -377,6 +407,7 @@ public partial class ProjectileViews : Node3D
             }
             _drawnSlot[shown] = i;
             _drawnAt[shown] = origin;
+            _drawnGap[shown] = gap;
             _drawnLob[shown] = lob;
             shown++;
         }
@@ -426,6 +457,31 @@ public partial class ProjectileViews : Node3D
             _marks.SetInstanceColor(i, new Color(c.R, c.G, c.B, 0.85f * (1f - age)));
             m.MarkDrawn(i);
         }
+    }
+
+    // M6-V35: the shot's drawn start from its shooter's view (the bucket), as the gap to where it would start (its launch
+    // point, at the height it would leave from). Read once; a shooter without a shot part (or gone, or fogged) leaves no gap.
+    private void ReadStart(World world, int slot, bool lob)
+    {
+        _startPending[slot] = false;
+        _startOffset[slot] = Vector3.Zero;
+        if (Units == null || !Units.ShotStart(world, _knownAttacker[slot], out Vector3 start)) return;
+        System.Numerics.Vector2 l = Tracker.Launch[slot];
+        float ground = TerrainHeight.At(world.Heightmap, l.X, l.Y);
+        float lift = lob ? StoneRide + Tracker.ArcHeight(slot, l) : AimedHeight(slot, l);
+        _startOffset[slot] = start - new Vector3(l.X, ground + lift, l.Y);
+    }
+
+    // The part of the start gap still drawn at `at`: all of it at the launch point, easing out to none once StartBlendShare of
+    // the flight is flown.
+    private Vector3 FromStart(int slot, System.Numerics.Vector2 at)
+    {
+        Vector3 gap = _startOffset[slot];
+        if (gap == Vector3.Zero) return gap;
+        float length = Tracker.Length[slot];
+        float t = length > 0f ? System.Numerics.Vector2.Distance(at, Tracker.Launch[slot]) / length / StartBlendShare : 1f;
+        t = t > 0f ? MathF.Min(t, 1f) : 0f;
+        return gap * (1f - t * t * (3f - 2f * t));
     }
 
     // An aimed shot's height above the ground at `at`: its shooter's at launch to its victim's at the aim point, linear in the

@@ -565,8 +565,12 @@ tools/
     it. The drawn tilt follows that plane at no more than 72 degrees a second of game time, so where the plane itself jumps
     (a corner's line passing a wall cell's corner) the machine glides there in a few frames instead of twitching; it is
     exact on the first frame a machine is shown and once it stands still, and nothing moves while paused. Measured over
-    every ramp of the seed-1 map: the tilt changes **at most 1.2 degrees a frame** at game speed 1 (QA's pops were 3-7);
-    **no part sinks more than 0.10 m** (Catapult 0.048, Ram 0.092; were 0.243 / 0.393) and none floats over 0.12 m.
+    every ramp of the seed-1 map: the tilt changes **at most 1.2 degrees a frame** at game speed 1 (QA's pops were 3-7).
+    **How deep a part sinks, as measured (corrected at M6-V35):** at rest on the (S) grid (every ramp, 0.25 m steps, five
+    lines across, four facings) no part sinks more than 0.10 m (Catapult 0.048, Ram 0.092; were 0.243 / 0.393) and none
+    floats over 0.12 m; off that grid, at a ramp's foot, up to 0.27 m (BUG-1982, QA's 400,000 random placements); and while
+    the eased tilt catches up after a pop of the rule's plane, up to 0.33 m for up to 0.18 s (BUG-1981; since M6-V35 the
+    eased drawing is lifted clear of its contacts, see below).
     Pictures, left M6-V34 and right M6-VH11: `m6vh11-crest-ram-20m.png`, `m6vh11-crest-catapult-20m.png`,
     `m6vh11-foot-20m.png`, `m6vh11-sidewall-20m.png` (`TiltEaseTest -- --shots <dir>`, windowed).
   - **Questions for the Producer (M6-VH11, rule 67), each with a recommendation:**
@@ -596,6 +600,93 @@ tools/
     3. **The Ram's iron nose leaves the selection ring** (1.35 m ahead of the centre, ring 1.22 m), as the Catapult's
        bucket does; the click pick is still the sim's capsule. Recommendation: leave it (QA judged the Catapult's case as
        what a player expects).
+- **Seventh slice (M6-V35): the machines move.** The Catapult's arm throws, its stone leaves from the bucket, and a machine
+  that dies leaves a wreck (docs/01 2026-11-28 (c) (2), 2026-11-29 (b) (4)). No sim, data or save change; the Ram's log does
+  not swing yet (the brief's optional item D, not done: a log on two ropes moves without turning, which the arm's turn about
+  a pivot does not draw; it is the next machine item).
+  - **The manifest's new fields.** A `rigidModels` entry may carry `movingParts`, and a kit part a `part` naming one of them.
+    A moving part is `{ "name", "motion": "swing", "pivot": [x, y, z], "axis": "x"|"y"|"z", "swingDegrees" }` (a part the view
+    turns about the pivot, kit frame, meters, from rest to `swingDegrees` and back) or `{ "name", "motion": "shot", "parent":
+    <a swing> }` (the stone lying in the bucket, which rides its swing). The Catapult's: the arm (the timber beam and the
+    bucket) swings about the torsion bundle's axis, `[0, 0.39, 0.12]`, about x, **-57 degrees** (from leaning back 50 degrees
+    to leaning 7 forward, its front face against the stop beam's pad); the stone rides it. `tools/art/build_building.py --unit`
+    refuses a bad list with a named `FAIL` line (`tools/art/test-unit-kit-errors.ps1` rows `moving`, `partname`, `nobody`,
+    `shotparent`, `swingaxis`, `swingzero`, `movingkey`), and a `movingParts` on a building.
+  - **The file.** Still one `.glb`, one material (`team`), one atlas: the moving parts are mesh nodes of their own, `arm` a
+    child of the body (its origin at the pivot) and `stone` a child of `arm` (its origin at the stone's centre); the body
+    node's glTF extras gain `parts` (`{ "arm": { "motion": "swing", "origin", "axis", "degrees" }, "stone": { "motion":
+    "shot", "origin", "parent" } }`), which `UnitModels` reads (no unit id in code). The hidden-face pass keeps a body face
+    the body alone does not hide (the arm may swing out of its way) and a moving face seen at rest, halfway or at the end of
+    its swing: **506 triangles** (body 454, arm 36, stone 16; was 500: the bucket's underside, seen from behind at the end of
+    the swing), the same 1.26 x 2.11 x 1.89 m and the same atlas bytes. At rest the model is drawn as before: the bounds,
+    `UnitModels.Contacts` and `Overhang` read every mesh at rest (equal to the base's to 0.00002 m: Godot quantizes each
+    mesh's vertices to its own bounds, and the body's bounds no longer hold the bucket), and a 20 m picture of an idle
+    Catapult differs from the base's in 5 of its 3,934 pixels (0.13 %), none by more than 8 of 255. The Ram's file is
+    byte-identical. **Sizes (Git LFS):** `malazan_catapult.glb` 36,920 bytes (was 34,760), its atlas unchanged; the art
+    pass's generated binaries **42,052,235 bytes (40.10 MB)**. A full `tools/import-assets.ps1` run leaves all 243 files
+    under `game/assets` byte-identical (SHA-256 before and after), and `-CheckOnly` passes.
+  - **How the arm is timed** (`UnitViews.SwingShare`, a function of the sim's state alone: `WindupTicks`, `CooldownTicks`,
+    the tick and the frame's place between ticks, all in a save): over the windup (0.4 s) the arm swings forward,
+    accelerating (the share of the windup gone, squared), and reaches the stop beam on the release tick; from the release it
+    is winched back, easing in and out, over the cooldown less half a second (`SwingRestLeadSeconds`; a quarter of it when
+    that is shorter), and stands at rest the last half second before the next windup. So it follows the game speed, stands
+    still while paused, and shows the same pose for the same tick live, after a load and in a replay. Measured
+    (`MachineArmTest`): at the beam within 0.02 degrees on every frame of each release tick at speeds 1, 2 and 0.5, at rest
+    before each windup, never past either end; the largest change between two frames 4.65 degrees at 60 fps and speed 1
+    (9.1 at speed 2). A swing given up before its release (its target lost mid-windup, a Stop) leaves the sim's cooldown
+    counting exactly as after a release, so the view notes such a swing on the tick it sees it (every tick, from the runner)
+    and keeps that arm at rest until a new windup.
+  - **The stone.** The stone lying in the bucket is hidden from the release until the arm is back at rest. The drawn shot
+    starts at that stone's place with the arm at the beam (`UnitViews.ShotStart`, read from the machine as drawn, tilt and
+    all) and joins its usual arc by half its flight (`ProjectileViews.StartBlendShare`), so it lands where it always did.
+    Its first drawn point is 0.080 m from the bucket's drawn centre (the stone's centre against the bucket's) on flat
+    ground, on every ramp of the seed-1 map at its middle, foot and top at four facings, and at 2,000 seeded random
+    placements on and beside the ramps at rest and driven in (449 of them released while the tilt still eased; 450 drawn placements gave no shot, their dummy past a wall or the map's edge, and were drawn again)
+    (`MachineShotTest`).
+  - **The wreck** (`CombatViews`, `wreck.gdshader`): a dead machine leaves, instead of the corpse disc and for the same 10 s,
+    its own body mesh (the Catapult's without its arm), in its owner's colour darkened by the corpse marker's shade (0.85),
+    facing as it did when it died, on the ground plane a live machine there stands on, and tipped 17 degrees onto its left
+    side about its contact rectangle's left edge (so nothing goes under the ground: on the (S) grid the deepest vertex is
+    0.036 m under for the Catapult, 0.058 m for the Ram; at 2,000 seeded random placements 0.044 / 0.093 m). Under the fog it
+    is a corpse marker: not drawn where the player has not explored, held back until its ground is seen, darkened on explored
+    ground. One multimesh of 64 wrecks per machine type; a death past that pool leaves the disc. With `--placeholder-art`
+    a machine leaves the disc. A soldier's corpse is the disc it was (the same pixels at 20 and 40 m).
+  - **The tilt's dip (BUG-1981):** while the drawn tilt eases toward the rule's plane, its lift is raised (never lowered) so
+    no contact corner or overhang point is under the ground (`UnitViews.EaseTiltClear`). On QA's driven frames (every ramp,
+    60 fps, speed 1) the eased drawing sinks at most 0.098 m deeper than the rule's own drawing of the same frame for the
+    Ram (was 0.325) and 0.047 m for the Catapult (was 0.122); counted whole, at most 0.212 / 0.199 m, where the rule's own
+    plane already sinks 0.238 / 0.257 m off the (S) grid (BUG-1982's). The 1.2 degrees a frame bound is unchanged.
+  - **Pictures** (windowed, `MachineMotionShots -- --shots <dir>`): `m6v35-rest-*`, `-windup-*`, `-release-*`, `-return-*`
+    (two players' Catapults side by side, at 20 and 40 m), `m6v35-ramp-*`, `m6v35-wrecks-*`, `m6v35-wreck-fog-*`.
+    `MachineRestShot` (windowed, `-- --shots <dir>`, and `-- --compare <base dir> <head dir>`) is the at-rest sameness check.
+  - **Tests:** `MachineArmTest` (the arm: speeds, pause, save / load, replay, given-up swings, slot reuse, fog, and the
+    40-Catapult allocation row (M)), `MachineShotTest` (the stone), `MachineWreckTest` (the wreck); all in the scene loop.
+    `QaM6VH11Test` runs its long measured-only sweeps in full only with **`-- --full-sweep`** (its other frame rates and
+    game speeds, 40,000 random placements a type instead of 8,000, the crest sweep at 0.25 m steps instead of 0.5): without
+    it every row still runs and the scene takes about 2 m 45 s under load, inside the loop's 600 s limit.
+  - **Cost** (rules 61 / 77; 2026-11-29 13:50-14:30, 1600 x 900, `ModelShots --bench 30 --vsync off`, base (a copy of
+    `47efdca2`) against head, ABBA, each pair back to back; one other track's `testhost` was open but nearly idle in the last
+    two blocks): while 90 %+ alive, 400 figures base 6.44 / 6.38, head 6.68 / 6.37 ms (+0.11); 1,000 figures base 16.52 /
+    16.74, head 16.52 / 16.52 ms (-0.11); the new row, **40 Catapults firing beside 400 figures** (`--bench-firing 40`: held
+    15 m north and south of the crowd, kept alive, 10.6 stones in the air a frame on average), base 6.71 / 6.68, head 6.74 /
+    6.53 ms (-0.06), its capsules 0.89 ms in the same window (400 capsules 0.81); 40 machines on ramps (`--bench-ramp 40`,
+    the BUG-1981 lift) base 6.69 / 6.40, head 6.46 / 6.49 ms (-0.07). An earlier block of the same rows, run while another
+    track's suite loaded the machine (400 figures 10-12 ms), is in the developer's report, not here.
+  - **Licensing:** studio-made (kit parts from the manifest); no new third-party asset, no licensing-log row.
+  - **Questions for the Producer (rule 67), each with a recommendation:**
+    1. **The drawn stone is a 0.28 m ball; the stone in the bucket is about 0.14 m.** At the release the ball appears where
+       the small stone was. Recommendation: leave it (the ball reads at 40-60 m where the bucket's stone is two pixels); if
+       the owner sees the pop at 20 m, grow the ball from the bucket stone's size over the blend.
+    2. **A swing given up before its release, then saved and loaded before its cooldown ends, swings once with no stone**
+       (the save does not say the swing was given up; the view's note is lost with the view). It needs a Catapult losing
+       its target in the 0.4 s windup and a save in the next 5 s. Recommendation: leave it; the exact fix is one remembered
+       bit in the sim (which swing released), worth it only with a save-format step for other reasons.
+    3. **A Frenzied machine's arm** would be drawn as if the swing began earlier (its cooldown is shorter than its data's),
+       so its return starts part-way. No shipped ability can frenzy a machine (Blood-oil Frenzy is the Teblor's, own units,
+       and the Teblor have none). Recommendation: leave it; read the frenzy through a view accessor if a machine can ever
+       take it.
+    4. **The Ram's log (item D).** Recommendation: a third motion, `hang` (the part moves along the arc of its ropes without
+       turning, as a log on two parallel ropes does), with the same timing; the next machine item.
 - The view: `UnitViews` draws a type whose file loads as its model, any other type as its capsule (docs/03 "Implementation
   (M6-V20)"); since M6-V33 a model with no skeleton rigid.
 

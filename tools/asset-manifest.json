@@ -1311,6 +1311,10 @@
       "team": ["cloth"],
       "teamShade": 0.8,
       "colours": { "timber": "#8a6d4a", "wheel": "#6b5238", "rope": "#a08850", "bronze": "#7a6440", "bucket": "#7a6440", "stone": "#6e7176" },
+      "movingParts": [
+        { "name": "arm", "motion": "swing", "pivot": [0, 0.39, 0.12], "axis": "x", "swingDegrees": -57 },
+        { "name": "stone", "motion": "shot", "parent": "arm" }
+      ],
       "kit": [
         { "shape": "box", "size": [0.12, 0.12, 1.8], "at": [-0.4, 0.27, 0], "role": "timber" },
         { "shape": "box", "size": [0.12, 0.12, 1.8], "at": [0.4, 0.27, 0], "role": "timber" },
@@ -1338,9 +1342,9 @@
         { "shape": "box", "size": [0.1, 0.36, 0.14], "at": [-0.37, 0.33, 0.12], "role": "timber" },
         { "shape": "box", "size": [0.1, 0.36, 0.14], "at": [0.37, 0.33, 0.12], "role": "timber" },
         { "shape": "cylinder", "axis": "x", "sides": 10, "size": [0.66, 0.22, 0.22], "at": [0, 0.28, 0.12], "role": "rope" },
-        { "shape": "box", "size": [0.11, 1.15, 0.11], "at": [0, 0.39, 0.12], "rotate": [50, 0, 0], "role": "timber" },
-        { "shape": "cone", "sides": 8, "top": 1.5, "size": [0.22, 0.14, 0.22], "at": [0, 1.08, 1.0], "role": "bucket" },
-        { "shape": "cone", "sides": 6, "top": 0.6, "size": [0.14, 0.1, 0.13], "at": [0, 1.18, 1.0], "rotate": [0, 25, 0], "role": "stone" },
+        { "shape": "box", "size": [0.11, 1.15, 0.11], "at": [0, 0.39, 0.12], "rotate": [50, 0, 0], "role": "timber", "part": "arm" },
+        { "shape": "cone", "sides": 8, "top": 1.5, "size": [0.22, 0.14, 0.22], "at": [0, 1.08, 1.0], "role": "bucket", "part": "arm" },
+        { "shape": "cone", "sides": 6, "top": 0.6, "size": [0.14, 0.1, 0.13], "at": [0, 1.18, 1.0], "rotate": [0, 25, 0], "role": "stone", "part": "stone" },
         { "shape": "pole", "size": [0.03, 0.5, 0.03], "at": [0.34, 1.39, -0.28], "role": "timber" },
         { "shape": "box", "size": [0.02, 0.3, 0.42], "at": [0.34, 1.56, -0.07], "role": "cloth" }
       ]

@@ -33,6 +33,13 @@ namespace Rts.Game;
 /// so a steady frame writes nothing for them. The pool is fixed (<see cref="DeathMarkers.DefaultCapacity"/>): a death storm
 /// replaces the oldest markers. A summoned unit whose lifetime ran out (<see cref="DeathEvent.Expired"/>, M4-V7) vanishes:
 /// it leaves no corpse (<see cref="DeathMarkers.Collect"/> skips it).</para>
+/// <para><b>Wrecks</b> (M6-V35): with <see cref="Units"/> drawing models, a dead machine (a rigid model type, <see cref="UnitModels.IsRigid"/>)
+/// leaves its own body mesh (no arm: <see cref="UnitModels.BodyMesh"/>) instead of the disc, for the corpse's time: in its owner's
+/// colour darkened by <see cref="CorpseShade"/> (<c>wreck.gdshader</c>), facing as it did when it died, lying on the ground
+/// there (<see cref="UnitViews.RulePlane"/>, as the live machine stands) and tipped <see cref="WreckTipDegrees"/> onto one side
+/// (about its contact rectangle's left edge, so nothing goes under the ground). One <see cref="MultiMesh"/> per machine type
+/// of <see cref="WreckCapacity"/> instances; a death past that pool leaves the disc. Under the fog as a corpse is (the same
+/// held-back rule, and the shader's fog by the cell under it). With placeholder capsules a machine leaves the disc.</para>
 /// <para><b>Fog</b> (M4-V4): with <see cref="Fog"/> set (before <see cref="Bind"/>), a unit the local player doesn't see gets no
 /// bar, and the corpse and rubble materials are the fog's: a marker on unexplored ground is not drawn, one on explored
 /// ground is darkened (the GPU reads the cell under each instance). M6-VH3 (BUG-0281 item 2): a marker added while its
@@ -66,6 +73,15 @@ public partial class CombatViews : Node3D
 
     /// <summary>The rim disc's radius over the corpse's, and its height (under the fill's <see cref="CorpseHeight"/>, so only the ring outside shows).</summary>
     public const float CorpseRimScale = 1.2f, CorpseRimHeight = 0.06f;
+
+    /// <summary>How far a machine's wreck is tipped onto one side (M6-V35), degrees: a broken machine, read at 20-60 m.</summary>
+    public const float WreckTipDegrees = 17f;
+
+    /// <summary>Wrecks drawn at once per machine type (M6-V35); a death past them leaves the corpse disc.</summary>
+    public const int WreckCapacity = 64;
+
+    /// <summary>The unit views whose models a wreck is drawn from (M6-V35); set before <see cref="Bind"/>. Null, or views drawing capsules, leaves every unit a disc.</summary>
+    public UnitViews? Units { get; set; }
 
     /// <summary>The runner whose sim is shown each frame; null shows nothing (tests call <see cref="Sync"/> directly).</summary>
     public SimRunner? Runner
@@ -113,6 +129,16 @@ public partial class CombatViews : Node3D
     // Markers added out of the local player's sight, drawn once their position is seen (BUG-0281 item 2).
     private bool[] _pending = Array.Empty<bool>();
     private int _pendingCount, _pendingCheckedTick = int.MinValue;
+    // M6-V35: per unit type its wrecks' multimesh (null: not a machine) and which of its instances are in use; per marker slot
+    // the unit's facing at its death, and the wreck instance it shows (-1: none); per player its wreck colour (linear).
+    private MultiMesh?[] _wrecks = Array.Empty<MultiMesh?>();
+    private bool[][] _wreckUsed = Array.Empty<bool[]>();
+    private int[] _wreckCount = Array.Empty<int>();
+    private float[] _deathFacing = Array.Empty<float>();
+    private int[] _wreckIndex = Array.Empty<int>();
+    private int[] _wreckType = Array.Empty<int>();
+    private Color[] _wreckShownColor = Array.Empty<Color>();
+    private Color[] _wreckColors = Array.Empty<Color>();
     private float _barScale = 1f;
 
     /// <summary>The marker pool (positions, kinds, expiry ticks).</summary>
@@ -139,8 +165,34 @@ public partial class CombatViews : Node3D
     /// <summary>The bar length drawn at the current zoom for a scale-1 unit, in meters.</summary>
     public float BarLengthNow => BarLength * _barScale;
 
-    /// <summary>What marker instance <paramref name="slot"/> shows: 0 nothing, 1 a corpse, 2 rubble.</summary>
+    /// <summary>What marker instance <paramref name="slot"/> shows: 0 nothing, 1 a corpse, 2 rubble, 3 a machine's wreck (M6-V35).</summary>
     public int MarkerShown(int slot) => _markerShown[slot];
+
+    /// <summary>The wreck instance marker <paramref name="slot"/> shows in its type's <see cref="WreckMesh"/> (M6-V35), or -1.</summary>
+    public int WreckIndex(int slot) => (uint)slot < (uint)_wreckIndex.Length ? _wreckIndex[slot] : -1;
+
+    /// <summary>The colour written to the wreck instance of marker <paramref name="slot"/> (M6-V35; headless runs keep no instance data to read back).</summary>
+    public Color WreckShownColor(int slot) => (uint)slot < (uint)_wreckShownColor.Length ? _wreckShownColor[slot] : default;
+
+    /// <summary>Wrecks of unit type <paramref name="type"/> drawn now (M6-V35), at most <see cref="WreckCapacity"/>.</summary>
+    public int WrecksShownOf(int type) => (uint)type < (uint)_wreckCount.Length ? _wreckCount[type] : 0;
+
+    /// <summary>Unit type <paramref name="type"/>'s wrecks' multimesh (M6-V35), or null when it leaves a disc.</summary>
+    public MultiMesh? WreckMesh(int type) => (uint)type < (uint)_wrecks.Length ? _wrecks[type] : null;
+
+    /// <summary>Wrecks drawn now, every type (M6-V35).</summary>
+    public int WrecksShown
+    {
+        get
+        {
+            int n = 0;
+            foreach (int c in _wreckCount) n += c;
+            return n;
+        }
+    }
+
+    /// <summary>The colour (linear) a wreck of player <paramref name="player"/> takes on its team texels (M6-V35: the player colour; the shader darkens it).</summary>
+    public Color WreckColor(int player) => (uint)player < (uint)_wreckColors.Length ? _wreckColors[player] : Colors.Black;
 
     /// <summary>Whether marker <paramref name="slot"/> is held back: added where the local player doesn't see, not drawn until it does.</summary>
     public bool MarkerPending(int slot) => _pending[slot];
@@ -222,6 +274,48 @@ public partial class CombatViews : Node3D
             _rims.SetInstanceTransform(i, hidden);
             _rubble.SetInstanceTransform(i, hidden);
         }
+        BindWrecks(data, playerRgb, markerCapacity, hidden);
+    }
+
+    // M6-V35: a wreck multimesh per machine type the unit views draw as a model, its instances hidden until used.
+    private void BindWrecks(GameData data, uint[] playerRgb, int markerCapacity, Transform3D hidden)
+    {
+        _wrecks = new MultiMesh?[data.Units.Length];
+        _wreckUsed = new bool[data.Units.Length][];
+        Array.Fill(_wreckUsed, Array.Empty<bool>());
+        _wreckCount = new int[data.Units.Length];
+        _deathFacing = new float[markerCapacity];
+        _wreckIndex = new int[markerCapacity];
+        Array.Fill(_wreckIndex, -1);
+        _wreckType = new int[markerCapacity];
+        _wreckShownColor = new Color[markerCapacity];
+        _wreckColors = new Color[playerRgb.Length];
+        for (int p = 0; p < playerRgb.Length; p++) _wreckColors[p] = UnitViews.ColorFromRgb(playerRgb[p]).SrgbToLinear();
+        if (Units?.Models is not UnitModels models) return;
+        for (int t = 0; t < data.Units.Length; t++)
+        {
+            if (models.BodyMesh(t) is not Mesh body || models.TeamMaterial(t, 0) is not ShaderMaterial team) continue;
+            ShaderMaterial mat = Fog != null ? Fog.WreckMaterial() : new ShaderMaterial { Shader = FogOfWar.WreckShader };
+            mat.SetShaderParameter("albedo_texture", team.GetShaderParameter("albedo_texture"));
+            Vector2I grid = models.AtlasOf(t)?.Grid ?? Vector2I.One;
+            mat.SetShaderParameter("atlas_grid", new Vector2(grid.X, grid.Y));
+            mat.SetShaderParameter("brightness", CorpseShade);
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = body, InstanceCount = WreckCapacity };
+            for (int i = 0; i < WreckCapacity; i++) mm.SetInstanceTransform(i, hidden);
+            mm.VisibleInstanceCount = 0;
+            AddChild(new MultiMeshInstance3D { Name = $"Wrecks{t}", Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
+            _wrecks[t] = mm;
+            _wreckUsed[t] = new bool[WreckCapacity];
+        }
+    }
+
+    // A dead unit's facing as its slot last held it (the store keeps it when the slot is freed); 0 for a building, or a slot
+    // already taken again.
+    private static float FacingAtDeath(World world, in DeathEvent death)
+    {
+        int i = death.Victim.Index;
+        UnitStore u = world.Units;
+        return !death.IsBuilding && (uint)i < (uint)u.Capacity && !u.Alive[i] ? u.Facing[i] : 0f;
     }
 
     public override void _ExitTree() => Runner = null;
@@ -240,6 +334,12 @@ public partial class CombatViews : Node3D
         if (Markers == null) return;
         ReadOnlySpan<DeathEvent> deaths = world.Deaths;
         int n = Markers.Collect(deaths, world.TickNumber, _added);
+        // M6-V35: each new marker's facing (a wreck faces as its machine did), in the order Collect added them.
+        for (int d = 0, k = 0; d < deaths.Length && k < n && k < _added.Length; d++)
+        {
+            if (deaths[d].Expired) continue;
+            _deathFacing[_added[k++]] = FacingAtDeath(world, deaths[d]);
+        }
         if (n <= _added.Length)
         {
             for (int i = 0; i < n; i++) ShowMarker(world, _added[i]);
@@ -255,7 +355,12 @@ public partial class CombatViews : Node3D
     public void AddDeaths(World world, ReadOnlySpan<DeathEvent> deaths, long tick)
     {
         for (int i = 0; i < deaths.Length; i++)
-            if (!deaths[i].Expired) ShowMarker(world, Markers.Add(deaths[i], tick));
+        {
+            if (deaths[i].Expired) continue;
+            int slot = Markers.Add(deaths[i], tick);
+            _deathFacing[slot] = FacingAtDeath(world, deaths[i]);
+            ShowMarker(world, slot);
+        }
     }
 
     /// <summary>One frame: deaths of the last tick, expired markers, and every hurt unit's bar. No allocation.</summary>
@@ -351,6 +456,8 @@ public partial class CombatViews : Node3D
             _rubble.SetInstanceTransform(slot, _markerTransform[slot]);
             _markerShown[slot] = 2;
         }
+        else if (PlaceWreck(world, slot, type, p))
+            _markerShown[slot] = 3;
         else
         {
             float r = UnitViews.DrawnRadius(_data.Units[Math.Clamp(type, 0, _data.Units.Length - 1)]); // M7-V3c: the drawn body's, the collision radius
@@ -382,9 +489,63 @@ public partial class CombatViews : Node3D
             _rims.SetInstanceTransform(slot, hidden);
         }
         else if (_markerShown[slot] == 2) _rubble.SetInstanceTransform(slot, hidden);
+        else if (_markerShown[slot] == 3) FreeWreck(slot, hidden);
         _markerShown[slot] = 0;
         _markerTransform[slot] = hidden;
         MarkerWrites++;
+    }
+
+    // M6-V35: marker `slot` of a machine type as its wreck, in a free instance of the type's pool; false (the disc) for any
+    // other type or a full pool.
+    private bool PlaceWreck(World world, int slot, int type, System.Numerics.Vector2 p)
+    {
+        if ((uint)type >= (uint)_wrecks.Length || _wrecks[type] is not MultiMesh mm || Units?.Models is not UnitModels models) return false;
+        bool[] used = _wreckUsed[type];
+        int k = Array.IndexOf(used, false);
+        if (k < 0) return false;
+        used[k] = true;
+        _wreckIndex[slot] = k;
+        _wreckType[slot] = type;
+        _wreckCount[type]++;
+        _markerTransform[slot] = WreckTransform(world.Heightmap, Units, type, _data.Units[type].Scale, models.BodyToRoot(type), p, _deathFacing[slot]);
+        mm.SetInstanceTransform(k, _markerTransform[slot]);
+        Color c = WreckColor(Markers.Owner[slot]);
+        _wreckShownColor[slot] = new Color(c.R, c.G, c.B, 1f);
+        mm.SetInstanceCustomData(k, _wreckShownColor[slot]);
+        if (mm.VisibleInstanceCount != WreckCapacity) mm.VisibleInstanceCount = WreckCapacity;
+        return true;
+    }
+
+    private void FreeWreck(int slot, Transform3D hidden)
+    {
+        int k = _wreckIndex[slot];
+        int type = _wreckType[slot]; // the marker's own type may already be the next death's (the ring replaced it)
+        _wreckIndex[slot] = -1;
+        if (k < 0 || (uint)type >= (uint)_wrecks.Length || _wrecks[type] is not MultiMesh mm) return;
+        mm.SetInstanceTransform(k, hidden);
+        _wreckUsed[type][k] = false;
+        if (--_wreckCount[type] == 0) mm.VisibleInstanceCount = 0;
+    }
+
+    /// <summary>
+    /// Where a wreck of machine type <paramref name="type"/> (data scale <paramref name="scale"/>, its body mesh at
+    /// <paramref name="bodyToRoot"/> in its model) is drawn (M6-V35): at sim point <paramref name="p"/>, turned to
+    /// <paramref name="facing"/>, on the plane a live machine there would stand on (<see cref="UnitViews.RulePlane"/>), tipped
+    /// <see cref="WreckTipDegrees"/> about the left edge of its contact rectangle (<see cref="UnitViews.TiltFootprint"/>) so its
+    /// right side rises. A pure function of the death; allocation-free.
+    /// </summary>
+    public static Transform3D WreckTransform(Heightmap map, UnitViews units, int type, float scale, Transform3D bodyToRoot, System.Numerics.Vector2 p, float facing)
+    {
+        var ground = new Vector3(p.X, TerrainHeight.At(map, p.X, p.Y), p.Y);
+        var yaw = new Basis(Vector3.Up, UnitViews.Yaw(facing));
+        Vector3 plane = units.RulePlane(map, ground, yaw, type);
+        Basis tilt = plane.X == 0f && plane.Y == 0f ? Basis.Identity : UnitViews.TiltBasis(plane.X, plane.Y);
+        float edge = units.TiltFootprint(type).X;
+        var pivot = new Vector3(edge, 0f, 0f);
+        var tip = new Transform3D(new Basis(Vector3.Back, Mathf.DegToRad(WreckTipDegrees)), Vector3.Zero);
+        Transform3D tipped = new Transform3D(Basis.Identity, pivot) * tip * new Transform3D(Basis.Identity, -pivot);
+        var placed = new Transform3D(yaw * tilt, ground + new Vector3(0f, plane.Z, 0f));
+        return placed * tipped * new Transform3D(Basis.Identity.Scaled(new Vector3(scale, scale, scale)), Vector3.Zero) * bodyToRoot;
     }
 
     private MultiMesh Multi(string name, Mesh mesh, int count, bool colors)

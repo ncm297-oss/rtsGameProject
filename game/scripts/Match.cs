@@ -234,6 +234,7 @@ public partial class Match : Node3D
         combat.Fog = fog;
         combat.MaxHp = units.MaxHp; // one max-hp fill a frame for the bars and the hit flash (BUG-0490)
         combat.OverlayLines = units.OverlayLines; // M6-VH8: over a model's head, not its capsule's top
+        combat.Units = units; // M6-V35: a dead machine leaves a wreck of its own model
         combat.Bind(data, sim.World.Units.Capacity, playerRgb);
         combat.Runner = _runner;
         combat.Camera = camera;
@@ -242,6 +243,7 @@ public partial class Match : Node3D
         shots.BuildingShotHeights = buildings.ShotHeights; // M6-V28: a tower drawn as a model shoots from the drawn tower
         shots.Runner = _runner;
         shots.Fog = fog;
+        shots.Units = units; // M6-V35: a Catapult's stone leaves from its bucket
 
         Sfx.SetMuted(options.Mute);
         var selection = GetNode<SelectionController>("SelectionController");

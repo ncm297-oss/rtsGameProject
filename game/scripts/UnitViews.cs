@@ -55,6 +55,14 @@ namespace Rts.Game;
 /// M6-VH11 (BUG-1956, BUG-1957): the footprint is the model's contact rectangle (<see cref="UnitModels.Contacts"/>, its wheels'
 /// bottoms), a crest's error is shared and the overhang kept clear (<see cref="GroundPlane(Heightmap, Vector3, Basis, Vector4, ReadOnlySpan{Vector3}, float)"/>),
 /// and the drawn tilt eases toward that plane in game time (<see cref="EaseTilt"/>), exact on a unit's first shown frame.
+/// Moving parts (M6-V35): a rigid model whose file has a swing (<see cref="UnitModels.Parts"/>: the Catapult's arm) turns it
+/// about its pivot by <see cref="SwingShare"/> of its full turn, a function of the sim's swing alone (<c>WindupTicks</c>,
+/// <c>CooldownTicks</c>, the tick and the frame's place between ticks): forward to the stop beam over the windup, back to rest
+/// over the cooldown. So it follows the game speed, stands still while paused, and shows the same pose for the same tick live,
+/// after a load and in a replay. The stone lying in the bucket (the file's shot node) is hidden from the release until the arm
+/// is back at rest; <see cref="ShotStart"/> is where the drawn shot starts (<see cref="ProjectileViews"/>). A swing given up
+/// before its release (a target lost mid-windup, a Stop) leaves the sim's cooldown counting as after a shot; the view notes
+/// such a swing on the tick it sees it (<see cref="SimRunner.Ticked"/> and each sync) and keeps that arm at rest.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -101,8 +109,26 @@ public partial class UnitViews : Node3D
     /// </summary>
     public static bool UseModels { get; set; } = Array.IndexOf(OS.GetCmdlineUserArgs(), PlaceholderArtFlag) < 0;
 
-    /// <summary>The runner whose sim is shown each frame; null shows nothing (tests call <see cref="Sync"/> directly).</summary>
-    public SimRunner? Runner { get; set; }
+    private SimRunner? _runner;
+
+    /// <summary>
+    /// The runner whose sim is shown each frame; null shows nothing (tests call <see cref="Sync"/> directly). M6-V35: its every
+    /// tick is read for swings given up before their release (<see cref="NoteGivenUpSwings"/>), so no tick of a fast frame is missed.
+    /// </summary>
+    public SimRunner? Runner
+    {
+        get => _runner;
+        set
+        {
+            if (_runner != null) _runner.Ticked -= OnTicked;
+            _runner = value;
+            if (_runner != null) _runner.Ticked += OnTicked;
+        }
+    }
+
+    public override void _ExitTree() => Runner = null;
+
+    private void OnTicked(Simulation sim) => NoteGivenUpSwings(sim.World);
 
     /// <summary>The fog whose hide rule applies (M4-V4); null shows every live unit.</summary>
     public FogOfWar? Fog { get; set; }
@@ -168,6 +194,17 @@ public partial class UnitViews : Node3D
     private bool[] _tiltSettled = Array.Empty<bool>();
     // The game time (s) of the last Sync, what the next one eases tilts over from; NaN before the first.
     private double _tiltClock = double.NaN;
+    // M6-V35: per type its moving parts (null: none); per slot its swing and shot nodes, its other meshes (the team material
+    // and the flash go on them too), the share of the swing drawn (-1: not drawn yet), whether the shot is hidden, and the
+    // swing its unit gave up before the release (the unit's generation, 0: none, and that swing's first tick).
+    private UnitModels.Parts?[] _partsOf = Array.Empty<UnitModels.Parts?>();
+    private Node3D?[] _swing = Array.Empty<Node3D?>();
+    private Node3D?[] _shotNode = Array.Empty<Node3D?>();
+    private MeshInstance3D[][] _partMeshes = Array.Empty<MeshInstance3D[]>();
+    private float[] _shownSwing = Array.Empty<float>();
+    private bool[] _shotHidden = Array.Empty<bool>();
+    private int[] _givenUpGen = Array.Empty<int>();
+    private int[] _givenUpStart = Array.Empty<int>();
 
     /// <summary>The models of the last <see cref="Bind"/>, or null when <see cref="UseModels"/> was off.</summary>
     public UnitModels? Models => _models;
@@ -315,6 +352,16 @@ public partial class UnitViews : Node3D
         _tiltFacing = new float[unitCapacity];
         _tiltSettled = new bool[unitCapacity];
         _tiltClock = double.NaN;
+        _partsOf = new UnitModels.Parts?[data.Units.Length];
+        for (int t = 0; t < _partsOf.Length && _models != null; t++) _partsOf[t] = _models.PartsOf(t);
+        _swing = new Node3D?[unitCapacity];
+        _shotNode = new Node3D?[unitCapacity];
+        _partMeshes = new MeshInstance3D[unitCapacity][];
+        Array.Fill(_partMeshes, Array.Empty<MeshInstance3D>());
+        _shownSwing = new float[unitCapacity];
+        _shotHidden = new bool[unitCapacity];
+        _givenUpGen = new int[unitCapacity];
+        _givenUpStart = new int[unitCapacity];
         _tilts = new bool[data.Units.Length];
         _footprint = new Vector4[data.Units.Length];
         _overhang = new Vector3[data.Units.Length][];
@@ -541,6 +588,8 @@ public partial class UnitViews : Node3D
                 // M6-V20: the model's team surface in the owner's colour (the faction's without per-player colours).
                 int colour = _playerMats.Length > 0 ? owner : _factionColour[type];
                 model.SetSurfaceOverrideMaterial(_models!.TeamSurface(type), _models.TeamMaterial(type, colour));
+                // M6-V35: a moving part's mesh is drawn with the same material (one surface, the same atlas).
+                foreach (MeshInstance3D part in _partMeshes[i]) part.SetSurfaceOverrideMaterial(0, _models.TeamMaterial(type, colour));
                 _viewOwner[i] = owner;
             }
             else if (_viewOwner[i] != owner && _playerMats.Length > 0)
@@ -560,6 +609,8 @@ public partial class UnitViews : Node3D
             view.Transform = new Transform3D(yaw, ground + new Vector3(0f, _halfHeight[type], 0f));
             // M6-V34 (BUG-1955): a rigid model lies on the ground under its footprint; its node (bars, ring, pick) stays level.
             if (_tilts[type] && _model[i] is Node3D rigid) Tilt(i, type, rigid, world.Heightmap, ground, facing, yaw, u.Generation[i], tiltTime);
+            // M6-V35: the swing (the Catapult's arm) where the sim's swing is.
+            if (_swing[i] is Node3D swing) PoseSwing(world, i, type, swing, alpha);
 
             UnitState tint = TintStateFor(u.State[i]);
             bool lit = Flash.IsLit(i);
@@ -568,7 +619,11 @@ public partial class UnitViews : Node3D
                 // On a model the overlay goes on its mesh (the slot's own node draws nothing then), and only the hit flash:
                 // a worker's state tint over the whole figure hid its outfit and team colour (M6-VH7, BUG-1320). Its
                 // clip and cargo marker say what it is doing. A capsule keeps its tint.
-                if (model != null) model.MaterialOverlay = lit ? _flashMat : null;
+                if (model != null)
+                {
+                    model.MaterialOverlay = lit ? _flashMat : null;
+                    foreach (MeshInstance3D part in _partMeshes[i]) part.MaterialOverlay = lit ? _flashMat : null;
+                }
                 else view.MaterialOverlay = lit ? _flashMat : _tints[(int)tint];
                 _shownTint[i] = tint;
                 _shownLit[i] = lit;
@@ -739,7 +794,14 @@ public partial class UnitViews : Node3D
             _model[slot] = null;
             _modelMesh[slot] = null;
             _anim[slot] = null;
+            _swing[slot] = null;
+            _shotNode[slot] = null;
+            _partMeshes[slot] = Array.Empty<MeshInstance3D>();
         }
+        // M6-V35: a slot's next unit starts with its swing at rest and its shot in the bucket (drawn on its first sync).
+        _shownSwing[slot] = -1f;
+        _shotHidden[slot] = false;
+        if (_shotNode[slot] is Node3D shotShown) shotShown.Visible = true;
         view.MaterialOverride = null;
         view.MaterialOverlay = null;
         if (!model)
@@ -760,6 +822,15 @@ public partial class UnitViews : Node3D
             _anim[slot] = anim;
             _crowd.Reset(slot);
             ModelNodeCount++;
+            // M6-V35: its moving parts' nodes (found once per instance).
+            if (_partsOf[type] is UnitModels.Parts parts)
+            {
+                _swing[slot] = parts.Swing != null ? root.GetNode<Node3D>(parts.Swing) : null;
+                _shotNode[slot] = parts.Shot != null ? root.GetNode<Node3D>(parts.Shot) : null;
+                var meshes = new MeshInstance3D[parts.Meshes.Length];
+                for (int k = 0; k < meshes.Length; k++) meshes[k] = root.GetNode<MeshInstance3D>(parts.Meshes[k]);
+                _partMeshes[slot] = meshes;
+            }
         }
         // The slot's node sits at the capsule's centre (the cargo marker's frame); the model's feet go to the ground. A data
         // scale other than 1 scales the model uniformly (M6-V20; since M7-V5 the Teblor figures, 1.5: the file holds the
@@ -1022,7 +1093,7 @@ public partial class UnitViews : Node3D
         _tiltFacing[slot] = facing;
         _tiltFor[slot] = generation;
         Vector3 up = _shownUp[slot];
-        Vector3 shown = snap ? SnapTilt(plane, yaw, out up) : EaseTilt(_shownTilt[slot], ref up, plane, yaw, turned, time);
+        Vector3 shown = snap ? SnapTilt(plane, yaw, out up) : EaseTiltClear(map, ground, yaw, _shownTilt[slot], ref up, plane, turned, time, _footprint[type], _overhang[type]);
         _tiltSettled[slot] = shown == plane;
         _shownUp[slot] = up;
         if (shown == _shownTilt[slot]) return;
@@ -1057,6 +1128,35 @@ public partial class UnitViews : Node3D
         up = up.Slerp(target, f).Normalized();
         Vector3 local = yaw.Transposed() * up;
         return new Vector3(-local.X / local.Y, -local.Z / local.Y, shown.Z + (plane.Z - shown.Z) * f);
+    }
+
+    /// <summary>
+    /// <see cref="EaseTilt"/> lifted clear of the ground (M6-V35, BUG-1981): while the drawn tilt is still on its way to the rule's
+    /// <paramref name="plane"/>, its lift is raised (never lowered) so that no corner of the contact rectangle
+    /// <paramref name="footprint"/> and no <paramref name="overhang"/> point is under the ground as reached from the centre
+    /// (<see cref="ClearLift"/>); on the plane it is the plane. Only the lift changes, so the tilt's turn a frame is EaseTilt's.
+    /// What <see cref="Sync"/> draws for a rigid model; allocation-free.
+    /// </summary>
+    public static Vector3 EaseTiltClear(Heightmap map, Vector3 ground, Basis yaw, Vector3 shown, ref Vector3 up, Vector3 plane, bool turned, float time, Vector4 footprint, ReadOnlySpan<Vector3> overhang)
+    {
+        Vector3 eased = EaseTilt(shown, ref up, plane, yaw, turned, time);
+        if (eased == plane) return eased;
+        return new Vector3(eased.X, eased.Y, MathF.Max(eased.Z, ClearLift(map, ground, yaw, eased, footprint, overhang)));
+    }
+
+    /// <summary>
+    /// The least lift (m over <paramref name="ground"/>) at which a model tilted by <paramref name="tilt"/>'s slopes keeps the
+    /// four corners of <paramref name="footprint"/> and every <paramref name="overhang"/> point (each at its own height over the
+    /// plane) out of the ground as reached from its centre (M6-V35, BUG-1981). Allocation-free.
+    /// </summary>
+    public static float ClearLift(Heightmap map, Vector3 ground, Basis yaw, Vector3 tilt, Vector4 footprint, ReadOnlySpan<Vector3> overhang)
+    {
+        float b = tilt.X, c = tilt.Y, x0 = footprint.X, x1 = footprint.Y, z0 = footprint.Z, z1 = footprint.W;
+        float need = MathF.Max(MathF.Max(CornerRise(map, ground, yaw, x0, z0) - b * x0 - c * z0, CornerRise(map, ground, yaw, x1, z0) - b * x1 - c * z0),
+            MathF.Max(CornerRise(map, ground, yaw, x0, z1) - b * x0 - c * z1, CornerRise(map, ground, yaw, x1, z1) - b * x1 - c * z1));
+        for (int k = 0; k < overhang.Length; k++)
+            need = MathF.Max(need, CornerRise(map, ground, yaw, overhang[k].X, overhang[k].Z) - b * overhang[k].X - c * overhang[k].Z - overhang[k].Y);
+        return need;
     }
 
     /// <summary>The tilt shown at once (M6-VH11): <paramref name="plane"/> itself, with its up in the world for a model turned by <paramref name="yaw"/>.</summary>
@@ -1157,6 +1257,149 @@ public partial class UnitViews : Node3D
         float toShot = (windup > 0 ? windup - a : Math.Max(cooldown, 1) + attack.WindupTicks - a) * tick;
         float t = releaseAt - toShot;
         return t <= 0f ? 0f : Math.Min(t, length - CastEndMargin);
+    }
+
+    /// <summary>
+    /// How long before its cooldown ends a swing is back at rest, at most (M6-V35), in seconds of game time: the arm is winched
+    /// back over the cooldown and stands at rest a moment before the next windup (a quarter of the time between the release
+    /// and the cooldown's end when that is shorter).
+    /// </summary>
+    public const float SwingRestLeadSeconds = 0.5f;
+
+    /// <summary>
+    /// How many ticks after the release a swing takes to come back to rest (M6-V35, <see cref="SwingShare"/>): the time from the
+    /// release to the cooldown's end (<paramref name="cooldownTicks"/> less <paramref name="windupTicks"/>, the data's), less
+    /// <see cref="SwingRestLeadSeconds"/> or a quarter of it, whichever is less; at least one tick.
+    /// </summary>
+    public static float SwingReturnTicks(int windupTicks, int cooldownTicks)
+    {
+        int back = cooldownTicks - windupTicks;
+        float lead = Math.Min(SwingRestLeadSeconds * SimConstants.TicksPerSecond, back / 4f);
+        return Math.Max(1f, back - lead);
+    }
+
+    /// <summary>
+    /// How far along its swing slot <paramref name="slot"/>'s machine is (M6-V35): 0 at rest, 1 at the end of its swing (the
+    /// Catapult's arm against the stop beam), a function of the sim's swing and the frame's place between ticks alone. Over the
+    /// windup the arm swings forward, accelerating (the share of the windup gone, squared), and reaches 1 on the release tick;
+    /// from the release (<c>WindupTicks</c> 0, the cooldown <c>CooldownTicks - WindupTicks</c> of the data's) it comes back over
+    /// <see cref="SwingReturnTicks"/>, easing in and out, and stands at rest after. <paramref name="released"/> is true while it
+    /// comes back (the stone is out of the bucket). With no swing in hand (never attacked, the cooldown over) 0. Reads the unit
+    /// store and the data only; allocation-free. A swing given up before its release is not told apart here (the cooldown counts
+    /// the same): <see cref="Sync"/> keeps such an arm at rest.
+    /// </summary>
+    public static float SwingShare(World world, int slot, float alpha, out bool released)
+    {
+        released = false;
+        UnitStore u = world.Units;
+        AttackDef attack = world.Data.Units[u.TypeId[slot]].Attack;
+        float a = Math.Clamp(float.IsNaN(alpha) ? 1f : alpha, 0f, 1f);
+        int windup = u.WindupTicks[slot], cooldown = u.CooldownTicks[slot];
+        if (windup > 0)
+        {
+            float p = attack.WindupTicks > 0 ? Math.Clamp((attack.WindupTicks - windup + a) / attack.WindupTicks, 0f, 1f) : 1f;
+            return p * p;
+        }
+        if (cooldown <= 0) return 0f;
+        // Ticks since the release (a cooldown counts down from the data's at the swing's first tick, the windup after it).
+        float since = attack.CooldownTicks - attack.WindupTicks - cooldown + a;
+        float span = SwingReturnTicks(attack.WindupTicks, attack.CooldownTicks);
+        if (since < 0f || since >= span) return 0f;
+        released = true;
+        float r = since / span;
+        return 1f - r * r * (3f - 2f * r);
+    }
+
+    /// <summary>
+    /// Notes every machine with a swing whose unit gave its swing up before the release this tick or since (M6-V35): its windup
+    /// is 0 with less of the cooldown gone than a windup, which no release leaves. Run on every tick the runner runs
+    /// (<see cref="Runner"/>) and for each shown swing in <see cref="Sync"/>; allocation-free.
+    /// </summary>
+    public void NoteGivenUpSwings(World world)
+    {
+        UnitStore u = world.Units;
+        int n = Math.Min(u.Capacity, _swing.Length);
+        for (int i = 0; i < n; i++)
+            if (_swing[i] != null && u.Alive[i]) NoteGivenUp(world, i);
+    }
+
+    private void NoteGivenUp(World world, int i)
+    {
+        UnitStore u = world.Units;
+        AttackDef attack = world.Data.Units[u.TypeId[i]].Attack;
+        int cooldown = u.CooldownTicks[i];
+        if (u.WindupTicks[i] != 0 || cooldown <= 0 || attack.CooldownTicks - cooldown >= attack.WindupTicks) return;
+        _givenUpGen[i] = u.Generation[i];
+        _givenUpStart[i] = world.TickNumber - (attack.CooldownTicks - cooldown);
+    }
+
+    /// <summary>True when slot <paramref name="slot"/>'s unit is in the cooldown of a swing it gave up before the release (M6-V35), as noted on the tick it was seen.</summary>
+    public bool SwingGivenUp(World world, int slot)
+    {
+        UnitStore u = world.Units;
+        if ((uint)slot >= (uint)_givenUpGen.Length || _givenUpGen[slot] != u.Generation[slot] || u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return false;
+        AttackDef attack = world.Data.Units[u.TypeId[slot]].Attack;
+        return _givenUpStart[slot] == world.TickNumber - (attack.CooldownTicks - u.CooldownTicks[slot]);
+    }
+
+    // Turns slot `slot`'s swing to where the sim's swing is (SwingShare; at rest for a swing given up) and hides its shot while
+    // it is out of the bucket. Writes only what changed, so a machine at rest writes nothing.
+    private void PoseSwing(World world, int slot, int type, Node3D swing, float alpha)
+    {
+        NoteGivenUp(world, slot);
+        float share = SwingShare(world, slot, alpha, out bool released);
+        if (share != 0f && SwingGivenUp(world, slot))
+        {
+            share = 0f;
+            released = false;
+        }
+        if (share != _shownSwing[slot])
+        {
+            swing.Transform = _partsOf[type]!.SwingPose(share);
+            _shownSwing[slot] = share;
+        }
+        if (released != _shotHidden[slot])
+        {
+            _shotHidden[slot] = released;
+            if (_shotNode[slot] is Node3D shot) shot.Visible = !released;
+        }
+    }
+
+    /// <summary>The share of its swing slot <paramref name="slot"/>'s machine is drawn at (M6-V35; 0 at rest, 1 at the stop beam), or -1 without a swing or before it was drawn.</summary>
+    public float ShownSwing(int slot) => (uint)slot < (uint)_swing.Length && _swing[slot] != null ? _shownSwing[slot] : -1f;
+
+    /// <summary>The angle slot <paramref name="slot"/>'s swing is drawn at, degrees from rest (M6-V35; signed as the file's full turn), or NaN without one.</summary>
+    public float ShownSwingDegrees(int slot)
+    {
+        if ((uint)slot >= (uint)_swing.Length || _swing[slot] == null) return float.NaN;
+        return Mathf.RadToDeg(_partsOf[_viewType[slot]]!.SwingRadians) * Math.Max(0f, _shownSwing[slot]);
+    }
+
+    /// <summary>Whether the stone lying in slot <paramref name="slot"/>'s bucket is hidden (M6-V35: its shot is out).</summary>
+    public bool ShotHidden(int slot) => (uint)slot < (uint)_shotHidden.Length && _shotHidden[slot];
+
+    /// <summary>Slot <paramref name="slot"/>'s swing node (M6-V35: the Catapult's arm), or null.</summary>
+    public Node3D? SwingNodeOf(int slot) => (uint)slot < (uint)_swing.Length ? _swing[slot] : null;
+
+    /// <summary>Slot <paramref name="slot"/>'s shot node (M6-V35: the stone lying in the bucket), or null.</summary>
+    public Node3D? ShotNodeOf(int slot) => (uint)slot < (uint)_shotNode.Length ? _shotNode[slot] : null;
+
+    /// <summary>Slot <paramref name="slot"/>'s moving parts' meshes (M6-V35; empty without).</summary>
+    public MeshInstance3D[] PartMeshesOf(int slot) => (uint)slot < (uint)_partMeshes.Length ? _partMeshes[slot] : Array.Empty<MeshInstance3D>();
+
+    /// <summary>
+    /// Where a shot fired by <paramref name="attacker"/> starts as drawn (M6-V35): the stone lying in its bucket with its swing
+    /// at the stop beam, in the world, from its model as last drawn (its place, facing, tilt and scale). False when the shooter
+    /// is dead or not shown (fog), or its type has no shot part; the shot is then drawn from its usual start. Allocation-free.
+    /// </summary>
+    public bool ShotStart(World world, EntityHandle attacker, out Vector3 point)
+    {
+        point = default;
+        int slot = attacker.Index;
+        if (!world.Units.IsAlive(attacker) || (uint)slot >= (uint)_shown.Length || !_shown[slot] || _shotNode[slot] == null) return false;
+        if (_model[slot] is not Node3D model || _partsOf[_viewType[slot]] is not UnitModels.Parts parts) return false;
+        point = model.GlobalTransform * parts.ShotInModel(1f);
+        return true;
     }
 
     /// <summary>Seconds of clip between neighbouring slots' start phases (M6-V20), so a crowd doesn't move in step; the cast clip has none (BUG-1530).</summary>

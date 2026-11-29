@@ -29,14 +29,18 @@ public partial class FogOfWar : Node
     /// <summary>The fog shaders (text resources; no import step).</summary>
     public const string TerrainShaderPath = "res://shaders/terrain_fog.gdshader",
         PropShaderPath = "res://shaders/prop_fog.gdshader",
-        MarkerShaderPath = "res://shaders/marker_fog.gdshader";
+        MarkerShaderPath = "res://shaders/marker_fog.gdshader",
+        WreckShaderPath = "res://shaders/wreck.gdshader";
 
     // BUG-1350 (BUG-1093's family): held for the process, not per match. Per instance, each quit left the shaders' wrappers
     // to the collector while the old materials released them over the next two or three collections, so the next match's
     // GD.Load found the cached shader still alive behind a dying wrapper and could swap its GC handle while the finalizer
     // thread freed it ("Handle is not initialized"). Held statically, the wrappers are never finalized and a match start
     // never calls GD.Load for them.
-    private static Shader? _terrainShader, _propShader, _markerShader;
+    private static Shader? _terrainShader, _propShader, _markerShader, _wreckShader;
+
+    /// <summary>The wreck shader (M6-V35, <see cref="CombatViews"/>), loaded once per process (BUG-1350's rule).</summary>
+    public static Shader WreckShader => _wreckShader ??= GD.Load<Shader>(WreckShaderPath);
     private Vector2 _worldSize;
     // The tick whose amounts SeenResources holds (M6-V8): amounts move only on a tick, so one pass per tick.
     private int _amountTick = -1;
@@ -144,6 +148,9 @@ public partial class FogOfWar : Node
 
     /// <summary>An unshaded marker's material coloured by its instance colour (corpses), under the fog by the cell under each instance.</summary>
     public ShaderMaterial MarkerMaterial() => Material(_markerShader ??= GD.Load<Shader>(MarkerShaderPath));
+
+    /// <summary>A machine wreck's material (M6-V35, <c>wreck.gdshader</c>), under the fog by the cell under each instance as a corpse marker is.</summary>
+    public ShaderMaterial WreckMaterial() => Material(WreckShader);
 
     private ShaderMaterial Material(Shader shader)
     {

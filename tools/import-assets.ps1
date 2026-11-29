@@ -10,7 +10,8 @@
 # kit's part and triangle counts.
 # M6-V33: and every rigid unit model in the manifest's "rigidModels" (a siege machine made wholly from kit parts:
 # tools/art/build_building.py --unit), imported like a building model (no animations, its atlas extracted beside it); the
-# summary prints its size in meters as kitted (a unit is never fitted).
+# summary prints its size in meters as kitted (a unit is never fitted). M6-V35: and its moving parts (an entry's
+# "movingParts": the Catapult's arm and the stone in its bucket, nodes of their own in the same file).
 #
 # Usage: powershell -File tools/import-assets.ps1 [-SourceRoot <dir>] [-Blender <blender.exe>] [-Only <model, building or rigid model id>|library] [-NoGodot] [-CheckOnly]
 #   Blender: -Blender, else $env:BLENDER (process, then user), else C:\Program Files\Blender Foundation\Blender 5.2\blender.exe.
@@ -283,6 +284,8 @@ foreach ($r in @($results) + @($buildingResults)) {
         # M6-V33: a rigid unit model: its kit's triangles through the hidden faces, its size in meters as kitted (width x
         # depth x height; drawn at the data scale, never fitted).
         Write-Host ("{0}: {1} triangles (kit {2} parts, {3} triangles; {4} after the hidden faces), {5} x {6} x {7} m as kitted, materials [{8}]" -f $r.id, $r.triangles, $r.kitParts, $r.kitTriangles, $r.afterHiddenFaces, $r.size[0], $r.size[1], $r.size[2], ($r.materials -join ' '))
+        # M6-V35: the moving parts' nodes (a swing, the shot it carries) and their triangles, in the total above.
+        if ($r.parts) { Write-Host ("    moving parts: " + (($r.parts.PSObject.Properties | ForEach-Object { "$($_.Name) ($($_.Value) triangles)" }) -join ', ')) }
     } elseif ($r.sourceTriangles) {
         # M6-V26: a building: its triangles from the source's through the hidden faces and the decimation, its size as
         # built (width x depth x height in the pack's units; the view fits it to the footprint).

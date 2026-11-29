@@ -184,8 +184,15 @@ public partial class RigidModelTest : Node
             if (!models.Has(t)) continue;
             Node3D root = models.Instantiate(t, out MeshInstance3D mesh);
             AddChild(root);
+            // M6-V35: every mesh of the model at rest (the Catapult's arm and the stone in its bucket are nodes of their own).
             Aabb box = Bounds(mesh, root);
             int tris = Triangles(mesh.Mesh);
+            foreach (Node n in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (n == mesh) continue;
+                box = box.Merge(Bounds((MeshInstance3D)n, root));
+                tris += Triangles(((MeshInstance3D)n).Mesh);
+            }
             // M6-V34: a machine is longer (z, front to back) than wide: 2.0-2.8 m long, at most 1.8 m wide and 2.2 m tall at
             // scale 1, and within its manifest entry's maxTriangles (was: the longest side 1.5-2.3 m, 1.0-2.5 m tall).
             float length = box.Size.Z, width = box.Size.X, height = box.Size.Y;
@@ -360,21 +367,26 @@ public partial class RigidModelTest : Node
     // front, -1 at its back. A role name, not a unit id: each machine is checked by whichever of them its atlas holds.
     private static readonly (string Role, float Sign)[] FacingMarks = { ("bucket", -1f), ("head", 1f) };
 
-    // The mean of the mesh's vertices on the atlas tile named `role` (the kit's role), relative to the model's origin, along `dir`; NaN without it.
-    private float RoleAlong(Node3D model, MeshInstance3D mesh, int type, Vector3 dir, string role)
+    // The mean of the model's vertices on the atlas tile named `role` (the kit's role), relative to the model's origin, along
+    // `dir`; NaN without it. M6-V35: every mesh of the model (the Catapult's bucket is on its arm's node).
+    private float RoleAlong(Node3D model, MeshInstance3D body, int type, Vector3 dir, string role)
     {
         UnitModels.Atlas? atlas = _units.Models!.AtlasOf(type);
         if (atlas == null) return float.NaN;
-        Godot.Collections.Array arrays = mesh.Mesh.SurfaceGetArrays(0);
-        Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        Vector2[] uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
         Vector3 sum = Vector3.Zero;
         int n = 0;
-        for (int i = 0; i < verts.Length && i < uvs.Length; i++)
+        foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
-            if (atlas.TileAt(uvs[i]) != role) continue;
-            sum += mesh.GlobalTransform * verts[i];
-            n++;
+            var mesh = (MeshInstance3D)node;
+            Godot.Collections.Array arrays = mesh.Mesh.SurfaceGetArrays(0);
+            Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            Vector2[] uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            for (int i = 0; i < verts.Length && i < uvs.Length; i++)
+            {
+                if (atlas.TileAt(uvs[i]) != role) continue;
+                sum += mesh.GlobalTransform * verts[i];
+                n++;
+            }
         }
         if (n == 0) return float.NaN;
         Vector3 d = sum / n - model.GlobalPosition;

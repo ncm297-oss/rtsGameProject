@@ -215,7 +215,9 @@ public partial class ProjectileViewTest : Node
         {
             int i = _views.DrawnSlot(k);
             if (!s.Alive[i]) { if (bad++ < 3) Check(false, $"{at}: drawn shot {k} is dead slot {i}"); continue; }
-            Vector3 o = _views.DrawnAt(k);
+            // M6-V35: a Catapult's stone is drawn from its bucket and joins its usual arc by half its flight (the start gap
+            // ProjectileViews adds); the rows below pin the usual path, so the gap comes off first.
+            Vector3 o = _views.DrawnAt(k) - _views.DrawnStartGap(k);
             var xz = new System.Numerics.Vector2(o.X, o.Z);
             System.Numerics.Vector2 p = s.Position[i], q = s.PrevPosition[i];
             float step = System.Numerics.Vector2.Distance(p, q);

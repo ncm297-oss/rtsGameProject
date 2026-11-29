@@ -30,6 +30,12 @@ namespace Rts.Game;
 /// <see cref="AnimationPlayer"/> (the humanoid clips' tracks resolve to nothing on it, and Godot warned of every one each
 /// frame), and its overlays sit over the drawn mesh's top (<see cref="MeshTop"/>) instead of a bone. The rule is the file's
 /// content, never a unit id.
+/// Moving parts (M6-V35): a rigid model's file may carry, in its body node's extras (<see cref="PartsKey"/>), moving parts that
+/// are mesh nodes of their own under the body (tools/art/build_building.py <c>movingParts</c>): one <c>swing</c> (the Catapult's
+/// throwing arm with its bucket, turned by the view about its node's origin, its pivot, from rest to <see cref="SwingDegrees"/>)
+/// and one <c>shot</c> riding it (the stone lying in the bucket, which the view hides while its shot is in the air and where the
+/// drawn shot starts). Every mesh of the file takes the type's team material. The bounds, top, contact rectangle and overhang
+/// are read from every mesh at rest, so a model split into parts measures as it did in one piece.
 /// </remarks>
 public sealed class UnitModels
 {
@@ -80,6 +86,10 @@ public sealed class UnitModels
     // M6-VH11 (BUG-1957): per rigid type the ground plan of its contact points (its wheels' bottoms), scale 1.
     private readonly Vector4[] _contacts;
     private readonly Vector3[][] _overhang;
+    // M6-V35: per type its moving parts (null: none) and its body mesh (what its wreck draws) with its place in the model.
+    private readonly Parts?[] _parts;
+    private readonly Mesh?[] _bodyMesh;
+    private readonly Transform3D[] _bodyToRoot;
 
     /// <summary>Types with a model.</summary>
     public int ModelTypes { get; }
@@ -105,6 +115,9 @@ public sealed class UnitModels
         _contacts = new Vector4[n];
         _overhang = new Vector3[n][];
         Array.Fill(_overhang, Array.Empty<Vector3>());
+        _parts = new Parts?[n];
+        _bodyMesh = new Mesh?[n];
+        _bodyToRoot = new Transform3D[n];
         Shader shader = _teamShader ??= GD.Load<Shader>(TeamShaderPath);
         var missing = new List<string>();
         for (int t = 0; t < n; t++)
@@ -113,8 +126,11 @@ public sealed class UnitModels
             _oneShot[t] = new float[ClipNames.Length];
             string path = PathFor(data.Units[t].Model);
             PackedScene? scene = Load(path, missing);
-            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang)) continue;
+            if (scene == null || !FindTeam(scene, path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, _oneShot[t], out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang, out Parts? parts, out Mesh? bodyMesh, out Transform3D bodyToRoot)) continue;
             _scenes[t] = scene;
+            _parts[t] = parts;
+            _bodyMesh[t] = bodyMesh;
+            _bodyToRoot[t] = bodyToRoot;
             _rigid[t] = rigid;
             _meshBounds[t] = meshBounds;
             _contacts[t] = contacts;
@@ -241,6 +257,60 @@ public sealed class UnitModels
     /// array; don't write it.
     /// </summary>
     public Vector3[] Overhang(int type) => IsRigid(type) ? _overhang[type] : Array.Empty<Vector3>();
+
+    /// <summary>The name of the glTF extras key that holds a rigid model's moving parts (M6-V35, tools/art/build_building.py).</summary>
+    public const string PartsKey = "parts";
+
+    /// <summary>
+    /// A rigid model's moving parts (M6-V35), read from its file: the swing node (its path from the model's root, its rest
+    /// transform under its parent, the parent's transform in the model's frame, the axis it turns about in its parent's frame
+    /// and its full turn in radians), the shot node riding it (its path and its origin in the swing's frame), and every mesh
+    /// of the model but the body (each takes the team material and the hit flash).
+    /// </summary>
+    public sealed class Parts
+    {
+        /// <summary>The swing node's path from the model's root, or null when the file has none.</summary>
+        public NodePath? Swing { get; init; }
+
+        /// <summary>The swing node's transform under its parent at rest (its origin is the pivot).</summary>
+        public Transform3D SwingRest { get; init; }
+
+        /// <summary>The swing's parent's transform in the model's frame (scale 1).</summary>
+        public Transform3D SwingParentToModel { get; init; }
+
+        /// <summary>The axis the swing turns about, in its parent's frame (unit length).</summary>
+        public Vector3 SwingAxis { get; init; }
+
+        /// <summary>The swing's full turn from rest, radians (negative: toward the model's front, -Z, about +X).</summary>
+        public float SwingRadians { get; init; }
+
+        /// <summary>The shot node's path from the model's root (the stone lying in the bucket), or null.</summary>
+        public NodePath? Shot { get; init; }
+
+        /// <summary>The shot node's origin in the swing node's frame.</summary>
+        public Vector3 ShotOrigin { get; init; }
+
+        /// <summary>Every mesh node of the model but the body's, by path from the model's root.</summary>
+        public NodePath[] Meshes { get; init; } = Array.Empty<NodePath>();
+
+        /// <summary>The swing's transform under its parent turned by <paramref name="share"/> of its full turn (0: rest).</summary>
+        public Transform3D SwingPose(float share) => new(new Basis(SwingAxis, SwingRadians * share) * SwingRest.Basis, SwingRest.Origin);
+
+        /// <summary>The shot's origin in the model's frame (scale 1) with the swing turned by <paramref name="share"/> of its full turn.</summary>
+        public Vector3 ShotInModel(float share) => SwingParentToModel * (SwingPose(share) * ShotOrigin);
+    }
+
+    /// <summary>Type <paramref name="type"/>'s moving parts (M6-V35), or null for a type without (a figure, a capsule, the Ram).</summary>
+    public Parts? PartsOf(int type) => Has(type) ? _parts[type] : null;
+
+    /// <summary>Type <paramref name="type"/>'s swing's full turn in degrees (M6-V35: the Catapult's arm from rest to the stop beam); 0 without one.</summary>
+    public float SwingDegrees(int type) => PartsOf(type) is Parts p && p.Swing != null ? Mathf.RadToDeg(p.SwingRadians) : 0f;
+
+    /// <summary>A rigid type's body mesh (M6-V35: the model without its moving parts, what its wreck draws), or null.</summary>
+    public Mesh? BodyMesh(int type) => IsRigid(type) ? _bodyMesh[type] : null;
+
+    /// <summary>The body mesh's transform in the model's frame (M6-V35; identity for a file built by the kit builder).</summary>
+    public Transform3D BodyToRoot(int type) => IsRigid(type) ? _bodyToRoot[type] : Transform3D.Identity;
 
     /// <summary>Milliseconds spent finding the types' highest bones since the program started (a test counter: the first Bind of a run samples, later ones read the cache).</summary>
     public static double TopBoneMs { get; private set; }
@@ -560,6 +630,9 @@ public sealed class UnitModels
         root.Name = "Model";
         mesh = root.GetNode<MeshInstance3D>(_meshPath[type]!);
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        // M6-V35: a moving part casts its shadow as the body does.
+        if (_parts[type] is Parts parts)
+            foreach (NodePath p in parts.Meshes) root.GetNode<MeshInstance3D>(p).CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         return root;
     }
 
@@ -614,7 +687,7 @@ public sealed class UnitModels
     // The model's first mesh with a "team" surface: its path from the root, the surface, and the texture the team shader
     // shades; and its clip map (M6-V21): per Clip, the library clip its extras name, else the state's own name. M6-V33:
     // whether the scene has no skeleton (rigid), and that mesh's bounds in the model (through its parents' transforms).
-    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang)
+    private static bool FindTeam(PackedScene scene, string path, out NodePath meshPath, out int surface, out Texture2D? texture, out string[] clipMap, out Atlas? atlas, float[] oneShot, out bool rigid, out Aabb meshBounds, out Vector4 contacts, out Vector3[] overhang, out Parts? parts, out Mesh? bodyMesh, out Transform3D bodyToRoot)
     {
         meshPath = new NodePath();
         surface = -1;
@@ -622,6 +695,9 @@ public sealed class UnitModels
         meshBounds = default;
         contacts = default;
         overhang = Array.Empty<Vector3>();
+        parts = null;
+        bodyMesh = null;
+        bodyToRoot = Transform3D.Identity;
         Node probe = scene.Instantiate();
         rigid = probe.FindChildren("*", "Skeleton3D", true, false).Count == 0;
         Godot.Collections.Dictionary? extras = ReadExtras(probe);
@@ -641,7 +717,16 @@ public sealed class UnitModels
                 for (Node? x = n; x != null && x != probe; x = x.GetParent())
                     if (x is Node3D n3) toRoot = n3.Transform * toRoot;
                 meshBounds = toRoot * mesh.GetAabb();
-                if (rigid) contacts = ContactsOf(path, mesh, toRoot, meshBounds, out overhang);
+                bodyMesh = mesh;
+                bodyToRoot = toRoot;
+                if (rigid)
+                {
+                    // M6-V35: every mesh of the model at rest (the body and its moving parts) gives the bounds and contacts.
+                    Vector3[] all = RigidVertices(probe, out Aabb allBounds);
+                    meshBounds = allBounds;
+                    contacts = ContactsOf(path, all, meshBounds, out overhang);
+                    parts = ReadParts(probe, (MeshInstance3D)n, extras, path);
+                }
                 break;
             }
             if (surface >= 0) break;
@@ -703,7 +788,7 @@ public sealed class UnitModels
     // beyond the rectangle, in each of the eight directions round it (ahead, behind, the sides, the corners), the lowest
     // vertex there (the parts that would dip into a slope the wheels have not reached). A general rule over the file's
     // vertices, never a unit id or a per-type number.
-    private static Vector4 ContactsOf(string path, Mesh mesh, Transform3D toRoot, Aabb bounds, out Vector3[] overhang)
+    private static Vector4 ContactsOf(string path, Vector3[] verts, Aabb bounds, out Vector3[] overhang)
     {
         if (ContactCache.TryGetValue(path, out var known))
         {
@@ -712,14 +797,10 @@ public sealed class UnitModels
         }
         ContactReads++;
         float lowest = float.MaxValue;
-        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
-            foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
-                lowest = Math.Min(lowest, (toRoot * v).Y);
+        foreach (Vector3 v in verts) lowest = Math.Min(lowest, v.Y);
         float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
-        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
-            foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+        foreach (Vector3 p in verts)
             {
-                Vector3 p = toRoot * v;
                 if (p.Y > lowest + ContactBand) continue;
                 (x0, x1, z0, z1) = (Math.Min(x0, p.X), Math.Max(x1, p.X), Math.Min(z0, p.Z), Math.Max(z1, p.Z));
             }
@@ -734,10 +815,8 @@ public sealed class UnitModels
         var lowOut = new float[18];
         var have = new bool[18];
         for (int pass = 0; pass < 2; pass++)
-            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
-                foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                foreach (Vector3 p in verts)
                 {
-                    Vector3 p = toRoot * v;
                     int ix = p.X < x0 ? 0 : p.X > x1 ? 2 : 1, iz = p.Z < z0 ? 0 : p.Z > z1 ? 2 : 1;
                     if (ix == 1 && iz == 1) continue;
                     float outward = Math.Max(Math.Max(x0 - p.X, p.X - x1), Math.Max(z0 - p.Z, p.Z - z1));
@@ -770,6 +849,74 @@ public sealed class UnitModels
         ContactCache[path] = (rect, overhang);
         return rect;
     }
+
+    // M6-V35: every vertex of every mesh of a rigid model at rest, in the model's frame (the body's first, then each part's in
+    // node order), and their bounds.
+    private static Vector3[] RigidVertices(Node probe, out Aabb bounds)
+    {
+        var all = new List<Vector3>();
+        foreach (Node n in probe.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            Mesh? mesh = ((MeshInstance3D)n).Mesh;
+            if (mesh == null) continue;
+            Transform3D toRoot = Transform3D.Identity;
+            for (Node? x = n; x != null && x != probe; x = x.GetParent())
+                if (x is Node3D n3) toRoot = n3.Transform * toRoot;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) all.Add(toRoot * v);
+        }
+        bounds = default;
+        for (int i = 0; i < all.Count; i++) bounds = i == 0 ? new Aabb(all[i], Vector3.Zero) : bounds.Expand(all[i]);
+        return all.ToArray();
+    }
+
+    // M6-V35: the moving parts in the body's extras (PartsKey: node name -> {motion, axis, degrees, parent}), found as nodes of
+    // the model. Without them (or when they don't match the file's nodes: one warning a file) the other meshes, if any, still
+    // take the team material and nothing moves.
+    private static Parts? ReadParts(Node probe, MeshInstance3D body, Godot.Collections.Dictionary? extras, string path)
+    {
+        var meshes = new List<NodePath>();
+        foreach (Node n in probe.FindChildren("*", "MeshInstance3D", true, false))
+            if (n != body) meshes.Add(probe.GetPathTo(n));
+        if (extras == null || !extras.TryGetValue(PartsKey, out Variant v) || v.Obj is not Godot.Collections.Dictionary parts)
+            return meshes.Count == 0 ? null : new Parts { Meshes = meshes.ToArray() };
+        Node3D? swing = null, shot = null;
+        Vector3 axis = Vector3.Zero;
+        float radians = 0f;
+        foreach (var (key, value) in parts)
+        {
+            if (value.Obj is not Godot.Collections.Dictionary part || !part.TryGetValue("motion", out Variant m)) continue;
+            if (probe.FindChild(key.AsString(), true, false) is not Node3D node) continue;
+            if (m.AsString() == "swing" && part.TryGetValue("axis", out Variant a) && a.Obj is Godot.Collections.Array ax && ax.Count == 3 && part.TryGetValue("degrees", out Variant d))
+            {
+                swing = node;
+                axis = new Vector3((float)ax[0].AsDouble(), (float)ax[1].AsDouble(), (float)ax[2].AsDouble()).Normalized();
+                radians = Mathf.DegToRad((float)d.AsDouble());
+            }
+            else if (m.AsString() == "shot") shot = node;
+        }
+        if (swing == null || !axis.IsFinite() || axis == Vector3.Zero || !float.IsFinite(radians) || (shot != null && shot.GetParent() != swing))
+        {
+            if (PartsWarned.Add(path)) GD.PushWarning($"Unit model {path}: its moving parts don't match its nodes; drawn still.");
+            return new Parts { Meshes = meshes.ToArray() };
+        }
+        Transform3D parentToModel = Transform3D.Identity;
+        for (Node? x = swing.GetParent(); x != null && x != probe; x = x.GetParent())
+            if (x is Node3D n3) parentToModel = n3.Transform * parentToModel;
+        return new Parts
+        {
+            Swing = probe.GetPathTo(swing),
+            SwingRest = swing.Transform,
+            SwingParentToModel = parentToModel,
+            SwingAxis = axis,
+            SwingRadians = radians,
+            Shot = shot == null ? null : probe.GetPathTo(shot),
+            ShotOrigin = shot?.Transform.Origin ?? Vector3.Zero,
+            Meshes = meshes.ToArray(),
+        };
+    }
+
+    private static readonly HashSet<string> PartsWarned = new();
 
     /// <summary>The name of the glTF extras key that holds a model's clip map (M6-V21, tools/art/build_unit.py).</summary>
     public const string ClipMapKey = "clips";

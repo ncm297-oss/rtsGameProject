@@ -50,6 +50,9 @@ namespace Rts.Game.Tests;
 /// M6-V34: <c>--bench-ramp N</c> also stands N rigid model units (the rigid types in turn) on the map's ramp cells, held out of
 /// the fight, so each frame tilts N machines to the slope (<see cref="UnitViews.GroundPlane"/>).
 /// M6-VH11: <c>--bench-flat N</c>, that row's pair: N rigid model units held on open flat ground (no ramp within 4 cells).
+/// M6-V35: <c>--bench-firing N</c> stands N of the rigid model types that throw a shot (the Catapult) beside the crowd, half a
+/// side, in a line 15 m north and south of its middle, held, each throwing at the enemy crowd once in range and kept alive
+/// (its hp written back each frame), so the bench draws N machines swinging their arms, their stones and their wrecks never.
 /// </remarks>
 public partial class ModelShots : Node
 {
@@ -187,6 +190,34 @@ public partial class ModelShots : Node
         // a cell in map order, held, so the two rows differ only in the tilt.
         int flatCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-flat") ?? "0", CultureInfo.InvariantCulture);
         if (flatCount > 0 && rigid.Length > 0) await PlaceRampMachines(data, rigid, flatCount, held, flat: true);
+        // M6-V35: --bench-firing N, the machines that throw (a rigid type whose attack fires a projectile) beside the crowd.
+        int firingCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-firing") ?? "0", CultureInfo.InvariantCulture);
+        int[] throwers = Array.FindAll(rigid, t => data.Units[t].Attack.ProjectileTypeId >= 0);
+        var firing = new System.Collections.Generic.List<int>();
+        if (firingCount > 0 && throwers.Length > 0)
+        {
+            // The crowd's spawns land first, so only the machines placed here are held and kept alive.
+            long t1 = _sim.TickNumber;
+            while (_sim.TickNumber < t1 + 2) await Frames(1);
+            var before = new bool[_sim.World.Units.Capacity];
+            for (int i = 0; i < before.Length; i++) before[i] = _sim.World.Units.Alive[i];
+            int perLine = (firingCount + 1) / 2;
+            for (int k = 0; k < firingCount; k++)
+            {
+                int p = k % 2, along = k / 2;
+                Spawn(p, throwers[k % throwers.Length], c + new NVector2(-19f + along * (38f / Math.Max(1, perLine - 1)), p == 0 ? -15f : 15f));
+            }
+            long t0 = _sim.TickNumber;
+            while (_sim.TickNumber < t0 + 2) await Frames(1);
+            for (int i = 0; i < before.Length; i++)
+            {
+                if (!_sim.World.Units.Alive[i] || before[i]) continue;
+                firing.Add(i);
+                held.Add(i);
+                _sim.Enqueue(Command.HoldPosition(_sim.World.Units.Owner[i], new EntityHandle(i, _sim.World.Units.Generation[i])));
+            }
+            GD.Print($"bench: {firing.Count} throwing machines ({string.Join(' ', Array.ConvertAll(throwers, t => data.Units[t].Key))}) held 15 m north and south of the crowd, kept alive");
+        }
         bool IsHeld(int slot) => held.Contains(slot);
         // M6-V26: the bench's buildings round the crowds, on the ground the bench camera shows.
         int buildings = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-buildings") ?? "0", CultureInfo.InvariantCulture);
@@ -232,9 +263,14 @@ public partial class ModelShots : Node
         ulong last = Time.GetTicksUsec(), end = last + (ulong)(seconds * 1e6);
         long drawCalls = 0, objects = 0, frames = 0;
         int attacking = 0;
+        long shotsDrawn = 0;
+        var shotViews = _match.GetNode<ProjectileViews>("World3D/ProjectileViews");
         while (Time.GetTicksUsec() < end)
         {
             await Frames(1);
+            // M6-V35: the throwing machines kept alive (their hp written back), so N keep firing the whole run.
+            foreach (int i in firing) if (u.Alive[i]) u.Hp[i] = _sim.World.MaxHp(i);
+            shotsDrawn += shotViews.ShownLobs;
             ulong now = Time.GetTicksUsec();
             stats.Add((now - last) / 1000.0);
             if (u.Count * 10 >= alive * 9) full.Add((now - last) / 1000.0);
@@ -263,6 +299,12 @@ public partial class ModelShots : Node
         for (int k = 0; k < 10; k++) fullWorst1 += full.Percentile(0.99 + k * 0.001);
         GD.Print($"bench: while >= 90% alive ({full.Count} frames): frame ms average {full.Average:F2} ({1000.0 / Math.Max(full.Average, 1e-3):F0} FPS), worst 1% {fullWorst1 / 10:F2}");
         GD.Print($"bench: draw calls / frame {drawCalls / Math.Max(frames, 1)}, objects / frame {objects / Math.Max(frames, 1)}");
+        if (firing.Count > 0)
+        {
+            int standing = 0;
+            foreach (int i in firing) if (u.Alive[i]) standing++;
+            GD.Print($"bench: throwing machines alive at the end {standing} of {firing.Count}; lobs drawn {shotsDrawn / (double)Math.Max(frames, 1):F1} a frame on average");
+        }
         if (model >= 0) GD.Print($"bench: a model unit has {Nodes(_views.ViewOf(model)!)} nodes, {_views.ModelMeshOf(model)!.Mesh.GetSurfaceCount()} surfaces (materials), skeleton bones 65");
         if (capsule >= 0) GD.Print($"bench: a capsule unit has {Nodes(_views.ViewOf(capsule)!)} nodes, 1 surface");
         GD.Print($"bench: crowd animation (M6-VH7) last frame: {_views.Crowd.AdvancedLastFrame} of {_views.Crowd.EligibleLastFrame} shown players advanced ({CrowdAnimator.FullRateCount} nearest every frame, the rest 1 frame in {CrowdAnimator.StaggerFrames})");

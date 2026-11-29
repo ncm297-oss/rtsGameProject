@@ -180,9 +180,12 @@ public partial class TeblorViewTest : Node
             combat.Sync(w, 1f);
             await Frames(2);
             combat.Sync(w, 1f);
-            int corpses = 0, rims = 0;
+            int corpses = 0, rims = 0, wrecks = 0, machines = 0;
+            // M6-V35: a machine type (drawn from rigidModels) leaves its wreck, not a disc.
+            for (int t = 0; t < deaths.Length; t++) if (combat.WreckMesh(t) != null) machines++;
             for (int m = 0; m < combat.Markers.Capacity; m++)
             {
+                if (combat.MarkerShown(m) == 3) wrecks++;
                 if (combat.MarkerShown(m) != 1) continue;
                 corpses++;
                 UnitDef def = _data.Units[combat.Markers.Type[m]];
@@ -194,7 +197,7 @@ public partial class TeblorViewTest : Node
                 float rim = combat.CorpseRimMesh.GetInstanceTransform(m).Basis.X.Length();
                 Check(Mathf.Abs(rim - def.Radius * CombatViews.CorpseRimScale) < 1e-5f, $"{def.Key}: corpse rim {rim}, want {def.Radius * CombatViews.CorpseRimScale}");
             }
-            Check(corpses == deaths.Length, $"{corpses} corpses drawn for {deaths.Length} deaths");
+            Check(corpses == deaths.Length - machines && wrecks == machines, $"{corpses} corpses and {wrecks} wrecks drawn for {deaths.Length} deaths ({machines} of machines)");
             GD.Print($"roster in a match: {slots.Length} units, rings 1.35x / target 1.7x / corpse 1x the radius checked, {corpses} corpses, {rims} rims 1.2x (windowed only)");
         }
         finally
