@@ -22,3 +22,9 @@ The defense answers the raid; the hunt keeps its leg (or resumes it) instead of 
   keep the old marks longer than `ai.huntMemory` after the cut; harmless (marks only grow), to be worded or tightened
   with this bug.
 - docs/03 "Implementation (M6-S15)" D and question 1.
+- **2026-11-28-1607 PLAN (Producer, rule 85):** the trace run on today's `main` (3fcb8860) no longer shows the loop: seat 1
+  has no army from 48,000 (2 workers, 33 / 61), seat 0's hunt 3 walks its sweep legs without a single re-target, and the
+  match ends at 60,387. The repro above holds only on d26338d3 (+ D). The rule is still in the code
+  (`AiPlayer` census: any enemy unit seen is the hunt's sighting; `MilitaryManager.Hunt`: a fresh sighting replaces the
+  leg), so the cure (docs/01 2026-11-28 (d) (3): while hunting, an enemy army unit within `ai.defendRadius` of the hall is
+  not the hunt's sighting) is proven on a staged scene in task M6-S16, not on this trace.
