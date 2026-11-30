@@ -34,3 +34,15 @@ As in Repro.
 ## Notes
 - Items 1 and 2 are words; item 3 is a candidate for the next AI hardening, with a staged row (a base crowded so no army
   building fits within the search ring of the hall while one fits elsewhere on the map).
+- **Developer, fix round 1 (2026-11-29-0917):** item 2 done in docs/03 (the `NonHardMatchPinQaTests` pin line says the Pale Hills
+  seed 1 Normal row no longer ends inside its 36,000 horizon, with the criterion row's 40,044 beside it). Item 3 done the docs
+  way: docs/03 A says the hold applies during the forced step's no-site wait too, and question 6 recommends the one-line skip
+  for the next AI hardening (a behaviour change to A needs the full pin re-measure). Item 1 is the Producer's file (docs/05), left.
+- **QA re-check, fix round 1 (2026-11-29-0917, HEAD 4b916308):** item 2 verified in docs/03 (pin line names the 36,000 horizon
+  and the criterion row's 40,044). Item 3 verified as documented, not coded: `BuildOrderExecutor.NameForcedReserve` indeed
+  does not read `StepNoSiteUntil` (the loop skips at line 106); the docs' "no forced run longer than 33 thinks" is QA's figure.
+  Item 1 still open (Producer, docs/05). Two new wording nits in docs/03 "Implementation (M6-SH4)" from the fix round:
+  (4) the BUG-1974 per-item text says "From about 41,000 seat 0 stands with 25 units and its army buildings, yet seat 3's last
+  12 buildings stand until 82,398": at 40,000 seat 3 has 51 units and 20 buildings (seat 0 24); it falls to 5 units / 16
+  buildings only by 64,000 (QA probe, see BUG-1974), so the "winner not finishing" tail is ~64,000-82,398, not from 41,000;
+  (5) the new question is numbered 6 but placed between questions 2 and 3.

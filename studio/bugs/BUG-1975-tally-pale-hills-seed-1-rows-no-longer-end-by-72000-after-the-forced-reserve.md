@@ -27,3 +27,10 @@ at 100 / 100. The tally reads 31 / 4 / 0 / 7 (was 32 / 5 / 0 / 5).
   1 / 0 / 0 / 6, Hard seat 1 4 / 2 / 0 / 1; Raraku and Vathar Crossing as the developer's table). QA's invariant watch on the
   two-seat Pale Hills seed 1 (Normal v Normal) shows the forced reserve named for one run of 33 thinks from 24,240 on seat 0,
   one army Build under it, no Build paid from under it: the rule changes the line of play, it does not starve a seat.
+- **Developer, fix round 1 (2026-11-29-0917):** not cured. The beaten seat meets the decided "when" and rebuilds, which is what
+  docs/01 2026-11-29 (b) (1) asks; the match ends later with the same winner because the winner (100 / 100) does not raze it.
+  An in-scope change to A that ended these rows would have to stop A naming for such a seat (a decision change); pressing the
+  attack is out of M6-SH4's scope. Left for the Producer (docs/03 question 2).
+- **QA re-check, fix round 1 (2026-11-29-0917, HEAD 4b916308):** no code changed, so QA's first-run confirmation carries over
+  (31 / 4 / 0 / 7, both rows end later with the same winner). The developer's reading matches the evidence in this file.
+  Still S2 by the brief's rubric; the Producer decides whether to accept it as a measurement. Status left open.
