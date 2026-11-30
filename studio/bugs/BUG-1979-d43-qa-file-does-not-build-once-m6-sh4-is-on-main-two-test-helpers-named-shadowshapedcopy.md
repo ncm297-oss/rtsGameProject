@@ -35,3 +35,4 @@
   `using ShadowShapedCopy = Rts.Sim.Tests.Content.ShadowShapedCopy;`): build 0 errors / 0 warnings; the default loop's
   figures are in the session log. The rename is asked for rather than the alias because the next file to use either
   helper would trip the same way.
+- **Producer, 2026-11-29-2217 PLAN:** re-checked on a scratch clone of `main` (`c4cb1cc3`) with D43's twelve non-studio files laid over it (`git restore --source=76cf2f00`; none of the twelve changed on `main` since the branch was cut): the same 9 errors. With the helper's type and file renamed `ShadowRosterCopy` in the seven files under `Content/` and `QA/Content/` that name it: `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings. The cure is item B of D-H12 (this session, a fresh branch from `main`; the old branch is kept, not resumed).

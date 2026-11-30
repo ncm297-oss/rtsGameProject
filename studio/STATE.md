@@ -4,7 +4,7 @@ The dashboard. The Producer rewrites it at the end of every session. **Owner: re
 you" first.** "For your review" (further down) is non-blocking: what the studio built or decided
 on its own, explained in terms of what you'd see in the game.
 
-_Last updated: 2026-11-29 (session 2026-11-29-0917): sim **M6-SH4** accepted (a computer player razed to its workers rebuilds a Barracks and fights; accepted over QA's objection, see For your review) · view **M6-V35** accepted (the Catapult's arm throws, the stone leaves the bucket, wrecks) · data **D43** finished but **held one session** (it clashes with the sim's work when merged, BUG-1979). Your saves keep loading. Tests on the three branches merged (with a one-line scratch fix for the clash): 11,525 passed / 0 failed / 20 skipped of 11,545 in 52 m 15 s (alone, but slow: the usual run is 25 to 30 minutes); smoke PASS._
+_Last updated: 2026-11-29 22:17 (PLAN of session 2026-11-29-2217, in progress): sim **M6-S17** (what a winning computer player does with a beaten side: a trace, then one cure if it is small) · view **M6-V36** (the Ram's log swings; the Catapult's arm stays down when nothing is fired) · data **D-H12** (the Shadow page work held last session lands, renamed; two small debts). Before it, session 2026-11-29-0917: sim M6-SH4 and view M6-V35 accepted, data D43 held (BUG-1979). Your saves keep loading._
 
 ## Waiting on you
 
@@ -23,18 +23,18 @@ _Last updated: 2026-11-29 (session 2026-11-29-0917): sim **M6-SH4** accepted (a 
 | Field | Value |
 | --- | --- |
 | Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3**. Last: **M6-SH4** (ACCEPT, the clean-up, 1 fix round, QA full FAIL twice, overruled by me on severity): a beaten computer player saves for a soldier building; the test match that never ended ends at 64:45; three others got longer (BUG-1974, 1975) |
-| Sim: next task | **"A winner finishes a beaten side"** (feature, QA full): first a trace of why the winner takes 15 minutes over the last buildings in BUG-1974 / 1975's matches, then the cure if it is small; with BUG-1976 and BUG-1978's leftovers. After it: the save-file riders (BUG-1490, Request 60) in the Shadow roster's session |
+| Sim: next task | **In progress (2026-11-29-2217): M6-S17, "a winner finishes a beaten side"** (feature, QA full): first a trace of what the winning army does in the three long test matches (BUG-1974 / 1975); a cure only if the trace shows one small cause and the cure meets a stated bar (see For your review, first entry); with BUG-1976. After it: the save-file riders (BUG-1490, Request 60) in the Shadow roster's session |
 | Sim: gate | **GO** |
 | View: milestone | **M6 5 / 10; M7 3 / 4.** Last: **M6-V35** (ACCEPT, 0 fix rounds, QA standard): the Catapult's arm swings from the rules' own timing, the stone leaves from the bucket, a dead machine leaves a wreck; BUG-1981 fixed; 17 of 21 unit types are models |
-| View: next task | **The Ram's log swings, and BUG-1984** (feature, QA standard): the arm must not throw when no stone is fired (a Catapult rushed by swordsmen does it today); the kit builder's two gaps (BUG-1985). The mounted units and the War-dog wait for your packs |
+| View: next task | **In progress (2026-11-29-2217): M6-V36, the Ram's log swings, and BUG-1984** (feature, QA standard): the Catapult's arm stays down and keeps its stone when no stone is fired; the log swings on the rules' own timing; the kit builder's gaps (BUG-1985). The mounted units and the War-dog wait for your packs |
 | View: gate | **GO** |
 | Data: milestone | M3 Done; D1-D42 and D-H11 on `main`. Last: **D43** (REJECT for the merge only, QA light PASS with one S3): the Shadow page and its checks are right on their branch; merged after the sim they do not compile (BUG-1979) |
-| Data: next task | **D43 re-landed** (light; no game data changes): rename one test helper (BUG-1979), then BUG-1968, the two stale Teblor sentences (BUG-1966) and three re-measured cells on the Malazan page (BUG-1977). Then the Shadow roster as game data (your saves stop loading once more that session) |
+| Data: next task | **In progress (2026-11-29-2217): D-H12, the data's clean-up** (hardening, QA light; no game data changes): D43's held work landed with its test helper renamed (BUG-1979), then BUG-1968 and the two stale Teblor sentences (BUG-1966). BUG-1977's three cells wait for the sim's task (it may move them again). Then the Shadow roster as game data (your saves stop loading once more that session) |
 | Data: gate | **GO** |
-| Build / tests | Producer, the three branches merged on a scratch clone (sim `b19d14af` + view `93518738` + data `76cf2f00`): **as they are, 9 compile errors in one data test file (BUG-1979)**; with a one-line scratch alias build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,525 passed / 0 failed / 20 skipped of 11,545 in 52 m 15 s (alone, but slow: the usual run is 25 to 30 minutes)**, smoke **PASS**. Screen tests I ran alone on the merged copy: the four new machine tests, three older ones the task touched, and the two timing tests that were red under load: 9 of 9 green. QA: sim long suite 1,162 / 0 / 9 skipped, speed tests alone 219 / 0 / 3; screen tests 145 of 147 under load (two timing tests, red on the old build too under the same load) |
+| Build / tests | Producer at the 2026-11-29-2217 PLAN, a scratch clone of `main` (`c4cb1cc3`): build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,482 passed / 0 failed / 19 skipped of 11,501 in 48 m 54 s (slow again: the usual run is 25 to 30 minutes; a short filter run and the smoke ran beside it)**, smoke **PASS**. D43's twelve files laid over it: 9 compile errors as they are (BUG-1979), 0 / 0 with the helper renamed (rehearsed). Last ACCEPT (the three branches merged, with a scratch alias): 11,525 passed / 0 failed / 20 skipped of 11,545 |
 | Open bugs | **S1: none. S2: one, BUG-1979** (the data branch's merge; its cure is the data track's first item). S3 37, S4 37 (`studio/bugs/README.md`). Closed: BUG-1933, 1970, 1958, 1973 (sim), 1981 (view). New open: BUG-1974, 1975 (S3 by my ruling; QA filed them S2), 1976, 1977 (S3, sim), 1978 (S4); 1984 (S3, the arm throws with no stone), 1986 (S3, the stray file), 1983, 1985 (S4, view); 1968 (S3, on the data branch) |
 | Data hash / saves | Data hash **4A5DDEA4C39B9623**, save format **11**: both unchanged. Your saves and recordings keep loading |
-| Sessions today | **2026-11-29: 1 / 8 done.** Counters: **sim 0 / 4, view 1 / 4, data 3 / 4** (D43 did not land). Usage at the ACCEPT: 28 % of the week (stop at 95 %) |
+| Sessions today | **2026-11-29: 1 / 8 done, session 2 (2217) in progress.** Counters: **sim 0 / 4, view 1 / 4, data 4 / 4 (this session is its clean-up; D43 counted)**. Usage at the PLAN: 30 % of the week (stop at 95 %) |
 | Last session | **2026-11-29-0917** (09:17 to about 21:20, twelve hours; the sim's long suites ran for hours beside the others): log `studio/sessions/2026-11-29-0917.md` |
 | Tools on this PC | Godot 4.7.2 .NET, .NET SDK 8.0.425, Git 2.53 + LFS 3.7, Blender 5.2.2; `GODOT` user variable set |
 
@@ -54,6 +54,35 @@ _Last updated: 2026-11-29 (session 2026-11-29-0917): sim **M6-SH4** accepted (a 
 Non-blocking. Each entry says what was built or decided, what you'd notice in the game, and how
 to change it. To change anything, write it in `studio/inbox.md`, for example "use formations
 instead of clusters" or "make giving up take 2 seconds".
+
+### Three decisions behind today's plan: when a cure for "the winner does not finish" may ship, what a destroyed Ram leaves behind, and how the held Shadow page work lands (all tracks, planned 2026-11-29-2217; in progress)
+
+Decided at the plan so the three builders have one answer each. Recorded in docs/01 (the 2026-11-29 (d) row).
+One inbox line changes any of them.
+
+- **The computer player's "finish a beaten side" cure ships only if it is small and measurably better (sim,
+  M6-S17).** Three test matches between computer players run past the hour because the winner takes very long
+  to knock down what a beaten side has left (in one, 15 minutes for the last 16 buildings). I do not yet know
+  why, so today's task first counts what the winning army is doing in that time: defending at home, walking,
+  waiting between attacks, or attacking with too few. A cure is built in the same session only if one cause
+  explains at least half of that time, the cure is a small rule change with no new number in the game data and
+  nothing new in the save file, and it leaves openings and even fights untouched. It then ships only if all
+  three matches end sooner (two of them inside the hour), no match that used to end stops ending, and Hard
+  still beats Normal at least as often (31 of 42 today). *The alternative:* have a cure written straight away
+  from a guess; I did that once this month and the cure fixed a different match than the one traced. *What you
+  would see if it ships:* a computer player that has broken your army comes on and razes your base without
+  long pauses. If the cause is not small, you get the counts and my proposal here instead, and your saves and
+  the game play exactly as today.
+- **A destroyed Battering Ram's wreck keeps its log (view, M6-V36).** The Ram's log will swing on its ropes when
+  it batters a building, timed by the rules' own attack clock. When a Ram is destroyed, its wreck shows the log
+  lying at rest in the frame. The Catapult's wreck has no arm; a Ram without its log would just look like an
+  empty shed. Write "ram wreck: no log" to change it.
+- **The Shadow page work held last session lands today, as the data track's clean-up (D-H12).** It was finished
+  and checked, but it clashed with the sim's work by one name in the studio's tests (BUG-1979). Today it is laid
+  onto the current game with that name changed, together with two small debts (one check that skipped a
+  paragraph, two stale sentences on the Teblor page). No game data changes; your saves keep loading. The three
+  re-measured figures on the Malazan page (BUG-1977) wait until the sim's task above is done, because that task
+  may move them again. The Shadow units themselves come as game data in the session after.
 
 ### A computer player you have razed down to its workers now rebuilds a Barracks and fights back; three test matches got longer, and I accepted the work over QA's objection (sim track, M6-SH4, the sim's clean-up, 2026-11-29-0917, ACCEPTED, 1 fix round)
 

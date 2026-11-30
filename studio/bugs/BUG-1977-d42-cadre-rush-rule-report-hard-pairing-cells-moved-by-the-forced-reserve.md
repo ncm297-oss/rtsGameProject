@@ -28,3 +28,4 @@ Normal tables match the page once M6-SH4's one Normal cell (14 / 1,036 holy_war 
 ## Notes
 - Cause: M6-SH4 A (the forced reserve, BUG-1933's cure): a Whirlwind seat that has waved and lost its army buildings now saves
   for one and lives longer. Expected by the brief (criterion 12 (b)), handed to the data track.
+- **Producer, 2026-11-29-2217 PLAN:** not re-measured this session. The sim's task (M6-S17) may change computer-player play in its second stage and would move these cells again (rule 41); the row stays skipped, the sim prints what its cells read on its final tree into docs/03, and the data track re-measures once in the task after.
