@@ -15,7 +15,8 @@ namespace Rts.Sim.Tests;
 /// (<c>KnownEnemyBuildings</c> = the enemy buildings the seat sees plus its ghosts of undefeated enemies, and no wave left on
 /// a defeated seat's ghost); (d) every live unit and building on the map, finite, with a live generation and hit points in
 /// range; (e) every command phase 1 drops (<see cref="Simulation.RefusedForTests"/>) counted by kind, only the documented
-/// kinds allowed, and no AI command refused more than <see cref="MaxStreak"/> times in a row on the same target. The checks
+/// kinds allowed (M6-S17, BUG-1976: and <c>PlayerDefeated</c> for a command applying on its own seat's defeat tick,
+/// <see cref="OnItsDefeatTick"/>), and no AI command refused more than <see cref="MaxStreak"/> times in a row on the same target. The checks
 /// only read: a match with them on folds the same hashes as one with them off.
 /// </summary>
 internal static class CriterionMatch
@@ -53,6 +54,18 @@ internal static class CriterionMatch
         // A Gather to a node the seat remembers that is gone (BUG-0570: dropped at apply, the node marked so no worker goes again).
         "Gather:NoResourceNode",
     };
+
+    /// <summary>
+    /// M6-S17 C (BUG-1976): whether refusal <paramref name="why"/> of <paramref name="c"/> is <c>&lt;kind&gt;:PlayerDefeated</c> for
+    /// a command that applies on the tick its own seat is defeated (<paramref name="defeatedAt"/>, <see cref="Result.DefeatedAt"/>:
+    /// the tick number after the tick whose defeat check put the seat out, which is the tick a command sent at that tick's
+    /// think applies). The seat thought before its defeat (a seat thinks at the start of a tick, the defeat check runs after
+    /// phase 11), so its last orders are dropped where they apply: the sim's rule (<c>Simulation.ApplyOrRefuse</c>), not an
+    /// AI error (Vathar Crossing 2v2 seed 2: seat 1's Gather sent at 27,260, the seat out at 27,261). The same refusal on any
+    /// other tick (a seat defeated earlier that still sends) stays an error.
+    /// </summary>
+    internal static bool OnItsDefeatTick(in Command c, CommandRefusal why, int[] defeatedAt) =>
+        why == CommandRefusal.PlayerDefeated && (uint)c.Player < (uint)defeatedAt.Length && defeatedAt[c.Player] != 0 && defeatedAt[c.Player] == c.Tick;
 
     /// <summary>What one match came to.</summary>
     internal sealed class Result
@@ -110,7 +123,8 @@ internal static class CriterionMatch
             {
                 string kind = $"{c.Kind}:{why}{Detail(why, detail)}";
                 r.Refusals[kind] = r.Refusals.TryGetValue(kind, out int k) ? k + 1 : 1;
-                if (Array.IndexOf(Documented, kind) < 0) bad ??= $"tick {c.Tick}: player {c.Player}'s {c.Kind} refused as {kind}, a kind not documented (unit {c.Unit}, type {c.TypeId}, at {c.Position})";
+                if (Array.IndexOf(Documented, kind) < 0 && !OnItsDefeatTick(c, why, r.DefeatedAt))
+                    bad ??= $"tick {c.Tick}: player {c.Player}'s {c.Kind} refused as {kind}, a kind not documented (unit {c.Unit}, type {c.TypeId}, at {c.Position})";
                 var key = Key(c);
                 refused[key] = refused.TryGetValue(key, out int m) ? m + 1 : 1;
             };

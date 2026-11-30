@@ -6952,7 +6952,7 @@ with `"summon_wraiths"` in the K'risnan Sorcerer's `abilities` list. (The `windu
 | Hash | The Wraith's row and the `requires` field each move the data hash; land them with the Shadow roster |
 | Hash rows (red until the header moves) | `Data/M86ContentHashTests`, `Data/FactionOrderTests.TheShippedContentHash_IsTheGoldenHeaders`, `Data/MaxAliveLoaderTests`' and `Data/StillStealthLoaderTests`' hash rows and `QA/PackQaTests`' golden-header row compare the shipped hash with the `data-hash` line of `sim/Rts.Sim.Tests/Replays/cross_map_seed1.replay` (no literal): regenerate that header in the commit that lands the rows, as for every data-hash move ("Testing strategy", the golden). The cross-map run spawns no Shadow unit, so no `k` line moves |
 | Sim rows that already tolerate the rows (fix round 1, BUG-1972) | Nothing to do in the data commit; they were rehearsed on a copy carrying both rows above. A summoned row is read as never trained (`TrainedAt` "", `TrainedAtTypeId` -1, train time 0, pop 0, in no building's `Trains` list) and every template row is checked as before: `DataValidationTests.ShippedData_TrainedAt_ResolvesForAll14Units`, `QA/TrainedAtLoaderQaTests.ShippedData_EveryUnitTrainsAtAnOwnFactionBuilding_AndTheTableIsItsInverse`, `ProductionTests.UnitsTrainedAt_ListsEachBuildingsUnits_Sorted`, the shared sanity check of `QA/DataLoaderQaTests` (`ByteMutationFuzz_*`, `FindUnitAndFindFaction_*`, `RenamedTempCopy_*`, `Utf8Bom_*`, `ZeroAndEmptyWhereAllowed_*`). The draw rule's test oracles leave summoned types out of "can still train" as `World.CanStillTrain` does: `Draw/DrawReachScan.UnitsOf`, `Draw/DrawScenes.Cheapest` (behind `Draw/DropOffClauseTests`), `Draw/DrawReachTests`' and `QA/M6Sh3DrawQaTests`' cheapest-unit helpers, `QA/M6S15QaTests`' clause scan. The "none shipped" pins read the first two factions only (`TestSim.TwoFactionData`) and check that any shipped requirement resolves to own or common ids and any shipped summon spawns a unit: `Data/AbilityRequiresLoaderTests.TheTestData_ResolvesATechAndABuilding`, `Abilities/SummonTests.TheTestSummons_LoadAsSummon`, `Data/AbilityLoaderTests.Summon_WithASpawnEffect_Loads` |
-| Content tests | `Content/UnitContentTests.A_EachFaction_HasSevenUnits_OnePerSlot_InSlotOrder` and `Content/PagePinReadinessTests` (one Units table row per slot) read every unit row of a faction as a template row: they need the summoned row filtered out (`UnitDef.IsSummonedSlot`) when the Wraith lands. So do `Content/BuildingContentTests.E_EveryUnitTrainsAtAnOwnFactionBuilding_OfTheMatchingSlot` (counts every unit as trained) and `QA/Content/UnitRosterQaTests.EveryUnit_TrainsAtItsOwnFactionsHallForItsSlot` ("trainedAt is not a building"). `QA/Content/DR38ShadowPageQaTests.SummonWraithsRow_*` (3 rows) append `summon_wraiths` to a copy without looking it up first, so they fail with a duplicate id once the shipped data carries it (rule 58: look it up, then edit). The rest that the fix round's rehearsal (the two rows on a Teblor copy) turned red are the data track's usual landing work: the pages' and QA's roster and ability tables (`UnitContentTests.B_*` / `F_*`, `AbilityContentTests.EveryLoadedAbility_MatchesItsPageRow_*`, `QA/Content/UnitRosterQaTests.EveryShippedUnit_MatchesQaTable_*`), the description-wording rows (they read the two descriptions' words, and the rehearsal's were placeholders), and the hash-history rows (`D32PreFixtureTests`, `D34HashMoveTests`, `D38ShippedOrdersTests`, `QA/Content/D33QaTests`, `D34*QaTests`, `D38QaTests`). The page's "Shadow-step as built" paragraph calls BUG-1936 "Decided, not built" (`Content/ShadowStepPagePinTests.TheRuleAsBuilt_NamesTheSnapsReach_G12_AndBug1936` pins that phrase): M8-6 built it |
+| Content tests | `Content/UnitContentTests.A_EachFaction_HasSevenUnits_OnePerSlot_InSlotOrder` reads every unit row of a faction as a template row: it needs the summoned row filtered out (`UnitDef.IsSummonedSlot`) when the Wraith lands (M6-S17: `Content/PagePinReadinessTests` dropped from this list, docs/01 2026-11-29 (c) (4), D43 question 5). So do `Content/BuildingContentTests.E_EveryUnitTrainsAtAnOwnFactionBuilding_OfTheMatchingSlot` (counts every unit as trained) and `QA/Content/UnitRosterQaTests.EveryUnit_TrainsAtItsOwnFactionsHallForItsSlot` ("trainedAt is not a building"). `QA/Content/DR38ShadowPageQaTests.SummonWraithsRow_*` (3 rows) append `summon_wraiths` to a copy without looking it up first, so they fail with a duplicate id once the shipped data carries it (rule 58: look it up, then edit). The rest that the fix round's rehearsal (the two rows on a Teblor copy) turned red are the data track's usual landing work: the pages' and QA's roster and ability tables (`UnitContentTests.B_*` / `F_*`, `AbilityContentTests.EveryLoadedAbility_MatchesItsPageRow_*`, `QA/Content/UnitRosterQaTests.EveryShippedUnit_MatchesQaTable_*`), the description-wording rows (they read the two descriptions' words, and the rehearsal's were placeholders), and the hash-history rows (`D32PreFixtureTests`, `D34HashMoveTests`, `D38ShippedOrdersTests`, `QA/Content/D33QaTests`, `D34*QaTests`, `D38QaTests`). The page's "Shadow-step as built" paragraph calls BUG-1936 "Decided, not built" (`Content/ShadowStepPagePinTests.TheRuleAsBuilt_NamesTheSnapsReach_G12_AndBug1936` pins that phrase): M8-6 built it |
 
 **For the view track (M8-6).**
 
@@ -17270,8 +17270,11 @@ Per item, which rows moved (rule 43; the brief's expectation checked):
   base's loser and the new line's winner. Seat 0 loses its last army building at 22,440; on the base (measured with
   `ForcedReserveOffForTests` on every seat, which plays as the base) its Barracks site goes down only at 31,400 and team 1
   falls at 49,535; with A the forced reserve is named at 24,940, the site goes down at 26,020, and team 1 turns the match
-  (seat 1 out at 31,621). From about 41,000 seat 0 stands with 25 units and its army buildings, yet seat 3's last 12
-  buildings stand until 82,398, team 1 the winner. At 72,000 no seat is under the forced reserve: the match is held open by
+  (seat 1 out at 31,621). From 40,000 it is still a real fight (seat 3 then has 51 units and 20 buildings against seat
+  0's 24 units; seat 2, its ally, has no unit left by 48,000); seat 0 grinds seat 3 down (38 units at 44,000, 22 at 56,000,
+  5 and 16 buildings at 64,000), and the "winner not finishing" tail is about 64,000 to 82,398, seat 3's last 16
+  buildings (M6-S17, BUG-1978 item 4: this sentence read "from about 41,000 seat 0 stands with 25 units ... seat 3's
+  last 12 buildings", which QA's probe corrected), team 1 the winner. At 72,000 no seat is under the forced reserve: the match is held open by
   the winner not finishing the last seat ("press the attack", out of this task's scope), not by a starved seat), so by
   rule 45 the row moves to **seed 3** (37,334, team 1, every check clean; seed 2, the nearer, stops at 27,261
   on check (e), an AI Gather that applies the tick its seat is defeated, refused as `PlayerDefeated`, a kind the harness does
@@ -17376,11 +17379,6 @@ Stress (rule 42: QA runs Perf alone); their other rows ran.
    (a decision change). The other path, pressing the attack, is `MilitaryManager` (out of scope). The traced match itself
    (BUG-1933) ends. Recommendation: accept A and leave both as measurements for the next computer-player task ("press the
    attack while the draw clock runs" is its family); no second cure here, as the brief says.
-6. **The forced step during its no-site wait** (BUG-1978 item 3). It stays named and holds the other builds for
-   `NoSiteRetryThinks` thinks after a failed site search (documented in A above). A one-line skip in `NameForcedReserve`
-   (`if (ai.Now < board.StepNoSiteUntil[i]) continue;`) would match the loop and the ordinary reserve. Not made in this
-   fix round because it changes A's behaviour and would need the full pin re-measure again. Recommendation: fold it into the
-   next AI hardening with QA's staged row (a crowded base where the army building fits only far from the hall).
 3. **The re-stated oracle's "at its cap"** (C). Read as "below the current cap" it found nothing on the base: BUG-1933's seat
    stands at 9 / 0 at the bound (hall and houses razed), over a cap of 0. Read as "at the hard cap" (the cap at
    `rules.json` `popCap` and filled: the winners at 100 / 100 the old count found) it finds that seat on the base and none on
@@ -17390,6 +17388,164 @@ Stress (rule 42: QA runs Perf alone); their other rows ran.
    A's tree. Recommendation: document the kind (a command applying at its seat's defeat tick) in the next sim hardening.
 5. **The Pale Hills two-seat criterion row moved** (26,594 to 40,044, inside its 72,000; parting at think 24,240, seat 0),
    against the brief's expectation that the rows ending before 28,000 would not. Reported, no finding (inside its bound).
+6. **The forced step during its no-site wait** (BUG-1978 item 3). It stays named and holds the other builds for
+   `NoSiteRetryThinks` thinks after a failed site search (documented in A above). A one-line skip in `NameForcedReserve`
+   (`if (ai.Now < board.StepNoSiteUntil[i]) continue;`) would match the loop and the ordinary reserve. Not made in this
+   fix round because it changes A's behaviour and would need the full pin re-measure again. Recommendation: fold it into the
+   next AI hardening with QA's staged row (a crowded base where the army building fits only far from the hall).
+
+### Implementation (M6-S17)
+
+"A winner finishes a beaten side" (the brief in `studio/handoff.md`, session 2026-11-29-2217; docs/01 2026-11-29 (d) (1)):
+count what the winning computer player's army does between the moment the beaten side's army is spent and the match's
+end in the three matches BUG-1974 / BUG-1975 made long, then cure it only behind a gate. Base 0f28b291. **Stage 1 only:
+the gate fails on its first clause (g1, "the third does not contradict it"; verdict below), so nothing under
+`sim/Rts.Sim/` changed** (no accessor was needed either: the trace reads the seat's `Blackboard`, view and `ThoughtForTests`
+from the test assembly). No data byte, no save-format step, the golden replay untouched.
+
+**A. The trace (`Stress/WinnerFinishTraceTests`, Category `Soak`: by name only, Release).** Three matches, each to its end
+(bound 144,000), on the shipped data: **M1** `CriterionMatch.Build("vathar_crossing", 1, 4, { 1, 2, 1, 2 })`, **M2** and
+**M3** Pale Hills seed 1 with Hard in seat 0 / in seat 1, built as `Stress/HardVersusNormalTallyQaStressTests` builds them.
+Each ends at today's tick (82,398 team 1; 105,094 seat 0; 90,357 seat 0; end hashes 23FCC5DBE1AB0A89, 64256DA2A8241836,
+4FF2B59C634CF8F7) and the class asserts that, plus the bucket sum below; everything else is printed.
+*T0* is the brief's: the first think after which the losing side's army worth (gold + wood of its live non-worker units,
+summed over the side) never again exceeds a third of the winning side's, sampled at every think tick (all seats think every
+20 ticks). It serves: in all three it falls where the last enemy army dies (M1: seat 3's 412 worth falls to 132 at 57,820;
+M2: 1,800 to 1,760 against 5,305; M3: 1,224 to 1,128 against 3,600). It starts before the "finishing" tail QA measured in
+M1 (about 64,000), because seat 3's last units fall between 57,820 and 64,000. *Buckets* (each think of each winning seat
+from T0 to the end in exactly one, read from the seat's board at the think's end): (1) `Board.Defending`; (2a) a wave on a
+building with at least one member engaged with a building (its target a building), (2b) with none; (3) `Board.Hunting`; (4)
+no wave, `Now < WaveCooldownUntil`; (5) no wave, the cooldown over, an enemy building known, the free army (alive, not
+casting: at a think's start no AI order is pending, since each applies the tick after it is sent) under the start
+threshold; (6) no wave, no enemy building known, no hunt (with why); (7) anything else, named. The counters beside them:
+waves and hunts started, each wave's (or hunt's) members against the army at its start, the enemy buildings razed while it
+was out, the ticks to its first member engaged with a building, its end by cause (inferred at the think it ends, as
+`MilitaryManager.Wave` decides: the defense's recall count rose; no member left; the members' half-pop, a Hard seat's
+wounded pulled back first, under `(1 - retreat.lossFraction)` of the start's; every member idle for `ai.waveCooldown`,
+BUG-0598; target gone and none known while defended; the match over), members dropped alive (the defense's pull, a
+units-only attacker, a Hard wounded pull-back, else `MaxTries`), army units outside the wave while one is out, the ticks
+between consecutive razed buildings of the losing side, what killed the winner's units after T0 (friendly fire; the
+victim's last attacker before the tick; an enemy tower in reach; else the killer's nearest unit), and every 2,000 ticks a
+census per seat (units, workers, army worth, buildings / towers / sites, bank, population against cap, enemy buildings
+known against alive, the hunt's sweep state, where a small side's buildings stand).
+
+| Bucket (thinks from T0) | M1 seat 0 | M1 seat 2 | M2 seat 0 (Hard) | M3 seat 0 (Normal) |
+| --- | --- | --- | --- | --- |
+| Thinks, T0 to the end | 1,229 (57,820-82,398) | 1,229 | 4,834 (56,760-105,094) | 2,423 (41,890-90,357) |
+| (1) defending | 0 | 0 | 171 (3.5 %) | 0 |
+| (2a) wave, a member on a building | **1,207 (98.2 %)** | 0 | 731 (15.1 %) | 413 (17.0 %) |
+| (2b) wave, no member on a building | 22 (1.8 %) | 0 | 231 (4.8 %) | 65 (2.7 %) |
+| (3) hunting | 0 | 0 | **3,615 (74.8 %)** | **1,885 (77.8 %)** |
+| (4) no wave, cooldown | 0 | 0 | 86 (1.8 %) | 60 (2.5 %) |
+| (5) building known, free army under the threshold | 0 | 1,229 (100 %: no army at all) | 0 | 0 |
+| (6) / (7) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+(M1's side as a whole: 2,458 thinks, (2a) 49.1 %, (5) 50.0 %: seat 2, Malazan, team 1, has no army unit from T0 to the end,
+so its every think is (5) with a free army of 0; it plays no part in the finish.)
+
+| Counter (from T0) | M1 (seat 0) | M2 (seat 0) | M3 (seat 0) |
+| --- | --- | --- | --- |
+| Waves / hunts started after T0 | 0 / 0 (one wave out from 56,000 to the end) | 0 / 1 (+ 4 waves turned into hunts) | 1 / 0 (+ 3 turned into hunts) |
+| Waves and hunts out | wave 56,000-82,398: 16 / 16 members at the start, first on a building +1,206, 26 razed, still out at the end | wave 56,090-86,140: 45 / 45, +2,761, 21 razed, ended by `retreat.lossFraction`; hunt 87,650-105,094: 56 / 56, +4,719, 16 razed, out at the end | wave 38,180-42,540: 32 / 32, +1,310, 37 razed, ended by `retreat.lossFraction`; wave 43,740-90,357: 32 / 32, +1,035, 36 razed, out at the end |
+| Hunting thinks: following a sighting / sweeping | - | 853 / 2,762 (100 sweep points aimed at) | 39 / 1,846 (182 sweep points) |
+| Army units not members while a wave or hunt is out (mean of the army) | **9.4 of 17.7** (members 8.3) | **28.0 of 54.5** (members 26.4) | **34.4 of 61.2** (members 26.8) |
+| Members dropped alive | none | 44 wounded pulled back (Hard), 3 `MaxTries` | 3 `MaxTries` |
+| Losing side's buildings razed after T0 | 26 (all by seat 0) | 37 | 44 |
+| Ticks between razes (T0 to the first, the last to the end included): least / median / most | 0 / 927 / 3,116 | 0 / 151 / **19,201** | 11 / 132 / **23,340** |
+| Winner's units killed after T0 | 1 (a Horse Raider) | 36: units 33 (Raider 14, Zealot 12, Desert Archer 3, ...), friendly fire 7; no tower | 24: units 19, friendly fire 5; no tower |
+| Winner at the end | 19 army, pop 26 / 76 | 58 army (42 in the hunt), pop 100 / 100 | 68 army, pop 100 / 100 |
+
+**The reading.**
+- **M1 is a wave razing slowly with half the army at home.** From 56,000 to the end seat 0 has one wave out (it never
+  ends: its members are always busy, so BUG-0598's idle rule never fires, and no other wave can start while it is out). It
+  knows every one of seat 3's buildings from 62,000 (16 of 18, then all of them) and razes them one at a time, 26 in 24,578
+  ticks, a median 927 ticks apart, with about 8 members; the 9 or 10 army units trained after the wave left (16-19 alive,
+  pop 25 / 76) stand at the rally point, since only a wave start makes a unit a member. Nothing kills them (one loss after
+  T0); seat 3 has at most one army unit after 58,000 and no worker after 74,000. Seat 2, its ally, has no army at all.
+- **M2 and M3 are hunts that do not look again where the beaten side rebuilds.** Both losing Whirlwind seats are reduced to
+  one or two buildings (M3 at 50,000: one Supply Cache at (116, 382) and eight workers; M2 at 64,000: an Archer Camp and the
+  same Supply Cache, 21 workers). No enemy building is known, so the winner hunts. The beaten seat then rebuilds **on the
+  cell its last Holy Camp stood on, (328, 404)** (M3 from about 54,000, M2 from about 66,000), up to 15 buildings and 12-14
+  units. The hunt had swept that ground at the start of its pass and marked those points visited; it reaches them again only
+  on its next pass (M3: pass 0 ran from about 48,300 to 77,000, pass 1 found the camp at about 87,000; M2: the second hunt,
+  from 87,650, found it at 92,535). Hence the two long gaps between razes (19,201 and 23,340 ticks), 74.8 % and 77.8 % of the
+  thinks in bucket (3), and a winner standing at 100 / 100 with half its army at home. M2's last 11,310 ticks are the old
+  "one worker left" hunt (seat 1 has no building from 94,000).
+- No match shows the defense, the cooldown or the start threshold as a cause ((1), (4), (5) small or an armyless seat), and
+  no wave-end cause dominates (each match has at most one wave end after T0).
+
+**The gate, clause by clause.**
+- **(g1) fails.** One bucket holds at least half of the winning side's thinks in two matches: (3) hunting, 74.8 % (M2) and
+  77.8 % (M3). **The third contradicts it:** M1's winner never hunts after T0 (0 thinks); its seat 0 spends 98.2 % in (2a), a
+  wave on a building that is razing, and its tail is the wave's pace with half the army left at home. No bucket holds half
+  in M1 and in either other match ((2a) is 15-17 % in M2 / M3; read per side, M1's (5) is 50.0 % only because seat 2 has no
+  army). So the three long matches have two causes, not one. Read the other way ("0 % neither supports nor refutes"), a
+  hunting cure still could not meet the bar's first clause: M1 cannot end earlier through a rule it never reaches.
+- (g2), for the record: a hunting cure of the size asked for exists (candidate 2 below, about 60 lines in
+  `MilitaryManager`).
+- (g3), for the record: candidate 2 can be written on saved fields only (`HuntFindTick`, `HuntFindPoint`) and an existing
+  knob (`ai.huntMemory`); candidate 2's other form (re-look at the enemies' start locations) needs a per-start "last looked
+  at" tick, a new saved field.
+- (g4), for the record: hunting already requires no enemy building known; a cure's condition would add "no enemy army unit
+  seen for `ai.huntMemory`" (`Board.EnemyArmyTick`), both read from the seat's own view.
+- Since g1 fails, stage 2 (E, F, the pin move) was not started.
+
+**Questions for the Producer (M6-S17, rule 67): the candidate cures, ranked.** Each would be a task of its own (the brief
+allows one cure); together they are what would move all three matches.
+1. **Reinforce a wave in progress once the enemy's army is spent** (`MilitaryManager.Wave`). *Counter:* army units not
+   members while a wave or hunt is out, about half the army in all three matches (9.4 of 17.7, 28.0 of 54.5, 34.4 of 61.2);
+   M1's bucket (2a) 98.2 % at a median 927 ticks a building with 8 members. *What the player sees:* once the enemy army has
+   not been seen for a while, soldiers trained at home walk out and join the attack instead of waiting at the rally point.
+   *Rough size:* 50-80 lines (free non-members made members owed an `AttackMove`, as a wave start does; the start's half-pop
+   raised by theirs so the retreat rule stays meaningful). *Data / save:* none if "spent" is "no enemy army unit seen for
+   `ai.huntMemory`" (`Board.EnemyArmyTick`, saved); a knob of its own (`ai.reinforceAfter`) if the Producer wants another
+   time. *Expected:* M1's tail roughly halved (about twice the members on its buildings; inside 72,000 plausible), M2 / M3
+   moved little (their delay is the search, not the razing). Recommendation: first.
+2. **A hunt looks again where the beaten side's last buildings stood** (`MilitaryManager.Hunt`). *Counter:* bucket (3)
+   74.8 % / 77.8 %; the rebuilt Holy Camp on the very cell (328, 404) its predecessor was razed on, found only on the next
+   pass, 19,201 / 23,340 ticks later. *What the player sees:* a hunting army goes back now and then to the place it last
+   razed buildings. *Rough size:* about 60 lines: while hunting with no fresh sighting, once `ai.huntMemory` has passed since
+   the last find went (`HuntFindTick`), the next target is `HuntFindPoint` and the stamp moves to now (the find point is set
+   only for a building a hunt found; in M2 / M3 the last razes before the gap were made by a wave that had turned into a hunt
+   and found buildings again, 3 / 2 and 3 / 3 times, so it is likely but not verified that the point was 15 m or less from
+   (328, 404)). *Data / save:* none
+   (both fields saved since M6-S14), but `HuntFindTick` would then mean "last looked at" as well, which `BeginHunt`'s resume
+   reads: to verify, or a new saved field (format 12) to keep the meanings apart. The other form, the live enemies' start
+   locations looked at again, needs a per-start tick (a new saved field), and in both matches the rebuild stood about 60 m
+   from seat 1's start, beyond a unit's 14 m sight from the start's sweep point. *Expected:* M2 / M3 shortened by up to the
+   long gap; M1 not moved. Recommendation: second, after 1, measured apart.
+3. **Spread a finishing wave over several known buildings** (members split by nearest building once no enemy army is seen).
+   *Counter:* M1's one-building-at-a-time pace. *Rough size:* 100-150 lines. Likely smaller gain than 1 (the same damage,
+   less walking). Recommendation: not now.
+4. **M2's last worker** (11,310 ticks, one Whirlwind worker, no building): the lone-worker family (BUG-1116); not this
+   task's measure.
+
+**C. BUG-1976 (`Ai/CriterionMatch`).** `CriterionMatch.OnItsDefeatTick` (new, test harness): check (e) accepts a refusal
+`<kind>:PlayerDefeated` when the command applies on the tick its own seat is defeated (`Result.DefeatedAt[player] ==
+command.Tick`: the tick number after the tick whose defeat check put the seat out, which is when a command sent at that
+tick's think applies); the same refusal on any other tick is still an error. Tests: `Ai/CriterionDefeatTickTests` (the flat
+scene, three human seats, seat 1's Stop sent between ticks as a think would, seat 1 put out by freeing its units and
+buildings): the Stop applying on the defeat tick is refused and the match plays on with no error (red before the fix: "tick
+11: player 1's Stop refused as Stop:PlayerDefeated, a kind not documented"); a Stop sent after the defeat is still an error
+(at tick 12); the predicate's three sides. **Vathar Crossing 2v2 seed 2, every check on**
+(`Stress/WinnerFinishTraceTests.Bug1976_*`): **ends at 44,452, team 1**, seat 1 out at 27,261, seat 3 at 44,452, waves 22,
+hunts 12, no error; refusals AttackMove UnitGone 1, Build Blocked 1, SealsGround 2, UnitInTheWay 6, Gather PlayerDefeated 1
+(the BUG-1976 Gather); longest streak 1. It is now the nearest clean seed to seed 1 (inside 72,000); the 2v2 criterion row
+stays on seed 3 (`Ai/MatchCriterionTests` unchanged in this task; moving it is the Producer's call).
+
+**D. Words.** BUG-1978 items 4 and 5 in "Implementation (M6-SH4)": the BUG-1974 sentence now says the finishing tail is about
+64,000-82,398 (seat 3's last 16 buildings), with QA's figures from 40,000; question 6 moved after question 5 (its number
+kept, since other text cites "question 6"). The "Content tests" row of the roster-landing table drops
+`Content/PagePinReadinessTests` (docs/01 2026-11-29 (c) (4)).
+
+**Runs (stage 1's tree).** The trace class by name in Release, each match in its own process: M1 1 m 19 s, M2 1 m 43 s, M3
+1 m 18 s, the seed-2 row 4 m 29 s; all four green, the bucket sums equal to each winning seat's think count, two runs of the
+three matches printing the same figures. The default loop (exactly `dotnet test sim/Rts.Sim.Tests --filter
+"Category!=Perf&Category!=Stress&Category!=Soak"`, the worktree, Debug, beside the other tracks' runs): **11,485 passed / 0
+failed / 19 skipped of 11,504 in 55 m 7 s**, no pin edited (the 19 skips those listed under "Implementation (M6-SH4)"; of the 18
+rows above M6-SH4's 11,486, this task's are `Ai/CriterionDefeatTickTests`' 3, the rest came with the merges before the base). `Ai/MatchCriterionTests` and
+`sim/Rts.Sim/` unchanged, so the golden replay's body and header are byte for byte the base's. `dotnet build RtsGame.sln
+--no-incremental`: 0 errors, 0 warnings. `tools/qa/smoke.ps1`: PASS. Nothing under `game/` changed.
 
 ## Testing strategy
 
