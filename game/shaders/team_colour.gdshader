@@ -25,6 +25,10 @@ uniform float prop_roughness = 0.8;
 uniform bool use_atlas = false;
 uniform vec2 atlas_grid = vec2(1.0);
 uniform float brightness = 1.0;
+// M8-V1: a hidden unit's darkening, per instance (UnitViews.HiddenDarkness at the full hidden look; 0 everywhere else), so the
+// one material per type and player is shared by hidden and seen figures alike. Its see-through half is the instance's own
+// GeometryInstance3D.transparency.
+instance uniform float hidden_dark = 0.0;
 
 void fragment() {
 	vec4 texel;
@@ -49,7 +53,7 @@ void fragment() {
 		discard;
 	}
 	float shade = clamp(texel.r * gain, 0.0, 1.0);
-	ALBEDO = mix(texel.rgb, team_colour * shade, team) * brightness;
+	ALBEDO = mix(texel.rgb, team_colour * shade, team) * brightness * (1.0 - hidden_dark);
 	ROUGHNESS = mix(roughness, prop_roughness, prop);
 	METALLIC = 0.0;
 }

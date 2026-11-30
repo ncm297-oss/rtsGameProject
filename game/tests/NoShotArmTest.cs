@@ -36,6 +36,9 @@ namespace Rts.Game.Tests;
 /// <item>(T) the Sapper's throw (a type whose attack clip is one-shot): after a windup with no shot, its clip never plays the
 /// throw's follow-through, in either case.</item>
 /// <item>(P) the real engine frames, the tree paused while the arm eases back: the angle and the tick stand still for 30 frames.</item>
+/// <item>(K) M8-V1 (BUG-1988): in a second match, a tower in building slot 1 and a Catapult in unit slot 1 (both generation 1: the
+/// handles alias) and the tower's shot on the Catapult's empty release tick: the Catapult is noted NoShot, its stone never
+/// hidden and its arm at rest within 10 ticks. The shot helpers count a unit's shots only (a building's handle is not a unit's).</item>
 /// </list>
 /// </remarks>
 public partial class NoShotArmTest : MachineSceneBase
@@ -73,6 +76,12 @@ public partial class NoShotArmTest : MachineSceneBase
                 await PauseRow();
                 Runner.Ticked -= OnTick;
                 await EndMatch();
+                // (K) needs fresh stores (both slot 1s at generation 1), so it has a match of its own (unrecorded: it writes positions).
+                StartMatch(fog: false, drive: true);
+                Runner.Ticked += OnTick;
+                AliasRow();
+                Runner.Ticked -= OnTick;
+                await EndMatch();
             }
         }
         catch (Exception ex)
@@ -98,6 +107,13 @@ public partial class NoShotArmTest : MachineSceneBase
     // shot can reach it, so the next tick (the release tick) fires nothing.
     private void OnTick(Simulation sim)
     {
+        foreach (int k in _keepAlive)
+            if (U.Alive[k]) U.Hp[k] = Data.Units[U.TypeId[k]].Hp;
+        if (_bait >= 0 && U.Alive[_bait])
+        {
+            if (W.TickNumber == _baitAt) U.Position[_bait] = U.PrevPosition[_bait] = _baitIn;
+            if (W.TickNumber == _baitOutAt) U.Position[_bait] = U.PrevPosition[_bait] = _baitOut;
+        }
         if (_forceSlot < 0 || !U.Alive[_forceSlot] || _forceDummy < 0 || !U.Alive[_forceDummy]) return;
         if (_releaseTick < 0 && U.WindupTicks[_forceSlot] == 1)
         {
@@ -147,18 +163,22 @@ public partial class NoShotArmTest : MachineSceneBase
             bool ok = true;
             for (int i = 0; i < U.Capacity && ok; i++)
                 if (U.Alive[i]) ok = NVector2.Distance(U.Position[i], p) > far;
+            // (K) places buildings: keep clear of those too.
+            for (int i = 0; i < W.Buildings.Capacity && ok; i++)
+                if (W.Buildings.Alive[i]) ok = NVector2.Distance(W.NavGrid.CellCenter(W.Buildings.Cell[i] % W.NavGrid.Width, W.Buildings.Cell[i] / W.NavGrid.Width), p) > far;
             if (ok) return p;
         }
         return FlatSpot(0, reach);
     }
 
-    // Shots `attacker` fired on the last tick (still at their launch point).
+    // Shots unit `attacker` fired on the last tick (still at their launch point). BUG-1988: a building's shot whose handle
+    // equals the unit's is not the unit's.
     private int NewShots(EntityHandle attacker)
     {
         int n = 0;
         ProjectileStore p = W.Projectiles;
         for (int k = 0; k < p.Capacity; k++)
-            if (p.Alive[k] && ShotEnds.Of(p, k).Attacker == attacker && p.Position[k] == p.PrevPosition[k]) n++;
+            if (p.Alive[k] && UnitViews.IsUnitsShot(ShotEnds.Of(p, k), attacker) && p.Position[k] == p.PrevPosition[k]) n++;
         return n;
     }
 
@@ -167,8 +187,25 @@ public partial class NoShotArmTest : MachineSceneBase
         int n = 0;
         ProjectileStore p = W.Projectiles;
         for (int k = 0; k < p.Capacity; k++)
-            if (p.Alive[k] && ShotEnds.Of(p, k).Attacker == attacker) n++;
+            if (p.Alive[k] && UnitViews.IsUnitsShot(ShotEnds.Of(p, k), attacker)) n++;
         return n;
+    }
+
+    // New shots by any building on the last tick, and of those how many carry unit `slot`'s handle (BUG-1988's alias).
+    private (int Building, int Aliasing) NewBuildingShots(int slot)
+    {
+        int building = 0, alias = 0;
+        ProjectileStore p = W.Projectiles;
+        EntityHandle self = Handle(slot);
+        for (int k = 0; k < p.Capacity; k++)
+        {
+            if (!p.Alive[k] || p.Position[k] != p.PrevPosition[k]) continue;
+            ShotEnds e = ShotEnds.Of(p, k);
+            if (!e.AttackerIsBuilding) continue;
+            building++;
+            if (e.Attacker == self) alias++;
+        }
+        return (building, alias);
     }
 
     private int CooldownEnd => _releaseTick + _attack.CooldownTicks - _attack.WindupTicks;
@@ -527,6 +564,122 @@ public partial class NoShotArmTest : MachineSceneBase
         _forceSlot = _forceDummy = -1;
         Free(c);
         Free(d);
+    }
+
+    // ---- (K) ----
+
+    // Units kept alive by topping their hit points up after every tick, and the bait the tower shoots (put in its range on
+    // `_baitAt`, out on `_baitOutAt`): (K)'s scaffolding, as QaM6V36Test's (T).
+    private readonly List<int> _keepAlive = new();
+    private int _bait = -1, _baitAt = -1, _baitOutAt = -1;
+    private NVector2 _baitIn, _baitOut;
+
+    // The second player's first building type `want` accepts, placed round `centre`: its building slot (-1: none placed).
+    private int FirstBuilding(int player, NVector2 centre, Func<BuildingDef, bool> want)
+    {
+        int faction = W.Config.Seats[player].Faction;
+        for (int b = 0; b < Data.Buildings.Length; b++)
+        {
+            BuildingDef def = Data.Buildings[b];
+            if (def.Faction != faction || !want(def)) continue;
+            var anchor = centre - new NVector2(def.FootprintWidth, def.FootprintHeight) * (Rts.Sim.Map.MapConstants.CellSize / 2f) + new NVector2(0.5f, 0.5f);
+            var before = new bool[W.Buildings.Capacity];
+            for (int i = 0; i < before.Length; i++) before[i] = W.Buildings.Alive[i];
+            Sim.Enqueue(Command.SpawnBuilding(player, b, anchor));
+            Tick();
+            Tick();
+            for (int i = 0; i < W.Buildings.Capacity; i++)
+                if (W.Buildings.Alive[i] && !before[i]) return i;
+        }
+        return -1;
+    }
+
+    private void AliasRow()
+    {
+        // The second player keeps a unit (unit slot 0) so it is never defeated, and a first building (building slot 0), so the
+        // tower takes building slot 1 as the Catapult takes unit slot 1, both at generation 1.
+        int keeper = Dummy(FarSpot(80f, 6));
+        int filler = FirstBuilding(1, FarSpot(60f, 10), d => d.Hp > 0 && d.Attack == null);
+        NVector2 spot = FarSpot(60f, 14);
+        int tower = FirstBuilding(1, spot, d => d.Attack is AttackDef a && a.ProjectileTypeId >= 0);
+        if (!Check(keeper >= 0 && filler >= 0 && tower >= 0, $"(K) keeper {keeper}, filler {filler}, tower {tower}")) return;
+        BuildingDef towerDef = Data.Buildings[W.Buildings.TypeId[tower]];
+        AttackDef towerAttack = towerDef.Attack!;
+        NVector2 cspot = FarSpot(towerAttack.Range + 20f, 14);
+        int c = Spawn(0, Swinger, cspot);
+        bool aliased = c == tower && U.Generation[c] == W.Buildings.Generation[tower];
+        GD.Print($"(K) tower {towerDef.Key} in building slot {tower} gen {W.Buildings.Generation[tower]}; the Catapult in unit slot {c} gen {(c >= 0 ? U.Generation[c] : -1)}: handles alias {aliased}");
+        if (!Check(c >= 0 && aliased, "(K) the tower's and the Catapult's handles do not alias")) return;
+        int d = Dummy(cspot + new NVector2(-12f, 0f));
+        _baitOut = FarSpot(towerAttack.Range + 20f, 4);
+        _baitIn = spot + new NVector2(0f, Math.Min(towerAttack.Range - 4f, 10f));
+        _bait = Spawn(0, Still, _baitOut);
+        Sim.Enqueue(Command.HoldPosition(0, Handle(_bait)));
+        _keepAlive.AddRange(new[] { c, d, _bait });
+        // The tower's latency: the bait in on tick t, the tower's shot on t + L (staggered scans: re-measured on each try).
+        _baitAt = W.TickNumber + 1;
+        _baitOutAt = -1;
+        int fired = -1;
+        for (int f = 0; f < 60 * 10 && fired < 0; f++)
+        {
+            int before = W.TickNumber;
+            Frame(1.0 / 60.0);
+            if (W.TickNumber != before && NewBuildingShots(c).Building > 0) fired = W.TickNumber;
+        }
+        int latency = fired - _baitAt;
+        _baitOutAt = W.TickNumber + 1;
+        for (int f = 0; f < 6; f++) Frame(1.0 / 60.0);
+        if (!Check(fired > 0 && latency > 0, $"(K) the tower never shot the bait (latency {latency})")) return;
+        Sim.Enqueue(Command.Attack(0, Handle(c), Handle(d), false));
+        bool hit = false;
+        for (int attempt = 0; attempt < 8 && !hit; attempt++)
+        {
+            // A natural release first (the Catapult fires at its dummy); the next release is that plus its cooldown.
+            int natural = -1;
+            for (int f = 0; f < 60 * 20 && natural < 0; f++)
+            {
+                int before = W.TickNumber;
+                Frame(1.0 / 60.0);
+                if (W.TickNumber != before && NewShots(Handle(c)) > 0) natural = W.TickNumber;
+            }
+            if (!Check(natural >= 0, "(K) the Catapult never fired at its dummy")) break;
+            int next = natural + _attack.CooldownTicks;
+            _baitAt = next - latency;
+            _baitOutAt = next + 2;
+            (_forceSlot, _forceDummy, _forceTo, _releaseTick) = (c, d, U.Position[c] + new NVector2(-3f, 0f), -1);
+            int towerTick = -1, aliasShots = 0, catShots = 0, hidden = 0, lastAway = -1;
+            var note = UnitViews.SwingNote.None;
+            for (int f = 0; f < 60 * 20; f++)
+            {
+                int before = W.TickNumber;
+                Frame(1.0 / 60.0);
+                if (W.TickNumber != before)
+                {
+                    var n = NewBuildingShots(c);
+                    if (n.Building > 0 && towerTick < 0 && W.TickNumber >= _baitAt) towerTick = W.TickNumber;
+                    if (_releaseTick >= 0 && W.TickNumber == _releaseTick) { aliasShots = n.Aliasing; catShots = NewShots(Handle(c)); }
+                }
+                if (_releaseTick < 0 || W.TickNumber < _releaseTick) continue;
+                if (W.TickNumber >= CooldownEnd - 2) break;
+                if (note == UnitViews.SwingNote.None) note = Units.NoteOf(W, c);
+                if (Units.ShotHidden(c)) hidden++;
+                if (Units.ShownSwing(c) > 0f) lastAway = W.TickNumber - _releaseTick;
+            }
+            int release = _releaseTick;
+            _forceSlot = _forceDummy = -1;
+            hit = towerTick == release && release >= 0;
+            GD.Print(string.Create(CultureInfo.InvariantCulture,
+                $"(K) try {attempt}: Catapult release tick {release} (predicted {next}), tower shot on {towerTick}; on the release tick the Catapult's own new shots {catShots}, the tower's with the Catapult's handle {aliasShots}; noted {note}, stone hidden on {hidden} frames, arm last away {lastAway} ticks after the release"));
+            if (hit)
+                Check(catShots == 0 && aliasShots > 0 && note == UnitViews.SwingNote.NoShot && hidden == 0 && lastAway < 10,
+                    $"(K) BUG-1988: a tower's shot (aliasing {aliasShots}) on the Catapult's empty release tick: own shots {catShots}, noted {note}, stone hidden on {hidden} frames, arm last away {lastAway} (want 0, NoShot, 0, < 10)");
+            else if (towerTick >= 0 && _baitAt >= 0) latency = towerTick - _baitAt;
+            U.Position[d] = U.PrevPosition[d] = U.Position[c] + new NVector2(-12f, 0f);
+            Sim.Enqueue(Command.Attack(0, Handle(c), Handle(d), false));
+        }
+        Check(hit, "(K) could not line a tower shot up with the Catapult's release tick in 8 tries");
+        _keepAlive.Clear();
+        _bait = _baitAt = _baitOutAt = -1;
     }
 
     private void Known(bool ok, string bug, string message)

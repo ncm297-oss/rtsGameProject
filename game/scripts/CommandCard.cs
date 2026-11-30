@@ -33,6 +33,10 @@ namespace Rts.Game;
 /// that has it is off cooldown (<see cref="AbilityCaster.SoonestReady"/>); a press or its key arms ability targeting
 /// (<see cref="SelectionController.BeginAbility"/>); M4-V6d: a no-target (selfAura) ability's press casts at once instead
 /// (Shift queues it) and its tooltip has no range. Holds view state only (which menu is open).
+/// M8-V1: a train button of a unit type with a limit (<c>maxAlive</c>) shows "count / limit" at its top right
+/// (<c>World.UnitLimit</c>: alive plus queued), greyed or not, rewritten the frame the count changes; an ability whose
+/// <c>requires</c> the local player has not met (<c>World.IsAbilityUnlocked</c>) is greyed with no line, and its press or key
+/// arms and sends nothing (<see cref="SelectionController.BeginAbility"/> asks too).
 /// </remarks>
 public partial class CommandCard : Control
 {
@@ -53,6 +57,7 @@ public partial class CommandCard : Control
     private static readonly StringName FontColor = "font_color";
     private static readonly Color CostColor = new(0.85f, 0.85f, 0.85f);
     private static readonly Color ReasonColor = new(1f, 0.45f, 0.4f);
+    private static readonly Color LimitColor = new(0.8f, 0.9f, 1f);
 
     /// <summary>A greyed production button's name and hotkey labels are drawn at this alpha (BUG-0123: Godot's disabled style doesn't reach child labels); the reason line stays full strength.</summary>
     public const float DimAlpha = 0.5f;
@@ -69,6 +74,11 @@ public partial class CommandCard : Control
     private readonly Label[] _names = new Label[Cells];
     private readonly Label[] _hints = new Label[Cells];
     private readonly Label[] _costs = new Label[Cells];
+    // M8-V1: a limited unit's "count / limit" (top right), the count on show per cell (-1: none), and per unit type the
+    // texts made so far, index count (a limited type's 0 to its limit made in Init; a count past it is made when it shows).
+    private readonly Label[] _limits = new Label[Cells];
+    private readonly int[] _shownCount = new int[Cells];
+    private string[][] _limitText = Array.Empty<string[]>();
     private readonly StringName[] _cardActions = new StringName[Cells];
     private readonly string[] _gridKeys = new string[Cells];
     // M6-V8: the KeyMap.Version the key names were read at; a rebind re-reads them and lays the card out again.
@@ -139,7 +149,7 @@ public partial class CommandCard : Control
     /// <summary>The ability id of an <see cref="CardCommand.Ability"/> cell, else -1 (M4-V6a).</summary>
     public int AbilityAt(int i) => (uint)i < Cells && _actions[i] == CardCommand.Ability ? _types[i] : -1;
 
-    /// <summary>The whole seconds of cooldown an <see cref="CardCommand.Ability"/> cell shows (0 = live; -1 not set yet or not an ability cell; M4-V6a).</summary>
+    /// <summary>The whole seconds of cooldown an <see cref="CardCommand.Ability"/> cell shows (0 = live; -1 not set yet or not an ability cell; M4-V6a; M8-V1: <see cref="LockedAbility"/> while its <c>requires</c> is unmet).</summary>
     public int AbilitySecondsAt(int i) => (uint)i < Cells && _actions[i] == CardCommand.Ability ? _shownReason[i] : -1;
 
     /// <summary>The ability id of the visible <see cref="CardCommand.Ability"/> button under the cursor, else -1 (M4-V6d: <see cref="AbilityViews"/> draws a no-target ability's radius round its caster while it is hovered). Allocation-free.</summary>
@@ -164,6 +174,18 @@ public partial class CommandCard : Control
 
     /// <summary>The cost label of grid cell <paramref name="i"/> (build menu entries).</summary>
     public Label CostAt(int i) => _costs[i];
+
+    /// <summary>The limit label of grid cell <paramref name="i"/> (M8-V1: "count / limit" on a limited unit's train button, else empty).</summary>
+    public Label LimitAt(int i) => _limits[i];
+
+    /// <summary>The count a train cell's limit label shows (M8-V1, <c>World.UnitLimit</c>: alive plus queued), or -1 when it shows none.</summary>
+    public int LimitCountAt(int i) => (uint)i < Cells ? _shownCount[i] : -1;
+
+    /// <summary>What an ability cell shows for an ability whose <c>requires</c> the local player has not met (M8-V1): <see cref="AbilitySecondsAt"/>'s value then.</summary>
+    public const int LockedAbility = -2;
+
+    /// <summary>The text a limited unit's button shows (M8-V1): digits and a slash, no word, so no player-facing text in C#.</summary>
+    public static string LimitText(int count, int limit) => string.Create(CultureInfo.InvariantCulture, $"{count} / {limit}");
 
     /// <summary>The grid key name of cell <paramref name="i"/> from the input map (<c>card_&lt;i&gt;</c>).</summary>
     public string GridKey(int i) => _gridKeys[i];
@@ -203,9 +225,19 @@ public partial class CommandCard : Control
             };
             cost.AddThemeFontSizeOverride("font_size", 10);
             cost.AddThemeColorOverride("font_color", new Color(0.85f, 0.85f, 0.85f));
+            // M8-V1: a limited unit's count, top right, across from the hotkey (which is one or two letters, top left).
+            var limit = new Label
+            {
+                Name = "Limit", Position = new Vector2(ButtonWidth / 2f, 1f), Size = new Vector2(ButtonWidth / 2f - 4f, 14f),
+                HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = MouseFilterEnum.Ignore,
+            };
+            limit.AddThemeFontSizeOverride("font_size", 10);
+            limit.AddThemeColorOverride("font_color", LimitColor);
             b.AddChild(name);
             b.AddChild(hint);
             b.AddChild(cost);
+            b.AddChild(limit);
+            _limits[i] = limit;
             b.Pressed += () => Press(index);
             AddChild(b);
             _buttons[i] = b;
@@ -270,11 +302,15 @@ public partial class CommandCard : Control
         }
         _unitCost = new string[_data.Units.Length];
         _unitTip = new string[_data.Units.Length];
+        _limitText = new string[_data.Units.Length][];
         for (int t = 0; t < _data.Units.Length; t++)
         {
             UnitDef def = _data.Units[t];
             _unitCost[t] = string.Create(CultureInfo.InvariantCulture, $"{def.CostGold} / {def.CostWood}");
             _unitTip[t] = Tooltip(def.Description, f, def.CostGold, def.CostWood, def.Requires, ui);
+            // M8-V1: every count a limited type shows in play (0 to its limit), made once.
+            _limitText[t] = new string[def.MaxAlive > 0 ? def.MaxAlive + 1 : 0];
+            for (int c = 0; c < _limitText[t].Length; c++) _limitText[t][c] = LimitText(c, def.MaxAlive);
         }
         _techCost = new string[_data.Techs.Length];
         _techTip = new string[_data.Techs.Length];
@@ -297,6 +333,8 @@ public partial class CommandCard : Control
         {
             AbilityDef def = _data.Abilities[a];
             _abilityTip[a] = AbilityTooltip(def, ui);
+            // M8-V1: an ability with requires names them as a unit's or tech's tooltip does (ui.json's "Needs", the data's names).
+            if (!def.Requires.IsDefaultOrEmpty) _abilityTip[a] = $"{_abilityTip[a]}\n{ui.Hud(HudText.Needs)} {RequirementNames(def.Requires)}";
             _abilityNameSize[a] = FitNameSize(def.DisplayName);
             maxSeconds = Math.Max(maxSeconds, CeilSeconds(def.CooldownTicks));
         }
@@ -347,27 +385,36 @@ public partial class CommandCard : Control
         if (ReadOnly)
         {
             GreyAll();
+            // M8-V1: a limited unit's count reads the same in playback.
+            if (_shown == Mode.Production)
+                for (int i = 0; i < Cells; i++) if (_actions[i] == CardCommand.Train) ShowLimit(sim.World, i);
             return;
         }
         if (_shown == Mode.Production) Grey(sim.World, building);
         else if (_shown is Mode.BasicMenu or Mode.AdvancedMenu) GreyPlaces(sim.World);
-        else if (_shown is Mode.Units or Mode.Workers) GreyAbilities();
+        else if (_shown is Mode.Units or Mode.Workers) GreyAbilities(sim.World);
     }
 
     // Dims each ability button while no selected unit that has it is off cooldown, with the whole seconds left (rounded
-    // up) as its bottom line; touches a button only when that number changed.
-    private void GreyAbilities()
+    // up) as its bottom line; touches a button only when that number changed. M8-V1: an ability whose requires the local
+    // player has not met (World.IsAbilityUnlocked) is greyed with no line (no new text), and lit the first frame it is met.
+    private void GreyAbilities(World world)
     {
         for (int i = 0; i < Cells; i++)
         {
             if (_actions[i] != CardCommand.Ability) continue;
-            int left = _sel.SoonestReady(_types[i]);
-            int seconds = Math.Min(left <= 0 ? 0 : CeilSeconds(left), _secondsText.Length - 1);
-            if (seconds == _shownReason[i]) continue;
-            _shownReason[i] = seconds;
-            bool ok = seconds == 0;
+            int shown;
+            if (!world.IsAbilityUnlocked(SelectionController.LocalPlayer, _types[i])) shown = LockedAbility;
+            else
+            {
+                int left = _sel.SoonestReady(_types[i]);
+                shown = Math.Min(left <= 0 ? 0 : CeilSeconds(left), _secondsText.Length - 1);
+            }
+            if (shown == _shownReason[i]) continue;
+            _shownReason[i] = shown;
+            bool ok = shown == 0;
             _buttons[i].Disabled = !ok;
-            _costs[i].Text = ok ? "" : _secondsText[seconds];
+            _costs[i].Text = shown > 0 ? _secondsText[shown] : "";
             _costs[i].AddThemeColorOverride(FontColor, CostColor);
             _names[i].Modulate = _hints[i].Modulate = ok ? Colors.White : Dimmed;
         }
@@ -412,6 +459,7 @@ public partial class CommandCard : Control
             {
                 world.CanTrain(SelectionController.LocalPlayer, building, _types[i], out TrainError e);
                 reason = (int)e;
+                ShowLimit(world, i);
             }
             else
             {
@@ -428,6 +476,19 @@ public partial class CommandCard : Control
             string cost = c == CardCommand.Train ? _unitCost[_types[i]] : _techCost[_types[i]];
             ShowReason(i, ok, ok ? cost : c == CardCommand.Train ? _ui.TrainText((TrainError)reason) : _ui.ResearchText((ResearchError)reason));
         }
+    }
+
+    // M8-V1: a train cell of a limited unit type shows "count / limit" (World.UnitLimit: the local player's live units of the
+    // type plus those its queues will make, as the rule counts them), greyed or not; written only when the count changes. A
+    // type without a limit shows nothing.
+    private void ShowLimit(World world, int i)
+    {
+        int type = _types[i];
+        int count = world.UnitLimit(SelectionController.LocalPlayer, type, out int n, out int limit) ? n : -1;
+        if (count == _shownCount[i]) return;
+        _shownCount[i] = count;
+        string[] texts = (uint)type < (uint)_limitText.Length ? _limitText[type] : Array.Empty<string>();
+        _limits[i].Text = count < 0 ? "" : (uint)count < (uint)texts.Length ? texts[count] : LimitText(count, limit);
     }
 
     // BUG-0126: a build-menu entry whose requirement is unmet is greyed with placement.requires ("Locked"), asked of the
@@ -461,9 +522,15 @@ public partial class CommandCard : Control
     {
         string tip = string.Create(CultureInfo.InvariantCulture, $"{TooltipWrap.Wrap(description)}\n{f.GoldName} {gold}  {f.WoodName} {wood}");
         if (requires.IsDefaultOrEmpty) return tip;
+        return $"{tip}\n{ui.Hud(HudText.Needs)} {RequirementNames(requires)}";
+    }
+
+    // "A, B": the display names of requirement ids (a tech's or a building's).
+    private string RequirementNames(System.Collections.Immutable.ImmutableArray<string> requires)
+    {
         var names = new string[requires.Length];
         for (int k = 0; k < names.Length; k++) names[k] = ProductionMenu.RequirementName(_data, requires[k]);
-        return $"{tip}\n{ui.Hud(HudText.Needs)} {string.Join(", ", names)}";
+        return string.Join(", ", names);
     }
 
     /// <summary>Opens the basic (B) or advanced (V) build menu; only with a worker subgroup active.</summary>
@@ -604,6 +671,8 @@ public partial class CommandCard : Control
         Array.Clear(_actions);
         Array.Fill(_types, -1);
         Array.Fill(_shownReason, -1);
+        Array.Fill(_shownCount, -1);
+        foreach (Label l in _limits) l.Text = "";
         _abilityType = -1;
         switch (mode)
         {

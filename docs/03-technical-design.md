@@ -5848,6 +5848,9 @@ counters in `StatusStore` (`HasStealth`, `StealthedUnits`), `FogStore.SeesUnitCe
   footprint centre (finished buildings only detect).
 - No shipped unit can be stealthed before M8, so no view scene changes by itself; a test scene needs a test-only source
   (`StealthTests.AddTo` is the sim-side pattern).
+- **Built (M8-V1, docs/04 "Ninth slice (M8-V1)"):** every drawn unit with `World.IsStealthed` true (own, an ally's, a detected
+  enemy's) has the hidden look (see-through and darker, eased over 0.25 s of game time); a Revealed one is drawn normal; an
+  undetected enemy's is not drawn (the fog rule, pinned by `StealthViewTest`); no "detected" marker and no detector rings yet.
 
 **For the data track (M4-5).** `units.json` takes an optional `"detector": <m>` (above 0, at most 64; refused at
 `units[k].detector`): D12 shipped the casters' 10 m (docs/02 "Caster" row, "Stealth and detection") on the Cadre Mage
