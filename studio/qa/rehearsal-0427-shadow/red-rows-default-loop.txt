@@ -1,0 +1,359 @@
+Rts.Sim.Tests.QA.Content.D30LandingQaTests.Mutant_OneOfTheTwo20s_Moved_TheStatusTooltipIsNamed(mutant: "onEnd.magnitude 0.3")
+Rts.Sim.Tests.QA.Content.D30LandingQaTests.Mutant_OneOfTheTwo20s_Moved_TheStatusTooltipIsNamed(mutant: "damageBonus 0.3")
+Rts.Sim.Tests.QA.Content.D30LandingQaTests.Mutant_OneOfTheTwo20s_Moved_TheStatusTooltipIsNamed(mutant: "damageBonus removed")
+Rts.Sim.Tests.QA.Content.D20PinQaTests.HouseNote_SaysWhatTheMenuMapRunsShow(faction: "shadow")
+Rts.Sim.Tests.StillStealthLoaderTests.Null_ReadsAsAbsent
+Rts.Sim.Tests.StillStealthLoaderTests.TheShippedData_HasNoField
+Rts.Sim.Tests.StillStealthLoaderTests.TheHash_IsUnchangedWithoutTheField_MovesWithIt_AndWithEachField
+Rts.Sim.Tests.StillStealthLoaderTests.TheField_Loads_StatusAndDelay_OnOneUnitOnly
+Rts.Sim.Tests.Content.BuildingContentTests.H_Requires_ShockHallNeedsTheInfantryHall_AgeIIBuildingsNeedAgeII_OthersNothing
+Rts.Sim.Tests.Content.BuildingContentTests.K_BUG0090_ATowerThatSaysItShootsAndSpots_HasAttackAndDetector_BothWays
+Rts.Sim.Tests.Content.BuildingContentTests.B_IdsAndNames_MatchTheFactionPages
+Rts.Sim.Tests.Content.BuildingContentTests.G_ThePagesBuildingTables_MatchTheRosterAndTemplate
+Rts.Sim.Tests.QA.Content.D38QaTests.TheShippedHash_IsWrittenOnlyInTheGoldenAndItsComment
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.AnAftermathOfBurning_IsReadAsItsOwnKind(tail: "When it ends, the unit is Burning (5 damage a seco"···, want: null)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.AnAftermathOfBurning_IsReadAsItsOwnKind(tail: "When it ends, the unit is Burning for 4 seconds.", want: null)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.EquivalentPhrasings_AreAccepted(key: "teblor_frenzied", text: "Slowed 20% for 4 seconds", mutant: "slowed 20% for 4 seconds")
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.EquivalentPhrasings_AreAccepted(key: "teblor_frenzied", text: "deals 20% more damage", mutant: "deals +20% damage")
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.EquivalentPhrasings_AreAccepted(key: "teblor_frenzied", text: "Slowed 20% for 4 seconds", mutant: "Slowed by 20% for 4 s")
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.EquivalentPhrasings_AreAccepted(key: "blood_oil_frenzy", text: "then are Slowed 20% for 4 seconds", mutant: "then are Slowed by 20% for 4 s")
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "teblor_frenzied", text: "Slowed 20% for 4 seconds", mutant: "Slowed 20%, attacks for 4 seconds", want: "teblor_frenzied description: data duration (the af"···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "blood_oil_frenzy", text: "then are Slowed 20%", mutant: "then are Blinded 20%", want: "blood_oil_frenzy description: data percentage (the"···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "teblor_frenzied", text: "deals 20% more damage", mutant: "attacks 20% faster", want: "teblor_frenzied description: data percentage (dama"···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "blood_oil_frenzy", text: "deal 20% more damage", mutant: "take 20% less damage", want: "blood_oil_frenzy description: data percentage (dam"···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "teblor_frenzied", text: "Slowed 20% for 4 seconds", mutant: "Blinded 20% for 4 seconds", want: "teblor_frenzied description: data percentage (the "···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.TheRightNumber_InTheWrongWords_IsNamed(key: "blood_oil_frenzy", text: "attack 40% faster and deal 20% more damage", mutant: "attack 20% faster and deal 40% more damage", want: "blood_oil_frenzy description: '40%' reads as a per"···)
+Rts.Sim.Tests.QA.Content.DH8DescriptionRuleQaTests.ShippedData_EveryRow_IsCleanUnderTheStricterRule
+Rts.Sim.Tests.StealthContentHashTests.TheStealthKinds_TheRulesFields_AndADetector_EachChangeTheHash
+Rts.Sim.Tests.QA.Content.ZealotPassivePinQaTests.ShippedPagesAndData_AreClean_ForPassivesStatusesAndDescriptions
+Rts.Sim.Tests.QA.Content.D33QaTests.AnAiSeatRecordingFromMain_IsRefusedBeforeTick1_AndPlaysOnMainsData
+Rts.Sim.Tests.QA.Content.D33QaTests.TheRebuiltMainData_HasTheDiffBasesHash_AndTheShippedDataD33s
+Rts.Sim.Tests.QA.Content.TechRosterQaTests.EveryFaction_HasExactlyOneFactionUpgrade_AtTheForge_NeedingAgeII
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 17)
+Rts.Sim.Tests.QA.Content.D33QaTests.AnAiSeatSaveFromMain_IsRefusedDataMismatch_NotThrown_AndLoadsOnMainsData
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 9)
+Rts.Sim.Tests.QA.Content.AiHouseRuleReportTests.MenuMapNormal_TwelfthHouse_Report(faction: "shadow")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 26)
+Rts.Sim.Tests.QA.Content.D20PinQaTests.DefenseLine_OneUnitCase_FollowsTheSizingRule(faction: "shadow")
+Rts.Sim.Tests.QA.Content.D20PinQaTests.DefenseLine_QuotesTheRulesJsonKnobs(faction: "shadow")
+Rts.Sim.Tests.QA.M6SH4ShadowCopyQaTests.TeleportShapeCheck_OnQasCopy_FindsTheOneTeleport
+Rts.Sim.Tests.QA.M6SH4ShadowCopyQaTests.StealthShapeCheck_OnQasCopy_FindsTheOneStandStillStealth
+Rts.Sim.Tests.QA.M6SH4ShadowCopyQaTests.QasCopy_Loads_WithTheShadeFaction
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 20)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 9)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 9)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 2)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 17)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 24)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 24)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 24)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 17)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 22)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 17)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 22)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 16)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 2)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 11)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 16)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 22)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 20)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 11)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 20)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 11)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 26)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 16)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 26)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 2, n: 2)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 9)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 0, n: 22)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.F_EachBuildOrderRow_EditedAlone_FailsNamingTheStep(faction: "shadow", k: 1, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 1, list: "buildOrder", unit: "shadow_aptorian_stalker")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 17)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 2, list: "buildOrder", unit: "shadow_archer")
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 2, list: "buildOrder", unit: "shadow_edur_ram")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 11)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 1, list: "buildOrder", unit: "shadow_hound")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 1, list: "buildOrder", unit: "shadow_edur_ram")
+Rts.Sim.Tests.UnitLimitTests.TheAccessor_GivesCountAndLimit_FalseWithoutOne
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 0, list: "buildOrder", unit: "shadow_edur_ram")
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 0, list: "buildOrder", unit: "shadow_hound")
+Rts.Sim.Tests.M86ContentHashTests.TheHash_IsTheGoldensWithoutTheNewFields_AndMovesWithEach
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 2, list: "buildOrder", unit: "shadow_aptorian_stalker")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 1, list: "buildOrder", unit: "shadow_krisnan_sorcerer")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 24)
+Rts.Sim.Tests.QA.Content.UnitRosterQaTests.EveryShippedUnit_MatchesQaTable_AndNothingElseShips
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 2)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Range 18 m, radius 6 m.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Takes 1.2 s to cast.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Both linger 1 s after a unit leaves.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Usable every 45 seconds.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Recharges in 45 s.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Blinded for 1 second after leaving the storm.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " Cooldown of 45 s.", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.TheWordsAroundADuration_ChooseItsField(sentence: " (45 s cooldown)", passes: True)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 0, list: "buildOrder", unit: "shadow_krisnan_sorcerer")
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 16)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 2, list: "buildOrder", unit: "shadow_krisnan_sorcerer")
+Rts.Sim.Tests.Content.AbilityContentTests.ANumberWithNoRoleWord_MustBeOneOfTheDataNumbers(text: "Calls up a sandstorm", mutant: "Calls up 6 sandstorms", passes: True)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "Slowed by 30%", mutant: "Slowed by 30% (recharge: 45 s)", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "Your own units are unaffected.", mutant: "Your own units are unaffected. Blinded for 1 secon"···, number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "a sandstorm for 12 seconds", mutant: "a 6-metre sandstorm for 12 seconds", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "cusser", text: "120 siege damage", mutant: "120 siege dmg", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "telas_fire", text: "taking 10 magic damage a second", mutant: "taking 10 magic dmg a second", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "for 12 seconds:", mutant: "for 12 seconds and its effects linger after it lea"···, number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "Slowed by 30%", mutant: "Slowed by 30% (cooldown: 45 s)", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0440_AWordingNamesItsField(key: "sandstorm", text: "a sandstorm for 12 seconds", mutant: "a 12-second sandstorm", number: null, role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0500_ALingerWordAfterTheNumberOrFourWordsBefore_ReadsAsLingering(sentence: " A 1 s linger after leaving.", role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0500_ALingerWordAfterTheNumberOrFourWordsBefore_ReadsAsLingering(sentence: " The effects linger on a unit for 1 s.", role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.BUG0500_ALingerWordAfterTheNumberOrFourWordsBefore_ReadsAsLingering(sentence: " A 1-second linger after leaving.", role: null)
+Rts.Sim.Tests.Content.AbilityContentTests.StealthedAndRevealed_AreLoaded_AndStrictlyPinned
+Rts.Sim.Tests.Content.AbilityContentTests.APendingStatusDescription_ReportsItsNumbers_ButNeverFails
+Rts.Sim.Tests.Content.AbilityContentTests.EveryAbilityAndStatusDescription_StatesItsOwnDataNumbersInTheirRoles
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 11)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 2, list: "buildOrder", unit: "shadow_hound")
+Rts.Sim.Tests.QA.Content.AiContentQaTests.B_AnAgeIIUnitInTheAgeIMix_FailsNamingIt(faction: "shadow", k: 0, list: "buildOrder", unit: "shadow_aptorian_stalker")
+Rts.Sim.Tests.Content.TeblorLandingPinTests.OnTheCopy_TheTechPins_AtoD_Pass_WithTheStatusDurationArm
+Rts.Sim.Tests.Content.TeblorLandingPinTests.AFrenzyDescriptionSaying25_AgainstDamageBonus02_Fails
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 2)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 11)
+Rts.Sim.Tests.Content.TeblorLandingPinTests.OnTheCopy_TheAbilityRows_Descriptions_AndDocs02StatusRows_Pass
+Rts.Sim.Tests.Content.TeblorLandingPinTests.OnTheCopy_TheBuildingPins_Pass_WithTheScaleColumn
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 20)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 22)
+Rts.Sim.Tests.ForestStealthTests.OnDataWithoutTheBlock_NoPerUnitStateExists_AndThePassReturnsAtOnce
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 24)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 20)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 15)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 25)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 9)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 24)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 16)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 22)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 10)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 7)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 23)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 19)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 13)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 17)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 6)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 12)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 5)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 14)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 1)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 18)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 9)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 21)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 20)
+Rts.Sim.Tests.Content.TeblorRosterPinTests.TheTeblorIds_AreAppended_AfterEveryShippedId
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 2, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 3)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 16)
+Rts.Sim.Tests.Content.SummonedRowReadinessTests.TheCopy_CarriesAFourthShadowShapedFaction_WithTheSummonedRowTheSpawnAndTheRequirement
+Rts.Sim.Tests.Content.AiSpendingReportTests.GeneratedNormal_PagesAndDocs03_QuoteTheReport
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 8)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 26)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 1, n: 4)
+Rts.Sim.Tests.QA.Content.AiContentFileSideQaTests.EachAiJsonStep_TriggerEditedAlone_FailsThePagePinNamingTheStep(faction: "shadow", k: 0, n: 2)
+Rts.Sim.Tests.ForestStealthLoaderTests.TheShippedData_HasNoBlock_AndNoFactionHasTheBonus
+Rts.Sim.Tests.ForestStealthLoaderTests.TheBlock_Loads_StatusDelayAndExceptedSlots
+Rts.Sim.Tests.StillStealthSaveBytesTests.ASaveOnTheShippedData_IsTheBytesMainWrites
+Rts.Sim.Tests.StillStealthSaveBytesTests.ASaveOnTheForestCopy_IsTheBytesMainWrites
+Rts.Sim.Tests.StillStealthMatchTests.ChangingAnyStillField_ChangesTheStateHash_WhenTheDataHasTheField
+Rts.Sim.Tests.StillStealthTests.C9_OnDataWithoutTheField_NoStoreExists_AndThePassReturnsAtOnce
+Rts.Sim.Tests.StealthTests.TheData_StealthedAndRevealedLoad_AndOnlyTheTestSourcesExist(data: "shipped")
+Rts.Sim.Tests.StealthTests.TheData_StealthedAndRevealedLoad_AndOnlyTheTestSourcesExist(data: "shadowShapedCopy")
+Rts.Sim.Tests.StillStealthMatchTests.AForgedSave_ThePartWithoutTheField_OrTheFieldWithoutThePart_IsRefused
+Rts.Sim.Tests.QA.Content.AiContentQaTests.G_TheCompositionTable_IsTheFilesWeights_AndTheSumsHold(faction: "shadow", k: 0)
+Rts.Sim.Tests.Content.AiContentTests.A_EachPage_IsItsAiFile_BothWays
+Rts.Sim.Tests.Content.AiContentTests.A_BothFiles_HoldThreeOpenings_StandardFirst
+Rts.Sim.Tests.QA.Content.AiContentQaTests.G_TheCompositionTable_IsTheFilesWeights_AndTheSumsHold(faction: "shadow", k: 2)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.G_TheCompositionTable_IsTheFilesWeights_AndTheSumsHold(faction: "shadow", k: 1)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.ADescriptionWithNoNumbers_Passes(key: "cusser", text: "120 siege damage", mutant: "siege damage")
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.ADescriptionWithNoNumbers_Passes(key: "sandstorm", text: "Calls up a sandstorm for 12 seconds: enemy units i"···, mutant: "Calls up a sandstorm: enemy units inside are Blind"···)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.ADescriptionWithNoNumbers_Passes(key: "blinded", text: "sight drops to 2 m, and it can't attack anything m"···, mutant: "sight drops, and it can't attack far")
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.TheLinger_AndTheZoneLife_AreNotInterchangeable(text: "Your own units are unaffected.", mutant: "Your own units are unaffected. The effects linger "···, passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.TheLinger_AndTheZoneLife_AreNotInterchangeable(text: "for 12 seconds", mutant: "for 12 seconds", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.TheLinger_AndTheZoneLife_AreNotInterchangeable(text: "Your own units are unaffected.", mutant: "Your own units are unaffected. Blinded for 1 secon"···, passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.AValueInTwoRoles_PassesInEither(sentence: " Usable every 12 seconds.", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.AValueInTwoRoles_PassesInEither(sentence: " (12 s cooldown)", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.AValueInTwoRoles_PassesInEither(sentence: " Range 12 m.", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.ALandedPendingStatusOfAnUnknownKind_StatingNumbers_ReportsOnly
+Rts.Sim.Tests.QA.Content.DescriptionRoleQaTests.ShippedDescriptions_HaveNoProblems_AndBurningAndSlowedStateNoNumbers
+Rts.Sim.Tests.Content.TechContentTests.A_EachFaction_ShipsExactlyItsFactionUpgrade_AsTheDocsSay
+Rts.Sim.Tests.Content.TechContentTests.C_ThePagesTechsTable_MatchesTheData
+Rts.Sim.Tests.Content.AiContentTests.F_TheThresholdsAndTargets_FollowFromTheData
+Rts.Sim.Tests.QA.Content.AiContentQaTests.H_MinArmyCost_IsRecomputedFromUnitsJson(faction: "shadow", k: 2)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.H_MinArmyCost_IsRecomputedFromUnitsJson(faction: "shadow", k: 1)
+Rts.Sim.Tests.QA.Content.AiContentQaTests.H_MinArmyCost_IsRecomputedFromUnitsJson(faction: "shadow", k: 0)
+Rts.Sim.Tests.QA.Content.D42QaTests.TheRebuiltBaseData_DiffersFromTheShipped_AndTheGoldenHeaderIsTheShipped
+Rts.Sim.Tests.QA.SaveSummaryMapIdQaTests.TheVersionGate_AndAnUnreadablePreset_GiveNoMapId
+Rts.Sim.Tests.TeleportLoaderTests.TheTestTeleports_Load_AndNoneShips(data: "shadowShapedCopy")
+Rts.Sim.Tests.Content.D34HashMoveTests.TheShippedHash_IsD34s_AndNotD33s
+Rts.Sim.Tests.Content.D34HashMoveTests.AnAiSeatRecordingFromD33_IsRefusedBeforeTick1_AndPlaysOnD33sData
+Rts.Sim.Tests.Content.D34HashMoveTests.AnAiSeatSaveFromD33_IsRefusedDataMismatch_NotThrown_AndLoadsOnD33sData
+Rts.Sim.Tests.QA.Content.BuildingRosterQaTests.EveryShippedBuilding_MatchesQaTable_AndNothingElseShips
+Rts.Sim.Tests.Content.D32PreFixtureTests.OnTheDiffBasesData_BothFixturesLoad
+Rts.Sim.Tests.Content.UnitContentTests.K2_AMutatedDocs02Detectors_FailsNamingTheCaster(text: "all casters (10 m)", mutant: "all casters (12 m)", want: "docs/02 Stealth and detection all casters: page 12"···)
+Rts.Sim.Tests.Content.UnitContentTests.K2_AMutatedDocs02Detectors_FailsNamingTheCaster(text: "all casters (10 m)", mutant: "all casters (12 m)", want: "docs/02 Stealth and detection all casters: page 12"···)
+Rts.Sim.Tests.Content.UnitContentTests.K2_AMutatedDocs02Detectors_FailsNamingTheCaster(text: "all casters (10 m)", mutant: "all casters", want: "docs/02 Stealth and detection all casters: states "···)
+Rts.Sim.Tests.Content.UnitContentTests.B_IdsAndNames_MatchTheFactionPages
+Rts.Sim.Tests.Content.UnitContentTests.I_OnlyTheCasters_Detect_At10m
+Rts.Sim.Tests.Content.UnitContentTests.K_AMutatedUnitNote_FailsNamingTheUnit(faction: "whirlwind", note: "Priest of the Whirlwind:", text: ", detector 10 m", mutant: "", want: "whirlwind.md Unit notes Priest of the Whirlwind de"···)
+Rts.Sim.Tests.Content.UnitContentTests.K_AMutatedUnitNote_FailsNamingTheUnit(faction: "whirlwind", note: "Desert Archer:", text: "Desert Archer: fires faster but hits softer than t"···, mutant: "Desert Scout: fires faster. Detector 8 m.", want: "whirlwind.md Unit notes: 'Desert Scout: fires fast"···)
+Rts.Sim.Tests.Content.UnitContentTests.K_AMutatedUnitNote_FailsNamingTheUnit(faction: "malazan", note: "Crossbowman:", text: "than a bow.", mutant: "than a bow. Detector 8 m.", want: "malazan.md Unit notes Crossbowman detector: page 8"···)
+Rts.Sim.Tests.Content.UnitContentTests.K_AMutatedUnitNote_FailsNamingTheUnit(faction: "whirlwind", note: "Priest of the Whirlwind:", text: "detector 10 m", mutant: "detector", want: "whirlwind.md Unit notes Priest of the Whirlwind de"···)
+Rts.Sim.Tests.Content.UnitContentTests.K_AMutatedUnitNote_FailsNamingTheUnit(faction: "malazan", note: "Cadre Mage:", text: "detector 10 m", mutant: "detector 12 m", want: "malazan.md Unit notes Cadre Mage detector: page 12"···)
+Rts.Sim.Tests.Content.UnitContentTests.H_TheUnitNotes_SayAttacksXOnly_ExactlyWhenTheDataNarrowsTargets
+Rts.Sim.Tests.Content.UnitContentTests.C_EveryNumber_MatchesThePage
+Rts.Sim.Tests.Content.UnitContentTests.G_ThePagesUnitTables_MatchTheRosterAbove
+Rts.Sim.Tests.Content.UnitContentTests.K3_AMutatedDetectorInTheData_FailsNamingTheUnit(faction: "malazan", unit: "malazan_crossbowman", field: "detector", rawJson: "10", wants: "malazan.md Unit notes Crossbowman detector: page n"···)
+Rts.Sim.Tests.Content.UnitContentTests.K3_AMutatedDetectorInTheData_FailsNamingTheUnit(faction: "whirlwind", unit: "whirlwind_priest", field: "detector", rawJson: null, wants: "whirlwind.md Unit notes Priest of the Whirlwind de"···)
+Rts.Sim.Tests.Content.UnitContentTests.K3_AMutatedDetectorInTheData_FailsNamingTheUnit(faction: "malazan", unit: "malazan_cadre_mage", field: "detector", rawJson: "12", wants: "malazan.md Unit notes Cadre Mage detector: page 10"···)
+Rts.Sim.Tests.Content.UnitContentTests.K3_AMutatedDetectorInTheData_FailsNamingTheUnit(faction: "whirlwind", unit: "whirlwind_priest", field: "description", rawJson: "\"Calls down the goddess's storm to blind and slow"···, wants: "whirlwind_priest detector: data has detector 10, d"···)
+Rts.Sim.Tests.Content.UnitContentTests.F_RadiusAndWindup_ArePinnedAsShipped
+Rts.Sim.Tests.Content.UnitContentTests.J_TheDetectors_MatchTheUnitNotes_TheDescriptions_AndDocs02_BothWays
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.BuildingPagePins_PassUnderCulture(culture: "ar-SA")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.BuildingPagePins_PassUnderCulture(culture: "tr-TR")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.BuildingPagePins_PassUnderCulture(culture: "de-DE")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.BuildingPagePins_PassUnderCulture(culture: "fr-FR")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.UnitPagePins_PassUnderCulture(culture: "tr-TR")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.UnitPagePins_PassUnderCulture(culture: "de-DE")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.UnitPagePins_PassUnderCulture(culture: "fr-FR")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.UnitPagePins_PassUnderCulture(culture: "ar-SA")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.TechPagePins_PassUnderCulture(culture: "de-DE")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.TechPagePins_PassUnderCulture(culture: "ar-SA")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.TechPagePins_PassUnderCulture(culture: "fr-FR")
+Rts.Sim.Tests.QA.Content.PagePinCultureQaTests.TechPagePins_PassUnderCulture(culture: "tr-TR")
+Rts.Sim.Tests.Save.SaveFormatTests.AFormat3Save_IsRefusedSinceFormat10(ai: True)
+Rts.Sim.Tests.Save.SaveFormatTests.AFormat3Save_IsRefusedSinceFormat10(ai: False)
+Rts.Sim.Tests.Save.SaveFormatTests.ASaveBeforeFormat10_IsFormatVersionMismatch(ai: False)
+Rts.Sim.Tests.Save.SaveFormatTests.ASaveBeforeFormat10_IsFormatVersionMismatch(ai: True)
+Rts.Sim.Tests.Save.SaveFormatTests.TheUnitStore_EndsWithItsRegenPart_BeforeTheLedger
+Rts.Sim.Tests.TeleportSaveBytesTests.AComputerPlayerMatchSave_OnDataWithAnUnfieldedTeleport_IsTheShippedSave
+Rts.Sim.Tests.TeleportSaveBytesTests.ABrawlSave_OnDataWithAnUnfieldedTeleport_IsTheShippedSave
+Rts.Sim.Tests.QA.Content.D34HashMoveQaTests.MainsGoldenRecording_IsRefusedOnTheShippedData_AndPlaysOnD33s
+Rts.Sim.Tests.ForestStealthMatchTests.AForgedForestPart_IsRefused_NeverTrusted
+Rts.Sim.Tests.ForestStealthMatchTests.AForgedSave_ThePartWithoutTheBlock_OrTheBlockWithoutThePart_IsRefused
+Rts.Sim.Tests.ForestStealthMatchTests.ChangingAForestTimer_ChangesTheStateHash_WhenTheDataHasTheBlock
+Rts.Sim.Tests.QA.Content.D34QaTests.TheShippedData_IsD34s_QasQ2WithTheProposedText
+Rts.Sim.Tests.QA.Content.D34QaTests.ADescriptionOnlyEdit_MovesTheContentHash
+Rts.Sim.Tests.QA.Content.SharedTechTextQaTests.EveryTech_DescriptionNeeds_MatchRequires_AndAnyOfMatchesItsCount
+Rts.Sim.Tests.QA.Content.D21OpeningsQaTests.EachFaction_ShipsThreeOpenings_StandardFirst_UniqueIdsAndNames(faction: "shadow")
+Rts.Sim.Tests.Save.SaveRefusalTests.AnAiSave_InAFormatBeforeTheHunt_IsFormatVersionMismatch(version: 5)
+Rts.Sim.Tests.Save.SaveRefusalTests.AnAiSave_InAFormatBeforeTheHunt_IsFormatVersionMismatch(version: 3)
+Rts.Sim.Tests.Save.SaveRefusalTests.AnAiSave_InAFormatBeforeTheHunt_IsFormatVersionMismatch(version: 4)
+Rts.Sim.Tests.StealthLoaderTests.AStealthedStatusWithoutARevealedOne_IsRefused_AtStatuses_WithOneError
+Rts.Sim.Tests.Content.D38ShippedOrdersTests.TheHashMovedOnce_FromD34sOrderWithoutBuildOrders
+Rts.Sim.Tests.Content.HitBonusPinTests.AnEditedShadowRowOrNote_IsAReadinessProblem_NamingGapUnitAndField(find: "`\"passives\":
+Rts.Sim.Tests.Content.HitBonusPinTests.AnEditedShadowRowOrNote_IsAReadinessProblem_NamingGapUnitAndField(find: "`\"attack\": { \"fromStealthBonus\": 0.5 }`", replace: "`attack.fromStealthBonus` 0.5", expected: "shadow.md Unit notes 'Shadow Archer': states a fir"···)
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "telas_fire", text: "10 magic damage a second", mutant: "10 magic dmg a second", role: "", says: "reads as a damage per second")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "cusser", text: "120 siege damage", mutant: "120 magic dmg", role: "", says: "reads as a damage amount")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "sandstorm", text: "12 seconds", mutant: "a 12-second", role: "", says: "reads as a duration,")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "sandstorm", text: "30%", mutant: "30 per cent", role: "", says: "reads as a percentage")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "telas_fire", text: "4 seconds", mutant: "a 4-second", role: "", says: "reads as a duration,")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "blinded", text: "3 m", mutant: "a 3-metre", role: "", says: "reads as a distance")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ABug0440Wording_BindsTheNumberToItsRole(key: "blinded", text: "2 m", mutant: "a 2-metre", role: "", says: "reads as a distance")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings(sentence: " The effects linger for 1 s.", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings(sentence: " Blinded and Slowed last 1 second after they leave"···, passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings(sentence: " Effects linger 1 s after leaving.", passes: True)
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings_ThatPassedAtTheBase_StillPass(sentence: " A 1-second linger after leaving.")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings_ThatPassedAtTheBase_StillPass(sentence: " A 1 s linger after leaving.")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.LingerPhrasings_ThatPassedAtTheBase_StillPass(sentence: " The effects linger on a unit for 1 s.")
+Rts.Sim.Tests.QA.Content.DescriptionWordingQaTests.ShippedDescriptions_StillHaveNoProblems
+Rts.Sim.Tests.QA.Content.DR35ProsePinQaTests.TheIntro_CountsTheBullets(faction: "shadow")
+Rts.Sim.Tests.QA.Content.DR35ProsePinQaTests.TheFarExpansionBullet_SaysTheReachHoldsForStarts(faction: "shadow")
+Rts.Sim.Tests.QA.ForestStealthQaTests.ANullBlock_EitherLoadsAsAbsent_OrIsOneError
+Rts.Sim.Tests.QA.ForestStealthQaTests.AForgedHeldByte_OnAnOwnUnitWithoutTheEntry_IsRefused
+Rts.Sim.Tests.QA.Content.D20DefenseWordingQaTests.SpendingTitle_GatherRates_MatchRulesJson(faction: "shadow")
+Rts.Sim.Tests.MaxAliveLoaderTests.TheHash_IsUnchangedWithoutTheField_MovesWithIt_AndWithItsValue
+Rts.Sim.Tests.MaxAliveLoaderTests.NoShippedUnit_HasALimit
+Rts.Sim.Tests.Save.SaveRefusalTests.AnAiSave_InAFormatBeforeTheCounterMemory_IsFormatVersionMismatch(version: 7)
+Rts.Sim.Tests.Save.SaveRefusalTests.AnAiSave_InAFormatBeforeTheCounterMemory_IsFormatVersionMismatch(version: 6)
+Rts.Sim.Tests.FactionOrderTests.TheShippedContentHash_IsTheGoldenHeaders
+Rts.Sim.Tests.QA.PackQaTests.TheShippedDataHash_IsTheGoldenHeaders
+Rts.Sim.Tests.QA.StartingResourcesQaTests.AFormat3Save_TruncatedAnywhereAroundTheMissingField_IsRefused
+Rts.Sim.Tests.QA.Content.TeblorRosterQaTests.EveryIdShippedBeforeD28_KeepsItsNumber_AndTheTeblorIdsAreAppended
+Rts.Sim.Tests.QA.FieldBuildFairnessQaTests+Serial.World_1024Map_ShippedData_CacheStays32_MemoryBounded

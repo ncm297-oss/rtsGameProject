@@ -9,6 +9,29 @@ Counters: **sim 1 / 4, view 2 / 4, data 0 / 4**. Bug ids next session: **sim 199
 **view 1989 then 2010-2014**, **data 1969 then 1991-1994**; beyond those, from 2020. Open S1 none; **S2
 none**; S3 36, S4 36. The next session is **1 / 8 of 2026-11-30**.
 
+**PLAN of session 2026-11-30-0427 (1 / 8 of 2026-11-30; written 05:40): GO on all three tracks.** Sim **M6-S18**
+(the save-file riders, format 11 -> 12, and the sim's tests made roster-ready; feature, QA full) · view
+**M8-V1** (BUG-1988, BUG-1971, hidden units look hidden, the limit count, the greyed spell; feature, QA
+standard) · data **D44** (the Shadow roster as game data, BUG-1990 first; the one hash move; feature, QA
+standard). The briefs are under each track's "Current session plan". **Checks at the PLAN:** `main` =
+`c79eda1f`; build 0 / 0; default loop 11,604 passed / 0 failed / 20 skipped of 11,624 (1 h 3 m beside two
+rehearsal loops); smoke PASS; the bug index has no doubled row and the eight rows read "fixed"; the stray
+`game/tests/MachineWreckTest.cs` is still in the owner's checkout (BUG-1986 stays open). **The roster's
+rehearsal (rules 54 / 55 / 58 / 80)** is `studio/qa/rehearsal-0427-shadow/` (the copy, the README with the red
+lists): the data loads, the scene loop is 150 of 150 with a fourth faction, the default loop is red in 313
+content rows (the data task's landing work) and 46 sim-owned rows (the sim's item E), no AI match pin moves;
+Stress, Soak and Perf were **not** rehearsed (the sim's QA runs Stress on the roster tree). **The riders'
+rehearsal (rules 50 / 82):** a bare format bump turns 15 sim-owned rows red, no content row and no view scene.
+**The view's check:** the building scenes fail a manifest model with no data row (`LastBuildingsTest`,
+`TeblorBuildingsTest`, `WhirlwindBuildingsTest`, `BuildingModelTest`), so Shadow models wait for the roster;
+and the view has no stealth look at all yet (docs/03 "For the view (M4-V8)" was never built), which became
+the view's main item. **Decisions:** docs/01 2026-11-30 (b). **At the ACCEPT:** merge the three branches as
+they are on a scratch clone (rule 90), run the default loop and the scene loop there; if the merged tree is
+red in rows the roster causes, hold the data branch one session (the D43 precedent) and accept the other two
+on their own; take the owner's four pictures on the merged tree with the real roster (rule 56); tick M8's
+criteria only for what the shipped data proves. One track regenerates the golden's header: **the data
+track**; the sim does not touch the file.
+
 **Next session in one line (proposal, docs/01 2026-11-30 (a) (4)):** data **the Shadow roster as game
 data** (feature; a hash move; BUG-1990 first; rules 54 / 55 rehearsal at the PLAN) · sim **the save-file
 riders** (feature; one format step: BUG-1490, Request 60, Request 61's bit; rules 50 / 82) · view
@@ -643,6 +666,164 @@ case, filed S3 with PASS_WITH_ISSUES, so no fix round ran).
 
 ## Sim track
 
+### Current session plan
+**Session 2026-11-30-0427. M6-S18: the save-file riders (one save-format step, 11 -> 12) and the sim's own tests
+made ready for the Shadow roster. Feature, QA full. Bug ids 1996-2009 (then 2015-2019).**
+
+Goal: three small things have each waited for a save-format step: a Shift-queued Gather that makes exactly one
+trip (BUG-1490), which seats stood at a draw (Request 60, for BUG-1790), and how a unit's last swing ended
+(Request 61, for BUG-1983). Build all three in one step, so saves stop loading once. The data track lands the
+Shadow roster in this same session; a rehearsal at the PLAN showed 46 sim-owned test rows, most of which say "the
+shipped data has no stealth source, limit, teleport or summoned row": make them true both before and after the
+roster (rule 58), because your save work edits the same files and the data builder may not touch them.
+
+Scope:
+- **A. BUG-1490, the rule (docs/01 2026-11-15 (c) item 2; 2026-11-30 (b) (2)).** A Gather that starts from the
+  order queue with at least one order behind it makes **exactly one trip** wherever the worker stands when it
+  starts (walk to the node, fill up, walk back, deliver), then the queue goes on. One saved per-unit bit ("this
+  gather was started from the queue"). Edges, decided: the node runs out before the load is full: deliver what
+  it carries, then go on; the node is gone on arrival with nothing carried: go on at once; no finished drop-off:
+  wait with the load as any worker does (M6-SH2), the queue waits with it; any order that replaces the queue
+  (not Shift), a Stop, or the worker's death clears the bit; a Gather that is last in the queue loops as today;
+  the M6-S11 rule for a worker already on a loop when an order is queued behind it (finish the current trip,
+  then the queue) stays. **The state hash:** the bit rides in the unit's state word as the other optional bits
+  do (`Simulation.StateHash`: "a unit without it hashes exactly as before"), so no pinned hash moves.
+- **B. Request 60, which seats stood at the draw.** On the tick a match is drawn, record for every seat whether
+  it stood (had built and was not defeated on that tick). Saved with the `DRAW` part. A public read accessor on
+  `World` (name it in docs/03; for example `StoodAtDraw(int player)`; false for every seat while the match is not
+  drawn, and for a seat that first builds after the draw). **Saved, not hashed** (it changes no rule; docs/01
+  2026-11-30 (b) (2)). The view uses it next session: no file under `game/**` or `sim/Rts.Sim/ViewApi/**` changes.
+- **C. Request 61, how a unit's last swing ended.** Per unit, one small value: none yet / **given up** (the
+  windup ended before its release tick: target lost, Stop, a new order) / **released nothing** (the release tick
+  came and no shot or hit left: the target inside the minimum range, past range and grace, dead on that tick) /
+  **released** (a projectile left or a melee hit landed). Written by the combat code where each case already
+  happens (find the three places; no new scan, nothing per tick allocates), overwritten by the next swing, reset
+  when the slot is reused. Units only (a building's attack keeps none). **Saved, not hashed.** A public read
+  accessor on the unit store or `World` (name it in docs/03 "For the view track (M6-S18)" with the exact tick
+  each value is written on, so the view can replace its own live note next session).
+- **D. The format step.** `SaveFormat.CurrentVersion` 12; a format 11 save is refused as
+  `FormatVersionMismatch`; the three new fields are read defensively (a value outside the enum, a seat bit at or
+  beyond the player count, a queue bit on a unit that is not on a gather loop: refused, never trusted, as the
+  `AForgedSave_*` rows do for other parts). The replay format does not change.
+- **E. Roster-ready (the list is `studio/qa/rehearsal-0427-shadow/README.md`, "Sim-owned rows").** Each named row
+  is re-stated so it is green on today's data **and** on data that carries the Shadow roster. A row that says
+  "the shipped data has none" says it of the data before the roster: one new helper,
+  **`Rts.Sim.Tests.PreRosterData`** in `sim/Rts.Sim.Tests/Data/PreRosterData.cs` (rule 90: this name and file;
+  the data track's new helpers start `ShadowShipped`): the shipped data cut to the factions that carry none of
+  M8's hooks, which is the shipped data itself until the roster lands (`TestDataDir.CutToFirstFactions` is the
+  existing tool; appended factions move no id). A differential row ("without the field the hash / the save is
+  what `main` writes") compares against that helper. A row that counts "the one teleport / the one stand-still
+  stealth / four factions" on a QA copy counts what its own copy adds. No row deleted, none weakened to "any".
+  One row on the list is a memory bound (the 1024 map on shipped data, 78 KB over with the stealth stores):
+  re-state it by what the data carries, with the measured figure and the reason; not a blanket raise.
+  Also: docs/03's "Content tests" row of "Implementation (M8-6)" drops `Content/PagePinReadinessTests` (docs/01
+  2026-11-29 (c) (4)).
+
+Out of scope: any change to computer-player play (the AI never queues; **a pinned match hash or end tick that
+moves is a finding: stop and report, do not re-pin**); every file under `game/data/**` (the data track edits
+`game/data/common/factions.json` and adds `game/data/factions/shadow/**` this session); the golden replay file
+`sim/Rts.Sim.Tests/Replays/cross_map_seed1.replay` (the data track regenerates its header this session: do not
+touch it; your work must leave its `k` lines true); `sim/Rts.Sim.Tests/Content/**` and `QA/Content/**`;
+`game/**` and `sim/Rts.Sim/ViewApi/**`; cure 1 and cure 2 (next sessions); BUG-1978 item 3.
+
+Acceptance criteria:
+1. BUG-1490: a worker with "Gather node B, then Move" queued makes exactly one trip to B and then moves, in each
+   of the three starts the bug file names (popped while walking out empty and out of reach; popped in reach of
+   B; popped empty within `EconomyConstants.Reach` of B's footprint). Each row red on the base. The developer's
+   `GatherQueueTests.APoppedGather_WithOrdersBehindIt_*` and QA's
+   `QA/GatherQueueQaTests.Bug1490_APoppedGatherWithOrdersBehind_RunsATripOnlyWhenItPopsInReach` are re-stated to
+   the new rule (QA's file is handed to you by name for that one row).
+2. The edges of A, one row each: node runs out mid-fill; node gone on arrival; no finished drop-off (the queue
+   waits; it goes on the tick after the delivery once one is finished); a plain order, a Stop and a death clear
+   the bit; a last-in-queue Gather still loops; two queued Gathers in a row make one trip each.
+3. A save at every tick of such a trip, loaded and continued, equals the uninterrupted run (state hash at every
+   later tick, and the trip count).
+4. No pinned hash moves: `git diff` shows no edit to a pin literal, a `was` comment or the golden file; the
+   golden replay test is green unedited; a differential row shows the hash of a world changes when the bit is
+   set and is the base's when it is not.
+5. Request 60: in a three-seat and a four-seat match (teams too) drawn while some seats are already out, the
+   accessor names exactly the seats that stood on the draw tick; a seat that falls after the draw still reads
+   "stood"; the same answer live, after loading a save taken after that fall, and at the end of playing the
+   recording back. Say in docs/03 what a seat that falls on the draw tick itself reads, and pin it.
+6. Request 61: the four values, each on a ranged unit, a melee unit, a Catapult (minimum range) and a Battering
+   Ram, at the tick docs/03 names; the same value live, after a save taken inside the cooldown and loaded, and
+   in playback; a reused slot starts at "none". An allocation row: 2,000 units fighting for 200 ticks, 0 bytes.
+7. Neither B's nor C's field is in the state hash: a row sets each directly and shows the hash unchanged, and
+   says so in a comment that names docs/01 2026-11-30 (b) (2).
+8. The format: `CurrentVersion` is 12 for every save; a format 11 save (made by relabelling, never a stored
+   digest: rule 73) is refused as `FormatVersionMismatch`; each forged value of D is refused; a save, loaded and
+   saved again, is byte-identical. No test pins the shipped data hash or a save digest as a literal.
+9. The rows the format step turns red are yours and are re-stated, none deleted. The PLAN's bare bump to 12
+   turned these red (all in the sim's folders): `Save/SaveFormatTests.CurrentVersion_Is11_*`,
+   `Save/Format11SaveBytesTests.ASaveWithNoAiSeat_*`, `Save/SaveRefusalTests.AnotherFormatVersion_*(12)`,
+   `TeleportSaveBytesTests.TheSaveFormat_IsStill11`, `GatherOverlapShippedTests.TheFormatNumbers_AreUnchanged`,
+   `HitBonusMatchTests` (2 rows), `ForcedReserveSeamTests.ASaveBetweenTwoThinks_*`,
+   `SpentDropOffSiteTests.ASaveBetweenTwoThinks_*`, `HardKnobsMatchTests.ASaveMidWave_*`,
+   `ReserveSwitchDeterminismTests.SwitchedOrder_*` (2), `OpeningReserveShareTests.AMidMatchSave_*`,
+   `QA/OpeningReserveShareQaTests.SavedInTheMiddleOfAReserve_*`, `WorkerCarryTests.AMidMatchSave_*`. The four
+   content classes that load a stored save (`Content/D32PreFixtureTests`, `QA/Content/D31LandingQaTests`,
+   `QA/Content/D34HashMoveQaTests`, `QA/Content/D42QaTests`) stayed green in that rehearsal: if one is red on
+   your branch, do not edit it; name it in the report (rule 82).
+10. View scenes that read a save (rule 50): none pins the format as a literal (they read
+    `SaveFormat.CurrentVersion`). After your last edit run, alone, `SaveLoadTest`, `DrawViewTest`,
+    `QaM6V18Test`, `QaM6V18bTest`, `QaM6V16Test`, `QaM6V29Test`, `StartingResourcesTest`, `TeamFilesTest`
+    (`powershell -File tools/qa/scene-loop.ps1 -Filter <name>`): all pass, with only the known-bug lines they
+    print today.
+11. Roster-ready: every row under "Sim-owned rows" in the README is green (a) on your branch as it is and (b) on
+    a scratch clone of your branch with `studio/qa/rehearsal-0427-shadow/common` and `.../factions` copied over
+    `game/data/` and the golden's header regenerated there (`RTS_REGEN_GOLDEN=1` on
+    `ReplayGoldenTests.CrossMapSeed1_ReproducesEveryCheckpoint`, then without). On (b) the default loop is red
+    only under `Content/` and `QA/Content/` (the copy carries Malazan numbers under Shadow names, so the page
+    pins are red by construction: not yours, do not edit). Report the count of red rows on (b) by folder.
+12. docs/03 "Implementation (M6-S18)" (the three fields, when each is written, what is saved and what is hashed,
+    "For the view track (M6-S18)", "Questions for the Producer": rule 67); docs/02 "Queued orders (Shift)" says
+    the new rule; `SaveError`'s summary names format 12. A bug-file patch for BUG-1490 (fixed) and a line for
+    Requests 60 / 61 (paths relative to the repo root).
+13. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings after the last edit; the default loop,
+    exactly `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"` (never a
+    bare `dotnet test sim/Rts.Sim.Tests`), 0 failed after the last edit (rule 62); `powershell -File
+    tools/qa/smoke.ps1` PASS. In Release, by name: the Stress classes that queue gathers or sweep saves
+    (`GatherQueue*`, `GatherOverlap*`, `M6Sh2QaStressTests`, `StarvedSaveTwoProcessQaStressTests`,
+    `EndGameHardeningTests`): green, or red only as they are on the base (say which).
+
+Design references: BUG-1490 (the ruling), BUG-1790, BUG-1983 (their notes say what the view needs); docs/02
+"Queued orders (Shift)", "Game flow" 4 (the draw); docs/03 "Implementation (M6-S11)" (the gather loop and the
+queue), "Implementation (M6-S13)" (the draw, the `DRAW` part), "Implementation (M6-S14)" (the last format step:
+the model for D), "Implementation (M8-1)" / "(M8-2)" (the optional hash bits and save parts); docs/04 "Unit
+models", the M6-V36 slice (the view's own swing note: its four values are C's); docs/01 2026-11-30 (b).
+
+Tests required: unit rows for A (criteria 1-3), B (5), C (6), D (8); the hash rows (4, 7); the allocation row;
+the roster-ready rows (11). Determinism: the save-chain rows of criterion 3 and a two-run twin of a queued-gather
+match.
+
+Constraints: no Godot type in `Rts.Sim`; no stat or timing literal in C#; nothing per tick allocates; no
+wall clock; the three fields live in the struct-of-arrays store, not in a class per unit. Work only inside
+`C:\Dev\rtsGameProject\.claude\worktrees\studio` and your own scratch folders, by absolute path, and never
+change directory into `C:\Dev\rtsGameProject` itself (rule 87); scratch folders start `m6s18-` (rule 63) and the
+clone of criterion 11 is one of them; record the PID of every `dotnet test` and Godot you start and end only
+those (rules 52 / 69). You cannot write `studio/**`: bug-file updates come as a patch.
+
+QA focus (full): (1) **The queued Gather:** the Gather at every place in a queue of 8, started at every tick of
+a trip, for every faction's worker (the Teblor carry more), with `gatherOverlap` on and off, two workers on one
+node, a node that another worker empties mid-trip; a save at every tick. (2) **No pin moved:** read the diff for
+any edited pin; run the default loop and, in Release, the Stress category. A pinned hash or end tick that moved
+is S2 = FAIL. (3) **The save:** each new field forged (every out-of-range value, one bit flipped at a time over
+the new bytes); a format 11 save; a save written by `main`'s build (base) is refused, not misread; save, load,
+save again is byte-identical in a fight, in a drawn match and mid-trip. (4) **The swing value** against the
+view's live note: in `NoShotArmTest`'s and `QaM6V36Test`'s scenes' situations (re-made as sim rows: a tower's
+shot on the same tick, a target that dies on the release tick, a Stop on the release tick) the sim's value is
+what docs/04's M6-V36 slice says the view notes. A case named here found broken with a fix of a few lines =
+FAIL, for one fix round (rule 92). (5) **The draw seats:** a seat that falls on the draw tick, a seat that never
+built, teams, four seats. (6) **The roster tree:** on a scratch clone of the sim branch, lay the data branch's
+roster if the data developer has reported (`studio/2026-11-30-0427-data`: its `game/data/**` and its golden
+file), else the rehearsal copy as in criterion 11; run the default loop, then the Stress category in Release,
+once, on that tree. A row in the sim's folders red there and green on the sim branch alone: if it is on the
+README's list, FAIL for one fix round; if it is not (a Stress class that seats every faction, a sweep with a
+bound), file it with the tree it was found on (S3 unless it is a crash, a hang or a determinism break: S2) and
+say whether the rehearsal copy or the real roster made it. Rows under `Content/` red on the rehearsal copy are
+not findings. (7) Perf alone last (rule 42). Apply the sim developer's bug-file patch. After a tests-only fix
+round, rule 72.
+
 ### Where we are
 M6-S17 accepted (0 fix rounds): the trace of "a winner finishes a beaten side", stage 1 only; BUG-1976
 fixed; BUG-1978 items 4 and 5 done. No rule changed. Counter **1 / 4**. Open sim debt that changes AI play
@@ -696,6 +877,141 @@ BUG-1149's strict row.
 
 ## View track
 
+### Current session plan
+**Session 2026-11-30-0427. M8-V1: what the screen needs the day the Shadow lands: hidden units look hidden, a
+limited unit shows its count, a locked spell is greyed; BUG-1988 and BUG-1971 first. Feature, QA standard. Bug
+ids 1989, 2010-2014.**
+
+Goal: the data track lands the Shadow roster this session. Its units hide (beside trees, or by standing still),
+its Hounds have a limit of 7, one of its spells is locked until a research, and its other spell teleports. The
+rules are built; the screen shows none of it yet: an own hidden unit looks like any other, the Hound's button
+shows no count, the locked spell's button looks ready. Build those on test data (the schema is on `main`), so
+they work the moment the roster merges. First two small bugs: BUG-1988 (a tower's shot taken for the
+Catapult's) and BUG-1971 (a shot that loses a teleported unit jumps in height; live once Shadow-step ships).
+This is the view half of M8's first criterion ("stealth visuals for owner and enemies").
+
+Scope:
+- **A. BUG-1988, first.** `UnitViews.FiredThisTick` does not take a building's shot for a unit's (unit and
+  building handles are separate stores that both start at generation 1: `ShotEnds.AttackerIsBuilding`); the
+  same blind spot in `NoShotArmTest`'s helpers `NewShots` / `ShotsInAir`.
+- **B. BUG-1971.** A shot whose victim was carried off by a teleport keeps its drawn end height and its landing
+  flash's height (as a shot whose target died in flight does). The bug file names the lines.
+- **C. Hidden units look hidden (docs/03 "For the view (M4-V8)"; docs/02 "Stealth and detection"; shadow.md
+  "Art notes").** What the player sees: a unit of the local player or an ally that is Stealthed
+  (`World.IsStealthed(slot)`) is drawn as a dark, see-through figure, plainly different from a normal one at
+  the default zoom and in every team colour; the change eases in and out over about a quarter second of game
+  time (no pop); its health bar, selection ring, order lines and status marks are drawn as before. An enemy's
+  Stealthed unit the local player does not detect is not drawn at all (already so, through the fog rule: keep
+  it and pin it). An enemy's Stealthed unit the local player detects (`World.IsDetectedBy`) is drawn with the
+  same see-through look, so "this one is hiding and you have found it" reads at a glance; a Revealed unit
+  (struck, so no longer hidden) is drawn as normal. Both capsules and models (figures, rigid machines); after a
+  load and in playback the same as live (read from the sim's state every sync, no view-side memory). How see-
+  through and how dark are view constants beside the other look constants (not gameplay numbers); name them in
+  docs/04 so the owner can ask for another value.
+- **D. The count beside a limited unit's button.** A train button whose unit type has a limit
+  (`World.UnitLimit(player, type, out count, out limit)` is true) shows "count / limit" (digits and a slash: no
+  word, so no new text), counted as the rule counts (alive plus queued), updated the tick it changes, also
+  while the button is greyed with "Limit reached". A type without a limit shows nothing new.
+- **E. A locked spell is greyed.** An ability whose `requires` is not met for the local player
+  (`World.IsAbilityUnlocked(player, abilityId)` false) shows its button greyed, not hidden; a click or its
+  hotkey starts no targeting and sends no command; it is lit on the first frame after the tick the requirement
+  is met. No new text: if you find a text is needed (a tooltip reason), write it as a Request for the sim track
+  (`ui.json` is the sim's file) and ship without it.
+- **F. The rehearsal (the roster lands beside you).** The PLAN laid a Shadow-shaped fourth faction on a scratch
+  clone of `main` and ran the whole scene loop: the result is in `studio/qa/rehearsal-0427-shadow/README.md`.
+  After your last edit do the same on a scratch clone of your branch (copy that folder's `common` and
+  `factions` over `game/data/`, build, import, `tools/qa/scene-loop.ps1`) and report the rows; take four
+  pictures there for the owner: the skirmish setup with four factions in the list, a Shadow base (boxes and
+  capsules, which is right until the models), a group of hidden own Archers at a forest edge beside a visible
+  unit, the Hound's button with its count and the Sorcerer's two spell buttons before Wraith-binding.
+
+Out of scope: Shadow models (units and buildings: next session, after the roster is on `main`; the building
+scenes ask that every manifest model has a data row); `game/data/**`; `sim/**` except new read-only accessors
+under `sim/Rts.Sim/ViewApi/`; BUG-1983 and BUG-1790's three-sided half (the sim builds their saved fields this
+session; the view reads them next session); detector rings; an arrival effect for Shadow-step; the ramp and kit
+debts (BUG-1982, BUG-1980); sounds. `tools/asset-manifest.json`, `tools/import-assets.ps1` and `tools/art/**`
+are the view's but nothing in this task needs them.
+
+Acceptance criteria:
+1. BUG-1988: `QaM6V36Test -- --strict` passes row (T) (its known-bug rows for BUG-1983, if any, are the only
+   ones left); `NoShotArmTest` gains a row with a tower and a Catapult whose handles alias, red on the base.
+2. BUG-1971: a new row (in `ProjectileViewTest` or a scene of its own) with a victim of data `scale` 1.5 carried
+   off by a forged teleport: the drawn end height of the shot in flight and its flash's height do not change in
+   the frame of the carry (red on the base: 0.6 m); a shot whose victim dies in flight is unchanged.
+3. Hidden own units: a new scene `game/tests/StealthViewTest` on forged data (a faction with `forestStealth`, a
+   unit type with `stillStealth`; the sim's test helpers `Vision/StillScenes` and the forest ones show the
+   fields, and the rehearsal folder has a whole faction): an own unit that becomes Stealthed is drawn with the
+   hidden look within 0.3 s of game time and without it within 0.3 s of losing it; an ally's the same; a
+   capsule type, a figure type and a rigid machine each; every one of the eight player colours still tells own
+   from enemy (the developer looks at the picture).
+4. Enemy units: a Stealthed enemy the local player does not detect is not drawn, has no bar, ring or mark and
+   cannot be click-picked or box-selected; detected (a detector unit in reach, a detector tower, within the
+   proximity distance), it is drawn with the hidden look and can be clicked; Revealed, it is drawn as normal.
+   The same three in a team match from an ally's detector (shared vision).
+5. The look is a function of the sim's state alone: the same at the same tick live, after a save and load, and
+   in playback; paused, it does not animate; at game speeds 1 / 2 / 4 the ease takes the same game time.
+6. Measured on its way (rule 88): between two frames at 60 frames a second and game speed 1 the drawn
+   see-through value changes by no more than a quarter of its full range; a seeded random row (units hiding
+   and being struck at random ticks, 2,000 frames, frame times 4 to 40 ms) where no unit is ever drawn fully
+   normal while Stealthed for longer than the ease, or hidden-looking while not.
+7. The bench (rule 77), base against head in the same window, say what else ran: 400 figures none hidden (the
+   head no slower than the base by more than 0.3 ms), 400 figures with 200 hidden, 1,000 figures with 500
+   hidden (measure and report; say what the hidden look costs a figure). Nothing per frame allocates (a row).
+8. The count: on forged data with a limit of 7 (`Economy/UnitLimitTests`' data is the model) the button reads
+   "0 / 7", "5 / 7" with 3 alive and 2 queued, "7 / 7" greyed with the existing "Limit reached" text, and falls
+   the tick a unit dies or a queued item is cancelled; a type without a limit shows no count; at 1152 x 648 the
+   count does not overlap the cost, the hotkey or the queue number (a picture).
+9. The locked spell: on forged data (an ability with `requires` a tech) the button is greyed before the
+   research, a click and the hotkey send no command and start no targeting (count the commands), a Shift-click
+   queues nothing; lit on the first frame after the research completes; with several casters selected of which
+   some belong to another player's faction, nothing breaks. An ability without `requires` is as today.
+10. The rehearsal of F: the scene loop on the rehearsal tree passes every scene that passes on your branch
+    alone (name any that differ and why); the four pictures are named in the report and under docs/04.
+11. docs/04 gains the M8-V1 slice (the hidden look and its constants, the count, the greyed spell, with
+    "Questions for the Producer": rule 67); docs/03 "For the view (M4-V8)" gets one line saying it is built.
+    A bug-file patch for BUG-1988 and BUG-1971 (paths relative to the repo root).
+12. `dotnet build RtsGame.sln --no-incremental` 0 / 0 after the last edit; `powershell -File tools/qa/smoke.ps1`
+    PASS; `tools/qa/scene-loop.ps1` green (150 scenes plus the new ones; `BenchTest`, `QaV3Test`,
+    `QaM6V28Test`, `QaM6VH9FixTest`, `QaH1Test` may fail on time under load and pass alone); the default loop,
+    exactly `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"` (never a
+    bare `dotnet test sim/Rts.Sim.Tests`), 0 failed, only if a file under `sim/` changed.
+13. `git diff --stat origin/main -- sim game/data` shows nothing but files under `sim/Rts.Sim/ViewApi/` (if
+    any).
+
+Design references: docs/02 "Stealth and detection"; docs/03 "For the view (M4-V8)" (the three reads),
+"Implementation (M8-1)", "(M8-2)" (the two stealth sources), "(M8-4)" (`World.UnitLimit`, "Limit reached"),
+"(M8-6)" (`World.IsAbilityUnlocked`; "For the view track (M8-6)"; Known limits (4) for BUG-1971);
+`docs/factions/shadow.md` "Art notes" ("a dark, semi-transparent shimmer for their owner") and "Abilities";
+docs/04 "Unit models" (the one-surface atlas material every model shares: a per-unit look must not break the
+shared material or the crowd's draw cost); BUG-1988, BUG-1971.
+
+Tests required: `StealthViewTest` (new, in the scene loop); the BUG-1988 and BUG-1971 rows; rows for the count
+and the locked spell (in a scene of their own or in the command-card scenes).
+
+Constraints: views hold no gameplay state (the ease's current value per slot is the limit, and it must follow
+from the sim's state after a load); no gameplay number in C#; no player-facing text in C#; nothing per frame
+allocates. Work only inside `C:\Dev\rtsGameProject\.claude\worktrees\studio-view` and your own scratch folders,
+by absolute path, and never change directory into `C:\Dev\rtsGameProject` itself (rule 87; BUG-1986); scratch
+folders start `m8v1-` (rule 63) and the clone of F is one of them; record the PID of every Godot and `dotnet
+test` you start and end only those (rules 52 / 69). Bug-file updates come as a patch.
+
+QA focus (standard): (1) **The hidden look where it matters:** 60 own Archers hiding and being struck in
+waves; a hidden unit selected, in a control group, under a health bar, carrying a status mark; a hidden unit
+that dies (its corpse and death marker); a hidden machine; a unit hidden in the frame it is reused from the
+pool by another type; zoomed fully out; `--placeholder-art`; every team colour on dark and light ground. An
+own hidden unit that cannot be told from a normal one at the default zoom in the developer's own picture =
+FAIL, for one fix round (rule 92). (2) **Enemy units:** nothing of an undetected hidden enemy leaks (bar,
+ring, mark, minimap dot, order line, hover, click, box-select, attack-move target cursor, a death marker when
+it dies unseen); detection gained and lost every few ticks does not flicker longer than the ease. A leak found
+with a fix of a few lines = FAIL, for one fix round. (3) **Load and playback:** save with half a group hidden,
+load, compare frame one. (4) **The count and the locked spell:** two producers of the limited type selected at
+once; the count while the population cap also blocks; a limit reached through a summon (the count may pass
+the limit: what is shown); the spell researched while its button is hovered; the hotkey held down. (5) BUG-1988
+with the handles aliasing at slots other than 1; BUG-1971 with the victim carried back by a second teleport.
+(6) Run the bench after the other tracks' suites have ended if you can (rule 77). Run the rehearsal of F
+yourself on the data branch's roster if the data developer has reported (its `game/data/**`), else on the
+rehearsal folder. Apply the view developer's bug-file patch.
+
 ### Where we are
 M6-V36 accepted (0 fix rounds): the Ram's log (`hang`), BUG-1984 and the Sapper's twin cured, BUG-1985
 fixed. Counter **2 / 4**. 17 of 21 unit types are models; both machines move. **150 scenes** in the loop.
@@ -739,6 +1055,170 @@ Open: **BUG-1988 (S3, first next)**, BUG-1987 (S4, the owner's to ask), BUG-1983
 - **A builder writes only inside its own worktree, by absolute path (rule 87).**
 
 ## Data track
+
+### Current session plan
+**Session 2026-11-30-0427. D44: the Shadow roster as game data (a fourth faction; the session's one data-hash
+move), with BUG-1990 first. Feature, QA standard. Bug ids 1969, 1991-1994, then 2020-2029.**
+
+Goal: `docs/factions/shadow.md` has been pin-ready since D-R38 and every rule it needs is built (Request 56
+G1-G8). Write the faction into `game/data/` exactly as the page gives it, so the Shadow can be picked in a
+skirmish by the player and by the computer player, and prove each of its mechanics on the shipped files. This
+is M8's first two criteria on the data side. First, two stale cells on the Teblor page (BUG-1990).
+
+Scope:
+- **A. BUG-1990, first.** teblor.md's Easy table, steps 19 and 21: "Normal's 10:30" and "Normal's 9:30"; un-skip
+  `QA/Content/DH12QaTests.TheEasyTablesQuoteOfNormalsTime_IsTheShippedNormalTime` (QA's file is handed to you
+  for that one attribute).
+- **B. The files** (new): `game/data/factions/shadow/faction.json`, `units.json`, `buildings.json`,
+  `techs.json`, `abilities.json`, `ai.json`; and **one line** of `game/data/common/factions.json` (`"shadow"`
+  appended to `order`; the sim's file, handed to you by name for that line, as for the Teblor: no other track
+  touches it this session). Every number, id, name and description is shadow.md's: "Faction bonus" (the
+  `forestStealth` block as written), "Units" and "Unit notes" (the seven template units; the Archer's
+  `stillStealth` `{ "status": "stealthed", "delay": 3 }` and `attack.fromStealthBonus` 0.5; the Hound's
+  `passives` `nearbyOwn` row and `maxAlive` 7 and `requires` `["age_ii"]`; the Ram's `attack.targets`
+  `buildings`; the Sorcerer's splash 1.5 and `detector` 10), "Summoned unit" (the Wraith's row as written, with
+  `tags` `["infantry"]`, `model` `shadow/shadow_wraith`, `windup` 0.3, `radius` 0.4: docs/01 2026-11-29 (c)
+  (4)), "Abilities" (both, as the two bullets give them), "Buildings", "Techs" (Wraith-binding with an empty
+  `effects` list), "AI build order (Normal)" with "Opening 1" (one opening, `standard`, its 24 steps, the two
+  compositions, the wave at 18 army pop and 1,516 gold + wood, the retreat) and "Difficulty" (the three rows),
+  "Owner review (D-R38, proposed)" (every `displayName` and `description`, to the letter). What the page leaves
+  to you, decide and list in the owner's table: each unit's `model` (`shadow/<id>`: no file exists yet, so it
+  is drawn as a capsule; right for now), `radius`, `windup`, `tags`, the Archer's and the Spire's projectile
+  (one of the ids in `common/projectiles.json`: you may not add one), `bonusVs` as "Unit notes" gives it, and
+  the faction's `palette` (three colours from "Art notes": ash grey, slate, dusk violet, dark teal). Where the
+  schema refuses something the page asks for, stop that item, keep the page's wish on the page and write it as a
+  Request for the sim track (rule: you change no C# outside your two test folders).
+- **C. The checks learn the two things D43 found** (docs/01 2026-11-29 (c) (4); shadow.md "Questions for the
+  Producer (D43)" 1 and 2): `Content/TechContentTests` B and C read "<unit> gains <ability>" for every ability
+  whose `requires` names the tech (the unit being the one whose `abilities` carries it), both ways;
+  `AbilityContentTests.DescriptionProblems` reads a `spawn` effect's `lifetime` as a duration and its `count` as
+  a plain number. Each with rows of its own (a wrong unit, a wrong ability, a grant with no sentence, a wrong
+  count, a wrong lifetime).
+- **D. The page and its pins follow the files.** `ContentFactions.PagesAhead` no longer lists `shadow`; the
+  Shadow's pins read the shipped files as the other factions' do; `Content/ShadowRosterCopy`,
+  `ShadowSummonPage`, `ShadowSummonPagePinTests`, `ShadowStepPagePinTests`, `SummonedRowReadinessTests` and
+  `D43QaTests` / `DH12QaTests` tolerate the shipped data already carrying the faction (rule 58) or are
+  re-stated on the shipped files; no row is deleted without its twin. shadow.md's "written ahead of the roster",
+  "will hold", "when the roster lands", "no shipped unit carries it" sentences are brought to "shipped (D44)";
+  "Schema gaps" keeps G9-G14 as open. A new helper type, if you need one, starts **`ShadowShipped`** (rule 90:
+  the sim track's new helper this session is `Rts.Sim.Tests.PreRosterData`).
+- **E. Each mechanic proven on the shipped files** (a new class, `Content/ShadowShippedPlayTests`, default
+  loop): a Thrall, a Warrior and a Stalker at a forest edge are Stealthed after 3 s without attacking or losing
+  hit points, the Ram never, a Wraith never; a Thrall stays hidden while it chops; an Archer in the open is
+  Stealthed after standing still 3 s and loses it by moving; its first shot from hiding does 1.5 times its
+  normal damage and its second does not; a Hound with 0 / 1 / 3 / 5 other Hounds within 8 m hits for x1.0 / 1.1
+  / 1.3 / 1.3; the eighth Hound (alive plus queued) is refused with `LimitReached` and nothing paid; Shadow-step
+  moves the Sorcerer and own units within 4 m to a point 12 m away with their formation and leaves a Ram
+  behind; Summon Wraiths is refused before Wraith-binding with nothing spent and, after it, makes 3 Wraiths that
+  cost nothing, take no population, cannot be trained and are gone after 20 s; a Wraith summoned after the two
+  Armor upgrades has armor 2; the Spire detects a hidden unit at 16 m. Numbers read from the loaded data and the
+  page, never typed twice.
+- **F. The first measurement of the computer player** (measure and report; no bar except criterion 9). Shadow
+  `standard` against each other faction's `standard` and against itself, on Vathar Crossing, Pale Hills and
+  Raraku, seeds 1 and 2, on Normal to 15:00; one Easy and one Hard match per opponent faction (rule 75). Per
+  match: Age II time, the first wave's time and size, units alive by type at 10:00 and 15:00 (Hounds never over
+  7), Wraith-binding's time, Summon Wraiths casts, and whether gold or wood ran short. Three of the Normal
+  matches played to their end or to 72,000 ticks: who wins and when. The table goes on shadow.md ("AI build
+  order", a dated "First measurement (D44)" block) and the "Not measured" sentences there are replaced by what
+  was measured. **The opening's description** ("... a wave at 18 army pop, then Age II brings K'risnan Sorcerers
+  and Hounds") is re-read against the table: if a promise does not hold on Normal, change the words to what is
+  true (and its Owner review row), keep the plan as the page gives it, and file the gap for the balance pass.
+- **G. The golden replay's header** (`sim/Rts.Sim.Tests/Replays/cross_map_seed1.replay`; the sim's file, handed
+  to you by name; the sim track does not touch it this session): regenerate with `RTS_REGEN_GOLDEN=1` on
+  `ReplayGoldenTests.CrossMapSeed1_ReproducesEveryCheckpoint`, then run without. Its diff is the `data-hash`
+  line and the `checksum` line only; every `k` line is unchanged (the golden plays no Shadow unit). Put the
+  reason where `GatherWedgeQaTests`' comment keeps them.
+- **H. The owner's review table** (rule 80: on the page, where QA can read it): shadow.md "Owner review" becomes
+  "Owner review (D44, shipped)": every unit, building, tech and ability with its shipped numbers, each name and
+  description quoted, and one line each for what you decided under B.
+
+Out of scope: every C# file outside `sim/Rts.Sim.Tests/Content/` and `sim/Rts.Sim.Tests/QA/Content/`; every
+other file under `game/data/common/**` (no new projectile, status, tech, rule or `ui.json` text); the other
+three factions' files (no number of theirs changes); a per-difficulty Shadow plan, the raid, the ambush posts
+and the Shadow-step cast (G9-G13, after this); a Shadow-only counter list (G14); a balance pass (M8's third
+criterion: this task ships the page's numbers as they are and reports); models and anything under `game/`
+outside `game/data/`; BUG-1977 (after the sim's cures).
+
+Acceptance criteria:
+1. BUG-1990: the two cells; the QA row un-skipped and green.
+2. The data loads (`DataValidationTests` green) and every file equals the page: the unit, building, tech,
+   ability and AI page pins that run for the other three factions run for the Shadow on the shipped files and
+   are green (`UnitContentTests`, `BuildingContentTests`, `TechContentTests`, `AbilityContentTests`,
+   `AiContentTests` and their QA twins); `PagePinReadinessTests` green; every `displayName` and `description`
+   equals its Owner review cell to the letter.
+3. C's two readings, each with its rows; the Techs table's Effects cell and Summon Wraiths' description pass
+   unchanged.
+4. D: no Shadow pin still reads a forged copy where the shipped file now holds the row, or the report says
+   which do and why; a grep for "when the roster lands" / "written ahead" on shadow.md finds only dated history.
+5. E: `Content/ShadowShippedPlayTests`, every row green, and for each mechanic one mutant on a copy of the data
+   that turns its row red (the delay 4, the bonus 0.4, the limit 6, `exceptSlots` empty, the `requires`
+   removed, the spawn's count 2).
+6. Determinism on the shipped faction (default loop): a Shadow computer player against a Malazan one on Vathar
+   Crossing seed 1, run twice to 12,000 ticks: the same state hash every 1,000 ticks; a save at 6,000 loaded
+   and continued equals the uninterrupted run. No hash or save digest written as a literal (rule 73).
+7. F's table on the page, with the three finished matches; Hounds never over 7 in any sample.
+8. The opening's description says only what F shows on Normal.
+9. In every match of F: no exception, no invariant failure, and the match is still running or properly ended
+   at its last tick (a Shadow seat that stops issuing commands with gold and workers in hand for more than
+   3,000 ticks is a finding to file, S3; it does not fail the task).
+10. G: the golden's diff is the two lines; `ReplayGoldenTests` green; the old and the new data hash are in the
+    report and on the page's D44 block ("older saves and recordings stop loading").
+11. **The default loop on your branch** (exactly `dotnet test sim/Rts.Sim.Tests --filter
+    "Category!=Perf&Category!=Stress&Category!=Soak"`, never a bare `dotnet test sim/Rts.Sim.Tests`): 0 failed
+    under `Content/` and `QA/Content/`. Outside those folders it is **red only in sim-owned rows that say "the
+    shipped data has no stealth source, limit, teleport or summoned row"**: the PLAN's rehearsal lists them in
+    `studio/qa/rehearsal-0427-shadow/README.md` ("Sim-owned rows"); the sim track re-states them in this same
+    session (M6-S18 item E) and you do not edit them (rule 68). Your report lists every red row outside your
+    folders, one a line, marked "on the README's list" or "**not on the list**" (the second kind is a finding
+    for the Producer: say what it asserts). The four golden-header rows follow your regenerated header.
+12. Pins that cannot move (rule 76), said in the report: no pinned computer-player match seats the Shadow, so
+    no AI pin class is re-measured; the PLAN's rehearsal found every default-loop pin class green with a
+    Shadow-shaped faction in the data. In Release, by name, run the Stress and Soak classes under `Content/`
+    and `QA/Content/` that read every shipped faction (grep for them; list each with "run: green / red" or
+    "cannot move: seats no Shadow").
+13. H: the review table on the page.
+14. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings after the last edit;
+    `powershell -File tools/qa/smoke.ps1` PASS (the game boots with four factions).
+15. `git diff --stat origin/main` shows only: `game/data/factions/shadow/**`, `game/data/common/factions.json`
+    (one line), the golden file (two lines), `docs/factions/shadow.md`, `docs/factions/teblor.md`, files under
+    your two test folders, and (small, append-only) `docs/02-game-design.md` if a sentence there says how many
+    factions can be played.
+
+Design references: `docs/factions/shadow.md`, whole page (the numbers must match it cell for cell);
+`docs/02-game-design.md` "Faction template", "Template baseline stats", "Buildings", "Forge upgrades", "Stealth
+and detection", "AI opponent"; docs/03 "For the data track (M8-1)", "(M8-2)", "(M8-3)", "(M8-4)", "(M8-5)",
+"(M8-6)" (each field's exact shape) and "For the data track (M5-1)" / "Implementation (M5-8a)" / "(M7-9)" (the
+`ai.json` shape); docs/01 2026-11-29 (c) (4) and 2026-11-30 (b); `docs/factions/teblor.md` (BUG-1990's two
+cells). The Teblor landing (D28 / D28-L, `Content/TeblorLandingPinTests`) is the model for a new faction's pins.
+
+Tests required: `Content/ShadowShippedPlayTests` (E, with mutants); the determinism rows of criterion 6; C's
+rows; the page pins on the shipped files.
+
+Constraints: player-facing text only in data; no stat in C#; ids `snake_case`; seconds in data. Work only
+inside `C:\Dev\rtsGameProject\.claude\worktrees\studio-data` and your own scratch folders, by absolute path,
+and never change directory into `C:\Dev\rtsGameProject` itself (rule 87); scratch folders start `d44-` (rule
+63); record the PID of every `dotnet test` and Godot you start and end only those (rules 52 / 69). A loop that
+runs past an hour: check what it is running (rule 86). Bug-file updates come as a patch with paths relative to
+the repo root. If the page and a loader disagree, the loader wins for this task and the page gets a dated note
+and a question (rule 67).
+
+QA focus (standard): (1) **The files against the page, by your own reading**, not only through the pins: take
+ten cells at random from each table and compare by hand; then change 30 numbers one at a time on a copy of the
+files and check each is named by a pin. (2) **Each mechanic at its edges on the shipped data:** a unit one cell
+from a tree and two cells from it; the delay at 59 and 60 ticks; an Archer that turns without moving; a first
+shot at a building; a Hound exactly 8 m away; the eighth Hound from two Kennels on the same tick; Shadow-step
+onto a cliff, onto water's edge, with a Wraith and a Thrall in the group; Summon Wraiths queued with Shift
+before the research; a Wraith at second 20; the computer player's cast on Easy. A mechanic that does not do
+what the page says with the fix a number or a field in the Shadow's files = FAIL, for one fix round (rule 92);
+one that needs a rule change is a Request, filed S3. (3) **The computer player:** re-run three of F's matches
+and compare the table; play Shadow against each faction on Hard once to the end or 72,000 (rule 75) and look
+for a seat that sits still; a Shadow seat on a map with no forest (Raraku). (4) **The words:** every
+description under 144 characters, names only Shadow things, no number the data contradicts; the opening's
+description against F. (5) **The merge:** read the developer's list of red rows outside its folders against the
+README's list; anything not on the list is reported up front in your first lines. (6) Tier standard: the task's
+classes, the default loop (the exact command), the content Stress classes of criterion 12 by name in Release;
+not the whole Stress category (the sim's QA runs it on the roster tree). Apply the data developer's bug-file
+patch.
 
 ### Where we are
 D-H12 accepted (the clean-up; 0 fix rounds): D43's work is on `main` with `Content/ShadowRosterCopy`;

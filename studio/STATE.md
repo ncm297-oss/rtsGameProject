@@ -4,7 +4,7 @@ The dashboard. The Producer rewrites it at the end of every session. **Owner: re
 you" first.** "For your review" (further down) is non-blocking: what the studio built or decided
 on its own, explained in terms of what you'd see in the game.
 
-_Last updated: 2026-11-30 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S17** accepted (the count of what a winning computer player does with a beaten side: two causes, so no cure shipped; the game plays as before) · view **M6-V36** accepted (the Ram's log swings; a rushed Catapult keeps its arm down) · data **D-H12** accepted (the held Shadow page work is in; no game data changed). Your saves keep loading._
+_Last updated: 2026-11-30 05:40 (PLAN of session 2026-11-30-0427, in progress: sim **M6-S18** one save-file step with three small fixes riding on it · view **M8-V1** hidden units look hidden, the Hound's "5 / 7", a locked spell greyed · data **D44** the Shadow as a fourth playable faction; **your saves and recordings stop loading once when it lands**). Before it, 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S17** accepted (the count of what a winning computer player does with a beaten side: two causes, so no cure shipped; the game plays as before) · view **M6-V36** accepted (the Ram's log swings; a rushed Catapult keeps its arm down) · data **D-H12** accepted (the held Shadow page work is in; no game data changed). Your saves keep loading._
 
 ## Waiting on you
 
@@ -23,18 +23,18 @@ _Last updated: 2026-11-30 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S1
 | Field | Value |
 | --- | --- |
 | Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3**. Last: **M6-S17** (ACCEPT, 0 fix rounds, QA full): the count of what a winner does with a beaten side. Two causes (an attack that leaves half the army at home; a search that does not look again where the loser rebuilds), so no cure shipped and the rules are unchanged |
-| Sim: next task | **The save-file riders** (BUG-1490, Request 60, BUG-1983's bit; one save-format step, in the Shadow roster's session so your saves stop loading once). Then the two cures, one a session: an attack takes in the soldiers waiting at home; a search looks again where it last found buildings |
+| Sim: next task | **In progress (2026-11-30-0427): M6-S18, the save-file riders** (a Shift-queued Gather makes exactly one trip, BUG-1490; which sides stood at a draw; how a unit's last swing ended; one save-format step, 11 -> 12) and the sim's 46 test rows made ready for the Shadow roster. Then the two cures, one a session: an attack takes in the soldiers waiting at home; a search looks again where it last found buildings |
 | Sim: gate | **GO** |
 | View: milestone | **M6 5 / 10; M7 3 / 4.** Last: **M6-V36** (ACCEPT, 0 fix rounds, QA standard): the Ram's log swings on the rules' own timing and its wreck keeps the log; a Catapult whose windup fires nothing keeps its arm down and its stone (BUG-1984 fixed); 17 of 21 unit types are models |
-| View: next task | **BUG-1988 first** (a tower's shot taken for the Catapult's: one condition), then the next art item the plan finds unblocked (Shadow building models ahead of the roster, if the scenes allow it). The mounted units and the War-dog wait for your packs |
+| View: next task | **In progress (2026-11-30-0427): M8-V1.** BUG-1988 and BUG-1971 first, then what the screen needs the day the Shadow lands: your hidden units drawn dark and see-through, a found enemy the same, the count beside a limited unit's button ("5 / 7"), a locked spell greyed. Shadow models come the session after (they cannot land before the roster). The mounted units and the War-dog wait for your packs |
 | View: gate | **GO** |
 | Data: milestone | M3 Done; D1-D43 and D-H12 on `main`. Last: **D-H12** (ACCEPT, 0 fix rounds, QA light): the Shadow page work held last session landed with its helper renamed (BUG-1979 fixed), the page's check reads every repeated number (BUG-1968), two Teblor sentences corrected (BUG-1966). No game data changed |
-| Data: next task | **The Shadow roster as game data** (a fourth faction's units, buildings, techs and texts; the plan rehearses it first; **your saves stop loading once more that session**), with BUG-1990 (two stale times on the Teblor page) first. BUG-1977's three cells wait until the sim's two cures are in |
+| Data: next task | **In progress (2026-11-30-0427): D44, the Shadow roster as game data** (a fourth faction's units, buildings, techs, spells, texts and a simple computer-player plan; rehearsed at the plan: it loads and every screen check passes with it; **your saves stop loading once when it lands**), with BUG-1990 (two stale times on the Teblor page) first. BUG-1977's three cells wait until the sim's two cures are in |
 | Data: gate | **GO** |
 | Build / tests | Producer at the 2026-11-29-2217 ACCEPT, a scratch clone with the three branches merged as they are: build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,604 passed / 0 failed / 20 skipped of 11,624 in 47 m 56 s (the Godot checks ran beside it)**, smoke **PASS**; scenes alone 16 of 16 PASS (`RamLogTest`, `NoShotArmTest`, `QaM6V30Test` to `QaM6V36Test`, `QaM6V3Test`, the three `Machine*Test`, `RigidModelTest`, `ModelViewTest`, `ProjectileViewTest`). QA: the view's scene loop 150 of 150 in a quiet window |
 | Open bugs | **S1: none. S2: none.** S3 36, S4 36 (`studio/bugs/README.md`). Closed: BUG-1979 (S2), 1976, 1984, 1966, 1968 (S3), 1985, 1965, 1995 (S4). New open: **BUG-1988** (S3, view: a tower's shot taken for the Catapult's; first next), BUG-1990 (S3, data: two stale times on the Teblor page; first next), BUG-1987 (S4, view: the log stops short of the wall). BUG-1974 / 1975 stay open until the cures |
 | Data hash / saves | Data hash **4A5DDEA4C39B9623**, save format **11**: both unchanged. Your saves and recordings keep loading |
-| Sessions today | **2026-11-29: 2 / 8 done. 2026-11-30: 0 / 8.** Counters: **sim 1 / 4, view 2 / 4, data 0 / 4**. Usage at the start of this session: 30 % of the week (stop at 95 %) |
+| Sessions today | **2026-11-30: session 1 / 8 in progress (2026-11-30-0427).** Counters before it: **sim 1 / 4, view 2 / 4, data 0 / 4** (all three are feature tasks). Usage at its start: 35 % of the week (stop at 95 %). Plan check on `main`: build 0 / 0, everyday run 11,604 passed / 0 failed / 20 skipped, smoke PASS |
 | Last session | **2026-11-29-2217** (22:17 to about 03:30, about five hours; no fix round): log `studio/sessions/2026-11-29-2217.md` |
 | Tools on this PC | Godot 4.7.2 .NET, .NET SDK 8.0.425, Git 2.53 + LFS 3.7, Blender 5.2.2; `GODOT` user variable set |
 
@@ -54,6 +54,61 @@ _Last updated: 2026-11-30 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S1
 Non-blocking. Each entry says what was built or decided, what you'd notice in the game, and how
 to change it. To change anything, write it in `studio/inbox.md`, for example "use formations
 instead of clusters" or "make giving up take 2 seconds".
+
+### Four decisions behind today's plan: the Shadow becomes playable before its models and its clever computer player exist, what a save remembers, who repairs the tests, and how a hidden unit looks (all tracks, planned 2026-11-30-0427; in progress)
+
+**What is planned.** Three tasks side by side. The data track writes the Shadow into the game as a fourth
+faction, exactly as its page describes it. The sim track changes the save file once, for three small things
+that each waited for such a change. The view track makes the screen ready for the Shadow.
+
+**What you will see when it lands.**
+
+- **A fourth faction in the skirmish setup: Shadow.** You can play it or play against it. Its soldiers vanish
+  when they stand beside trees for 3 seconds; its Archers vanish anywhere by standing still, and their first
+  shot from hiding hits half again as hard; its Hounds hit harder in a pack and you can never have more than
+  7; its Sorcerer can jump a group of soldiers 12 m ("Shadow-step") and, after the research "Wraith-binding",
+  call up 3 Wraiths for 20 seconds.
+- **Your own hidden units are drawn dark and see-through**, so you can tell at a glance who is hidden. An
+  enemy's hidden unit is not drawn at all until one of your detectors (a tower, a caster, or anyone within
+  3 m) finds it; then it is drawn with the same see-through look.
+- **The Hound's button shows "5 / 7"** (alive plus in training). **Summon Wraiths is greyed** until you
+  research Wraith-binding.
+- **Shift-queue "gather there, then go here":** the worker now makes exactly one trip to "there" and then
+  goes, wherever it stood. Today it makes one trip or none depending on where it happens to stand (BUG-1490).
+- **Your saves and recordings from before stop loading, once.**
+
+**The decisions (mine; you may revisit each; docs/01, the 2026-11-30 (b) row).**
+
+1. **The Shadow is selectable from the day it lands, as the Teblor were.** Its units are drawn as placeholder
+   capsules and its buildings as boxes until their models (the next view task), and its computer player
+   follows one simple plan on Easy, Normal and Hard: it builds, attacks in waves and casts Summon Wraiths, but
+   it does not raid, set ambushes or use Shadow-step yet (later tasks). *The alternative:* keep the faction
+   out of the setup list until the models and the full computer player exist. I chose to show it now because
+   that is how you get to try stealth and the two spells. Write "shadow: hide until models" to have it hidden.
+2. **What a save remembers.** The new "this worker's gather came from the queue" mark changes how the game
+   plays, so it is part of the save and of the check that two runs are identical. "Which sides stood when the
+   match was drawn" and "how a unit's last swing ended" change nothing in the rules (they are for the result
+   screen and the machines' arms after a load), so they are saved but left out of that check. *The trade-off:*
+   had I put them in, the pinned end of every test match with a fight in it would have had to be re-measured
+   for no rule's sake.
+3. **Who repairs the tests.** I laid a stand-in Shadow on a copy of the game before planning: the game loads,
+   all 150 screen checks pass, and no computer-player test match changes. 46 of the sim's own test rows say
+   "nothing in the shipped game hides, teleports, is limited or summoned yet" and go red the moment the Shadow
+   exists. The sim track re-words them this session (they are in the files its save work edits anyway). If
+   the three branches together are still red at the end, the Shadow waits on its branch one session and the
+   other two tasks land without it.
+4. **A found enemy looks like your own hidden units.** One look for "this unit is hiding": dark and
+   see-through. *The alternative:* draw a found enemy normally with a small mark. To change how dark or how
+   see-through, write for example "hidden units: lighter".
+
+**Rough edges to expect.** Shadow units and buildings are shapes, not models, for one more session. The Shadow
+computer player's numbers are the page's first guess: nobody has played it; this session measures it and
+reports, and the balance pass comes after. The balance warning on the Shadow page stands: before Age II only
+standing within 3 m finds a hidden unit, so early forest ambushes may be too strong.
+
+**How to change it.** Every Shadow number and text will be in `game/data/factions/shadow/`; you get the table
+of all of them under For your review when it lands. Write tweaks in the inbox ("archer: delay 5",
+"hound: limit 5", a name, a description).
 
 ### I counted what a winning computer player does with a beaten side: there are two causes, so no cure shipped and the game plays exactly as before (sim track, M6-S17, 2026-11-29-2217, ACCEPTED, 0 fix rounds)
 

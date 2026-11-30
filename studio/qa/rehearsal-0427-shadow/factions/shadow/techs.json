@@ -1,0 +1,1 @@
+{"techs":[{"id":"shadow_wraith_binding","displayName":"Wraith-binding","description":"Binds the restless dead to the K\u0027risnan: Sorcerers gain Summon Wraiths. Needs Age II.","researchedAt":"forge","cost":{"gold":200,"wood":150},"researchTime":45,"requires":["age_ii"],"effects":[]}]}

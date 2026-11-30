@@ -1,0 +1,288 @@
+{
+  "units": [
+    {
+      "id": "shadow_thrall",
+      "displayName": "Thrall",
+      "description": "Gathers gold and wood, raises buildings, and repairs them. Stays hidden at a forest edge while it chops.",
+      "slot": "worker",
+      "model": "shadow/shadow_thrall",
+      "hp": 40,
+      "armor": 0,
+      "armorClass": "light",
+      "attack": {
+        "value": 4,
+        "type": "melee",
+        "cooldown": 1.5,
+        "range": 0.5,
+        "windup": 0.3
+      },
+      "speed": 4,
+      "sight": 14,
+      "radius": 0.4,
+      "cost": {
+        "gold": 50,
+        "wood": 0
+      },
+      "pop": 1,
+      "trainTime": 12,
+      "trainedAt": "shadow_longhall",
+      "requires": [],
+      "tags": [
+        "worker",
+        "biological"
+      ]
+    },
+    {
+      "id": "shadow_edur_warrior",
+      "displayName": "Edur Warrior",
+      "description": "A tall, grey-skinned spearman, lighter and quicker than most line infantry, who holds the front and cuts down cavalry.",
+      "slot": "line",
+      "model": "shadow/shadow_edur_warrior",
+      "hp": 130,
+      "armor": 3,
+      "armorClass": "heavy",
+      "attack": {
+        "value": 10,
+        "type": "melee",
+        "cooldown": 1.5,
+        "range": 0.5,
+        "windup": 0.3,
+        "bonusVs": {
+          "mounted": 1.5
+        }
+      },
+      "speed": 3,
+      "sight": 14,
+      "radius": 0.4,
+      "cost": {
+        "gold": 54,
+        "wood": 20
+      },
+      "pop": 1,
+      "trainTime": 14,
+      "trainedAt": "shadow_warrior_lodge",
+      "requires": [],
+      "tags": [
+        "infantry",
+        "biological"
+      ]
+    },
+    {
+      "id": "shadow_archer",
+      "displayName": "Shadow Archer",
+      "description": "Vanishes once it has stood still for 3 seconds, forest or not. Its first shot from hiding deals 50% more damage.",
+      "slot": "ranged",
+      "model": "shadow/shadow_archer",
+      "hp": 55,
+      "armor": 0,
+      "armorClass": "light",
+      "attack": {
+        "value": 9,
+        "type": "pierce",
+        "cooldown": 2.2,
+        "range": 15,
+        "windup": 0.45,
+        "projectile": "bolt",
+        "bonusVs": {
+          "heavy": 1.3
+        },
+        "fromStealthBonus": 0.5
+      },
+      "speed": 3.2,
+      "sight": 18,
+      "radius": 0.4,
+      "cost": {
+        "gold": 36,
+        "wood": 45
+      },
+      "pop": 1,
+      "trainTime": 16,
+      "trainedAt": "shadow_archers_shade",
+      "requires": [],
+      "tags": [
+        "infantry",
+        "biological"
+      ],
+      "stillStealth": {
+        "status": "stealthed",
+        "delay": 3
+      }
+    },
+    {
+      "id": "shadow_aptorian_stalker",
+      "displayName": "Aptorian Stalker",
+      "description": "A long-limbed demon that sees far, raids worker lines and runs down archers and casters.",
+      "slot": "shock",
+      "model": "shadow/shadow_aptorian_stalker",
+      "hp": 150,
+      "armor": 1,
+      "armorClass": "mounted",
+      "attack": {
+        "value": 12,
+        "type": "melee",
+        "cooldown": 1.8,
+        "range": 0.5,
+        "windup": 0.3,
+        "bonusVs": {
+          "light": 1.5
+        }
+      },
+      "speed": 6.2,
+      "sight": 16,
+      "radius": 0.7,
+      "cost": {
+        "gold": 90,
+        "wood": 30
+      },
+      "pop": 2,
+      "trainTime": 26,
+      "trainedAt": "shadow_kennels",
+      "requires": [],
+      "tags": [
+        "cavalry",
+        "biological"
+      ]
+    },
+    {
+      "id": "shadow_krisnan_sorcerer",
+      "displayName": "K'risnan Sorcerer",
+      "description": "Shadow-steps nearby soldiers across the field in an instant and blasts clumped foes with dusk magic. Detects hidden units.",
+      "slot": "caster",
+      "model": "shadow/shadow_krisnan_sorcerer",
+      "hp": 60,
+      "armor": 0,
+      "armorClass": "light",
+      "attack": {
+        "value": 9,
+        "type": "magic",
+        "cooldown": 2.2,
+        "range": 12,
+        "windup": 0.4,
+        "splash": 1.5,
+        "projectile": "magic_bolt"
+      },
+      "speed": 3.2,
+      "sight": 16,
+      "detector": 10,
+      "radius": 0.4,
+      "cost": {
+        "gold": 100,
+        "wood": 50
+      },
+      "pop": 2,
+      "trainTime": 30,
+      "trainedAt": "shadow_sanctum",
+      "requires": [],
+      "tags": [
+        "caster",
+        "biological"
+      ],
+      "abilities": [
+        "shadow_step",
+        "summon_wraiths"
+      ]
+    },
+    {
+      "id": "shadow_edur_ram",
+      "displayName": "Edur Ram",
+      "description": "A blackwood ram that smashes buildings and cannot strike soldiers. Easy prey for melee troops.",
+      "slot": "siege",
+      "model": "shadow/shadow_edur_ram",
+      "hp": 220,
+      "armor": 4,
+      "armorClass": "heavy",
+      "attack": {
+        "value": 55,
+        "type": "siege",
+        "cooldown": 3,
+        "range": 0.5,
+        "windup": 0.4,
+        "targets": "buildings"
+      },
+      "speed": 2.2,
+      "sight": 18,
+      "radius": 0.9,
+      "cost": {
+        "gold": 200,
+        "wood": 150
+      },
+      "pop": 3,
+      "trainTime": 40,
+      "trainedAt": "shadow_ram_shed",
+      "requires": [],
+      "tags": [
+        "siege",
+        "mechanical"
+      ]
+    },
+    {
+      "id": "shadow_hound",
+      "displayName": "Hound of Shadow",
+      "description": "A horse-sized hound: each other Hound within 8 m adds 10% damage, up to 30%. No more than 7 can live at once.",
+      "slot": "unique",
+      "model": "shadow/shadow_hound",
+      "hp": 70,
+      "armor": 1,
+      "armorClass": "mounted",
+      "attack": {
+        "value": 16,
+        "type": "melee",
+        "cooldown": 1.4,
+        "range": 0.5,
+        "windup": 0.3
+      },
+      "speed": 3.4,
+      "sight": 16,
+      "radius": 0.7,
+      "cost": {
+        "gold": 72,
+        "wood": 40
+      },
+      "pop": 1,
+      "trainTime": 20,
+      "trainedAt": "shadow_kennels",
+      "requires": [
+        "age_ii"
+      ],
+      "tags": [
+        "infantry",
+        "biological"
+      ],
+      "passives": [
+        {
+          "trigger": "nearbyOwn",
+          "units": [
+            "shadow_hound"
+          ],
+          "radius": 8,
+          "damageBonus": 0.1,
+          "maxStacks": 3
+        }
+      ],
+      "maxAlive": 7
+    },
+    {
+      "id": "shadow_wraith",
+      "displayName": "Wraith",
+      "description": "A spirit bound to fight for 20 seconds. It costs nothing, takes no population, and can never hide.",
+      "slot": "summoned",
+      "model": "shadow/shadow_wraith",
+      "hp": 40,
+      "armor": 0,
+      "armorClass": "light",
+      "attack": {
+        "value": 8,
+        "type": "magic",
+        "cooldown": 1.5,
+        "range": 0.5,
+        "windup": 0.3
+      },
+      "speed": 4.5,
+      "sight": 12,
+      "radius": 0.4,
+      "tags": [
+        "infantry"
+      ]
+    }
+  ]
+}
