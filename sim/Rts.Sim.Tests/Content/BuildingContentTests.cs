@@ -105,6 +105,9 @@ public class BuildingContentTests
         ["malazan_sapper"] = BuildingSlot.SiegeWorks,
         ["whirlwind_zealot"] = BuildingSlot.InfantryHall,
         ["teblor_war_dog"] = BuildingSlot.ShockHall,
+        // D43: shadow.md "Units" (the Hound of Shadow trains at the Shadow Kennels), typed ahead of the roster so E reads a
+        // copy that carries it (ShadowRosterCopy) and the roster lands with its row.
+        ["shadow_hound"] = BuildingSlot.ShockHall,
     };
 
     /// <summary>The shipped data, or a <see cref="ContentScope"/>'s copy (D30).</summary>
@@ -183,12 +186,22 @@ public class BuildingContentTests
         }
     }
 
+    /// <summary>
+    /// Every trained unit trains at an own-faction building of its slot's hall. D43 (docs/03 "For the data track (M8-6)"):
+    /// a <c>"slot": "summoned"</c> unit is trained nowhere (a summon makes it), so it is left out of the count and checked
+    /// as untrained instead. Run on a copy that carries one in <see cref="SummonedRowReadinessTests"/>.
+    /// </summary>
     [Fact]
     public void E_EveryUnitTrainsAtAnOwnFactionBuilding_OfTheMatchingSlot()
     {
-        Assert.Equal(7 * Factions.Length, Data.Units.Length);
+        Assert.Equal(7 * Factions.Length, Data.Units.Count(u => !u.IsSummonedSlot));
         foreach (UnitDef u in Data.Units)
         {
+            if (u.IsSummonedSlot)
+            {
+                Assert.True(u.TrainedAt.Length == 0 && u.TrainedAtTypeId < 0, $"{u.Key}: a summoned unit trains at '{u.TrainedAt}'");
+                continue;
+            }
             int i = Data.FindBuilding(u.TrainedAt);
             Assert.True(i >= 0, $"{u.Key}.trainedAt '{u.TrainedAt}' is not a building id");
             BuildingDef b = Data.Buildings[i];

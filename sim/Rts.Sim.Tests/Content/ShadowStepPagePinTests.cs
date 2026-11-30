@@ -324,11 +324,13 @@ public class ShadowStepPagePinTests
 
     /// <summary>
     /// The paragraph "Shadow-step as built" under "## Abilities" names the snap's reach as the code has it
-    /// (<see cref="TeleportSystem.SearchRings"/> rings of 2 m cells), the computer player's gap (G12) and BUG-1936 as decided
-    /// and not built.
+    /// (<see cref="TeleportSystem.SearchRings"/> rings of 2 m cells), the computer player's guard until G12's rule (M8-5), and
+    /// BUG-1936 as built (D43: M8-6 D, a shot in flight at a carried unit misses), no longer "Decided, not built"; and
+    /// BUG-1965's two wording gaps are closed: the others aim at the cast point plus their offset when the caster snaps, and
+    /// the blocked spots include the map's border cells and closed pockets (<c>NavGrid.IsPassable</c>).
     /// </summary>
     [Fact]
-    public void TheRuleAsBuilt_NamesTheSnapsReach_G12_AndBug1936()
+    public void TheRuleAsBuilt_NamesTheSnapsReach_G12sGuard_AndTheShotsThatMiss()
     {
         string[] lines = PageTables.FactionLines("shadow");
         int h = PageTables.Heading(lines, "## Abilities", "shadow.md");
@@ -341,11 +343,17 @@ public class ShadowStepPagePinTests
         {
             "Shadow-step as built",
             $"within {rings} rings of cells ({metres.ToString(CultureInfo.InvariantCulture)} m each way)",
-            "G12",
-            "Decided, not built",
+            "skips a teleport ability (M8-5's guard in `AbilityManager`) until G12's own cast rule exists",
+            "Shots in flight miss (built by M8-6",
             "BUG-1936",
+            "keeps its course, lands at the point it was aimed at and strikes nothing",
+            "is still hit",
+            "the others still aim at the target point plus their offsets, not at where the caster landed",
+            "a closed pocket, the map's border cells, off the map",
         })
             if (!section.Contains(phrase, StringComparison.Ordinal)) problems.Add($"no '{phrase}'");
+        foreach (string gone in new[] { "Decided, not built", "never casts it" })
+            if (section.Contains(gone, StringComparison.Ordinal)) problems.Add($"still '{gone}'");
         Assert.True(problems.Count == 0, "shadow.md \"Abilities\":\n" + string.Join("\n", problems));
     }
 

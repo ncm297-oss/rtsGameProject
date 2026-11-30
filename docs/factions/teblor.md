@@ -440,8 +440,9 @@ II steps (the Breakers Hall 3,952 thinks, the Shamans' Circle 1,785) and to the 
 alone gave it the reserve in 7,284 thinks, and the bank still held its cost in 34, since a building or research step after
 the reserved one is not held back by the reserve (docs/02 "AI opponent"). So in D32's opening nothing else was due
 beside it at 8:00: the Carver and the Breakers Hall waited until 10:00, the Anointing until 11:30 and Armor until 12:00
-(since D33 the Breakers Hall is due at 9:00, and since D34 the Anointing at 10:00; nothing but the expansion is due at
-8:00 still).
+(D32's times: D33 moved the Breakers Hall to 9:00 and D34 the Anointing to 10:00. Since D42 Normal's expansion is due at
+8:45 and Normal's Breakers Hall at 9:30; Easy's and Hard's expansions are due at 8:00. `Content/TeblorExpandTimeTests`
+holds these times to the shipped file).
 Where the step was sent before D32, on Raraku against the Whirlwind at 8:35, the site was razed and never placed again
 (an expansion is not rebuilt, docs/02).
 
@@ -478,8 +479,8 @@ The `difficulties` block of the same `game/data/factions/teblor/ai.json` (docs/0
 track (M5-1)"): one row per difficulty, one column per field, the same rows as every other faction's. Times are in
 seconds as the file writes them (the loader turns them into ticks). **Build-order slack** is how long a step waits after
 it is due; **wave size ×** scales the attack wave's thresholds above; **gather bonus** is extra gather rate (docs/02:
-Hard's 40%, shown in the skirmish setup); **expands after** is the earliest match time the AI expands (the order's
-`expand` step, due at Normal's 480 s, also waits for it). The `counterStrength` of each row (Easy 0, Normal 0.5, Hard 1)
+Hard's 40%, shown in the skirmish setup); **expands after** is the earliest match time the AI expands (each build order's
+`expand` step also waits for it: due at 525 s on Normal since D42, and at 480 s on Easy and Hard). The `counterStrength` of each row (Easy 0, Normal 0.5, Hard 1)
 is in "How the AI adapts" above. `Content/AiContentTests` pins this table to the file, both ways (J), and docs/02's
 stated numbers to the file (K).
 

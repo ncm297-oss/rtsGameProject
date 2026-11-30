@@ -15,8 +15,11 @@ internal static class ContentFactions
     /// </summary>
     public static readonly string[] PagesAhead = { "shadow" };
 
-    /// <summary>Every faction key of the shipped data, in data order.</summary>
-    public static string[] Keys => TestSim.Data.Factions.Select(f => f.Key).ToArray();
+    /// <summary>
+    /// Every faction key of the shipped data, in data order; inside a <see cref="ContentScope"/>, the copy's (D43: so a pin run
+    /// on a copy with a fourth faction, <see cref="ShadowRosterCopy"/>, checks that faction too).
+    /// </summary>
+    public static string[] Keys => ContentScope.Data.Factions.Select(f => f.Key).ToArray();
 
     /// <summary>Every data faction, then each page written ahead of its data, once each.</summary>
     public static string[] Pages => Keys.Concat(PagesAhead).Distinct(StringComparer.Ordinal).ToArray();

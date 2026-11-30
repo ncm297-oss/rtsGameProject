@@ -63,6 +63,7 @@ public class UnitRosterQaTests
         ["malazan_sapper"] = BuildingSlot.SiegeWorks,
         ["whirlwind_zealot"] = BuildingSlot.InfantryHall,
         ["teblor_war_dog"] = BuildingSlot.ShockHall,
+        ["shadow_hound"] = BuildingSlot.ShockHall, // D43: shadow.md "Units", typed ahead of the roster
     };
 
     private static readonly Dictionary<UnitSlot, BuildingSlot> SlotHall = new()
@@ -117,13 +118,21 @@ public class UnitRosterQaTests
         Assert.All(d.Units, u => Assert.DoesNotContain(u.DisplayName, buildingNames));
     }
 
-    /// <summary>Every unit is buildable: it trains at an own-faction building of the slot that trains it.</summary>
+    /// <summary>
+    /// Every unit is buildable: it trains at an own-faction building of the slot that trains it. D43: a summoned-slot unit (the
+    /// Wraith, docs/03 "For the data track (M8-6)") is trained nowhere, so it is left out here and checked as untrained.
+    /// </summary>
     [Fact]
     public void EveryUnit_TrainsAtItsOwnFactionsHallForItsSlot()
     {
-        GameData d = TestSim.Data;
+        GameData d = ContentScope.Data; // D43: the shipped data, or a ContentScope's copy
         foreach (UnitDef u in d.Units)
         {
+            if (u.IsSummonedSlot)
+            {
+                Assert.True(u.TrainedAt.Length == 0 && u.TrainedAtTypeId < 0, $"{u.Key}: summoned, but trains at '{u.TrainedAt}'");
+                continue;
+            }
             int bi = d.FindBuilding(u.TrainedAt);
             Assert.True(bi >= 0, $"{u.Key}: trainedAt {u.TrainedAt} is not a building");
             BuildingDef b = d.Buildings[bi];

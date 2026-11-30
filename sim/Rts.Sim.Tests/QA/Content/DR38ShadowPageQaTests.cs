@@ -104,9 +104,15 @@ public class DR38ShadowPageQaTests
     /// cooldown). Its number columns must pass. The page writes Radius "—"; the pin wants "0 m" (it allows "—" for Range only).
     /// </summary>
     [Fact]
-    public void SummonWraithsRow_PassesTheAbilityPin_OnASummonOfTheLoadersShape()
+    public void SummonWraithsRow_PassesTheAbilityPin_OnASummonOfTheLoadersShape() => SummonRowPasses(null);
+
+    /// <summary>
+    /// <see cref="SummonWraithsRow_PassesTheAbilityPin_OnASummonOfTheLoadersShape"/>'s body on a copy first edited by
+    /// <paramref name="baseCopy"/> (D43: the Shadow-shaped copy, whose own faction already carries <c>summon_wraiths</c>).
+    /// </summary>
+    internal static void SummonRowPasses(Action<TestDataDir>? baseCopy)
     {
-        AbilityContentTests.Result r = CompareSummonRow();
+        AbilityContentTests.Result r = CompareSummonRow(baseCopy: baseCopy);
         string[] numberColumns = r.Problems.Where(p => p.Contains("'Summon Wraiths' ", StringComparison.Ordinal)
             && Regex.IsMatch(p, @"'Summon Wraiths' (Kind|Range|Radius|Cast|Cooldown|Duration):", RegexOptions.CultureInvariant)).ToArray();
         Assert.True(numberColumns.Length == 0, string.Join("\n", numberColumns));
@@ -119,32 +125,70 @@ public class DR38ShadowPageQaTests
     [Theory]
     [InlineData("| — | 1.0 s | 50 s |", "| 1 m | 1.0 s | 50 s |", "Radius")]
     [InlineData("| — | 1.0 s | 50 s |", "| — | 1.0 s | 55 s |", "Cooldown")]
-    public void SummonWraithsRow_TheAbilityPinReadsItsNumberColumns(string find, string replace, string column)
+    public void SummonWraithsRow_TheAbilityPinReadsItsNumberColumns(string find, string replace, string column) =>
+        SummonRowColumnIsRead(find, replace, column, null);
+
+    /// <summary><see cref="SummonWraithsRow_TheAbilityPinReadsItsNumberColumns"/>'s body on a copy first edited by <paramref name="baseCopy"/> (D43).</summary>
+    internal static void SummonRowColumnIsRead(string find, string replace, string column, Action<TestDataDir>? baseCopy)
     {
         AbilityContentTests.Result r = CompareSummonRow(row =>
         {
             Assert.Contains(find, row, StringComparison.Ordinal);
             return row.Replace(find, replace, StringComparison.Ordinal);
-        });
+        }, baseCopy);
         string[] numberColumns = r.Problems.Where(p =>
             Regex.IsMatch(p, @"'Summon Wraiths' (Kind|Range|Radius|Cast|Cooldown|Duration):", RegexOptions.CultureInvariant)).ToArray();
         Assert.True(numberColumns.Length == 1 && numberColumns[0].Contains($"'Summon Wraiths' {column}:", StringComparison.Ordinal), string.Join("\n", numberColumns));
     }
 
-    private static AbilityContentTests.Result CompareSummonRow(Func<string, string>? editRow = null)
+    /// <summary>The ability id the Shadow page gives Summon Wraiths.</summary>
+    private const string SummonId = "summon_wraiths";
+
+    /// <summary>The probe's id when the copy already carries <see cref="SummonId"/> in another faction (D43, rule 58).</summary>
+    internal const string ProbeId = "zz_qa_dr38_summon_wraiths";
+
+    /// <summary>Every ability id of every faction file of the copy in <paramref name="dir"/>.</summary>
+    private static HashSet<string> ShippedAbilityIds(TestDataDir dir)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string file in Directory.GetFiles(dir.FullPath("factions"), "abilities.json", SearchOption.AllDirectories))
+            foreach (JsonNode? a in JsonNode.Parse(File.ReadAllText(file))!["abilities"]!.AsArray())
+                ids.Add((string)a!["id"]!);
+        return ids;
+    }
+
+    private static HashSet<string> TeblorAbilityIds(TestDataDir dir) =>
+        JsonNode.Parse(File.ReadAllText(dir.FullPath("factions/teblor/abilities.json")))!["abilities"]!.AsArray()
+            .Select(a => (string)a!["id"]!).ToHashSet(StringComparer.Ordinal);
+
+    private static AbilityContentTests.Result CompareSummonRow(Func<string, string>? editRow = null, Action<TestDataDir>? baseCopy = null)
     {
         GameData data = AiScenes.DataWith(dir =>
         {
-            dir.EditJson("factions/teblor/abilities.json", root => root["abilities"]!.AsArray().Add(new JsonObject
+            baseCopy?.Invoke(dir);
+            // D43 (rule 58): look the id up before forging. Once the Shadow roster ships `summon_wraiths` in its own faction,
+            // the probe takes an id of its own (the pin matches rows by the name "Summon Wraiths", faction by faction, so the
+            // shipped one on the Shadow page never meets this Teblor copy); on Teblor itself it is replaced, not added twice.
+            string id = ShippedAbilityIds(dir).Contains(SummonId) && !TeblorAbilityIds(dir).Contains(SummonId) ? ProbeId : SummonId;
+            var probe = new JsonObject
             {
-                ["id"] = "summon_wraiths", ["displayName"] = "Summon Wraiths", ["description"] = "Summons 3 beside the caster for 20 seconds.",
+                ["id"] = id, ["displayName"] = "Summon Wraiths", ["description"] = "Summons 3 beside the caster for 20 seconds.",
                 ["kind"] = "summon", ["castTime"] = 1.0, ["cooldown"] = 50,
                 ["effects"] = new JsonArray(new JsonObject { ["kind"] = "spawn", ["unit"] = "teblor_war_dog", ["count"] = 3, ["lifetime"] = 20 }),
-            }));
+            };
+            dir.EditJson("factions/teblor/abilities.json", root =>
+            {
+                JsonArray list = root["abilities"]!.AsArray();
+                int at = list.Select((a, i) => (a, i)).FirstOrDefault(x => (string?)x.a!["id"] == id, (null, -1)).Item2;
+                if (at >= 0) list[at] = probe;
+                else list.Add(probe);
+            });
             dir.EditJson("factions/teblor/units.json", root =>
             {
                 JsonObject shaman = root["units"]!.AsArray().Single(u => (string)u!["id"]! == "teblor_shaman")!.AsObject();
-                shaman["abilities"]!.AsArray().Add("summon_wraiths");
+                JsonArray abilities = shaman["abilities"] as JsonArray ?? new JsonArray();
+                if (shaman["abilities"] == null) shaman["abilities"] = abilities;
+                if (!abilities.Any(a => (string?)a == id)) abilities.Add(id);
             });
         });
         string shadowRow = Page().Single(l => l.StartsWith("| Summon Wraiths |", StringComparison.Ordinal)).Replace("K'risnan Sorcerer", "Shaman", StringComparison.Ordinal);

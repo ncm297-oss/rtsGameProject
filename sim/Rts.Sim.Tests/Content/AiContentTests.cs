@@ -552,7 +552,8 @@ public class AiContentTests
     /// <summary>
     /// Per opening: the wave cost is the cost of the wave's pop at the Age I mix (weights by pop), rounded down, so the mix
     /// reaches it at that pop; the worker steps take the starting workers to each age's target in the step's "Why"; Age II's
-    /// step is at the time its "Why" says; the expand step is at Normal's <c>expandAfter</c>, once; the opening's start hall
+    /// step is at the time its "Why" says; each list has one expand step, a time step due exactly when its "Why" says ("at
+    /// Normal's `expandAfter` (&lt;n&gt; s)" or a clock time "at m:ss", D42) and never before Normal's <c>expandAfter</c>; the opening's start hall
     /// and houses alone reach the pop cap (the expansion is not counted: it waits for a known free mine, D21's pairs report).
     /// </summary>
     [Fact]
