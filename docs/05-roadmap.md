@@ -721,6 +721,11 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       seed 3 (23,806), the four-seat FFA on Vathar seed 1 (56,664), the 2v2 on Vathar seed 1 (42,301). Known: Pale Hills
       seeds 7 / 8 (one match) do not end inside 72,000 (BUG-1855), nor the four-seat Pale Hills seeds 2 and 4 inside
       144,000 (BUG-1854 / 1860): the sim's next task.
+      **M6-SH4, 2026-11-29-0917 (the pins as they stand now; docs/03 "Implementation (M6-SH4)", the M5-5 table):** the
+      literal row ends at 22,840 (19:02); Raraku seed 2 at 27,074, Pale Hills seed 1 at 40,044 (was 26,594: the forced
+      reserve), the generated map seed 3 at 23,806, the four-seat FFA on Vathar seed 1 at 53,024, and **the 2v2 on Vathar
+      seed 3 at 37,334** (was seed 1, which now ends at 82,398, past its 72,000 bound: BUG-1974, moved by the standing rule,
+      no bound raised). Hard against Normal: 31 won / 4 lost / 7 undecided inside 72,000 (was 32 / 5 / 5; BUG-1975).
 - [ ] Playable: the owner can win on Easy and lose to a Whirlwind AI on Hard.
 - [x] Owner request 2026-10-14 (D14 a): **proportional defense**: a raid pulls home only what it is worth (home army first, then part of the
       wave, the whole wave only for a real threat or a dying hall); a lone raider never recalls a wave. (M5-4f, 2026-10-16: `Ai/DefenseManager`

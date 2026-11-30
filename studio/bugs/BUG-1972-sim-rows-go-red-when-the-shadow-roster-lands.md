@@ -50,3 +50,4 @@ task that makes the content legal and docs/03's hand-over to the data track name
 task that lands the Wraith and Summon Wraiths goes red in folders it may not edit. Fix: filter `IsSummonedSlot` rows (and
 assert their own shape: `TrainedAtTypeId == -1`, `TrainTicks == 0`) in 2-5, teach `DrawScenes.Cheapest` / `DrawReachScan`
 the summoned rule in 6, drop or narrow the "none shipped" pins in 1 and 7, and add the rows to docs/03's hand-over table.
+- **M6-SH4 F (docs/01 2026-11-29 (a) (1)):** the two older rows of this family were re-stated the same way: `Data/TeleportLoaderTests.TheTestTeleports_Load_AndNoneShips` and `Vision/StealthTests.TheData_StealthedAndRevealedLoad_AndOnlyTheTestSourcesExist` pin "none" on `TestSim.TwoFactionData` and run a shape check over all shipped data; each is a theory over the shipped data and `ShadowShapedCopy` (a fourth faction with Shadow-step's teleport and a `stillStealth` unit), green on both.

@@ -125,6 +125,51 @@ public class HuntLeavesTheRaidTests
         Assert.True(AnyDefender(sim), "no defender picked");
     }
 
+    /// <summary>
+    /// M6-SH4 D (docs/01 2026-11-28 (e) (1) Q4: what M6-S16's re-staging of <c>HuntSweepRound2LegQaTests</c> lost): a hunting
+    /// seat <b>with</b> its base (Keep, defend radius), on the 256 m map, interrupted by a sighting outside its defend radius:
+    /// a Raider put 11 m from the hunting army's centroid on the side away from the hall (more than 48 m from the hall, in the
+    /// army's 14 m sight). Within two thinks the hunt follows it (off its leg, <c>HuntSweep</c> -1, the target the Raider's
+    /// point; the defense not called); the Raider is then removed, and once the sighting is reached and forgotten the hunt
+    /// comes back to the leg it left (the same sweep point), with the base still standing.
+    /// </summary>
+    [Fact]
+    public void AHuntWithItsBase_InterruptedBySightingOutsideTheRadius_FollowsIt_AndComesBackToItsLeg()
+    {
+        Simulation sim = OnALeg(out int leg, out Vector2 legTarget);
+        World w = sim.World;
+        AiPlayer ai = sim.AiOf(0)!;
+        Vector2 sum = Vector2.Zero;
+        for (int k = 0; k < ai.ArmyCount; k++) sum += w.Units.Position[ai.ArmySlots[k]];
+        Vector2 army = sum / ai.ArmyCount, away = Vector2.Normalize(army - ai.HallPoint);
+        Vector2 at = army + away * 11f;
+        int cx = (int)(at.X / MapConstants.CellSize), cy = (int)(at.Y / MapConstants.CellSize);
+        EntityHandle r = Raider(sim, "whirlwind_raider", cx, cy, billet: false);
+        Vector2 raider = w.Units.Position[r.Index];
+        _out.WriteLine($"leg {leg} target {legTarget}; army {army}, hall {ai.HallPoint}; raider {raider} ({Vector2.Distance(raider, ai.HallPoint):0.0} m from the hall, {Vector2.Distance(raider, army):0.0} m from the army)");
+        Assert.True(Vector2.Distance(raider, ai.HallPoint) > ai.Rules.DefendRadius, "precondition: the sighting is outside the defend radius");
+        Assert.True(ai.HasHall, "precondition: the seat has its base");
+        NextThink(sim);
+        NextThink(sim);
+        _out.WriteLine($"after two thinks: {State(ai)}");
+        Assert.True(ai.Board.Hunting);
+        Assert.Equal(-1, ai.Board.HuntSweep);
+        Assert.Equal(raider, ai.Board.WaveTargetPoint);
+        Assert.False(ai.Board.Defending, "the defense answered a unit outside its radius");
+        w.Units.Free(r);
+        int back = -1;
+        for (int k = 0; k < 400 && back < 0; k++)
+        {
+            NextThink(sim);
+            if (ai.Board.HuntSweep >= 0) back = sim.TickNumber;
+        }
+        _out.WriteLine($"back on a leg at {back}: {State(ai)}");
+        Assert.True(back > 0, "the hunt never came back to a leg");
+        Assert.Equal(leg, ai.Board.HuntSweep);
+        Assert.Equal(legTarget, ai.Board.WaveTargetPoint);
+        Assert.True(ai.HasHall);
+    }
+
     /// <summary>Guard (green on the base): the same Raider just outside the radius (beside a Billet, so seen) is followed.</summary>
     [Fact]
     public void Guard_TheRaiderJustOutsideTheRadius_IsFollowed()

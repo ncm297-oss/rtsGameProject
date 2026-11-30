@@ -364,8 +364,9 @@ Each is read fresh for every hit; none is remembered.
 **StarCraft 2 style, in v1** (decided 2026-10-02).
 
 - Terrain has discrete **elevation levels** (4 m apart; maps use levels 0-2). Plateaus connect
-  through **ramps** (slopes of 30° or less, passable). Plateau edges steeper than 30° are
-  impassable and read as cliffs.
+  through **ramps** (passable; a ramp's mean slope is 30° or less, and its first and last cells are
+  drawn a little steeper, 31°: M6-SH4, BUG-1958). Plateau edges, far steeper, are impassable and read
+  as cliffs.
 - Every cell stores its level in the map data. Ramp cells count as the **lower** level they
   connect to.
 - A unit or building sees a cell only if that cell's level is **at or below its own level**.
@@ -389,7 +390,7 @@ Each is read fresh for every hit; none is remembered.
 | Rule | Value |
 | --- | --- |
 | Size | 128 × 128 cells, 1 cell = 2 m (256 m × 256 m) |
-| Elevation | Heightmap with discrete levels (0-2, 4 m apart) joined by ramps; slopes steeper than 30° are impassable, so plateau edges act as cliffs and ramps as chokepoints (discrete terraces: a level change without a ramp is a cliff) |
+| Elevation | Heightmap with discrete levels (0-2, 4 m apart) joined by ramps; a ramp's mean slope is 30° or less (its end cells drawn at 31°) and plateau edges are impassable, so they act as cliffs and ramps as chokepoints (discrete terraces: a level change without a ramp is a cliff) |
 | High ground | Low ground can't see up (see [High ground](#high-ground)) |
 | Trees | Block movement, choppable for wood, grouped into forests |
 | Water | Optional lakes: impassable cells, decorative |
@@ -580,7 +581,8 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   resource it knows where to gather and somewhere to deliver it); a side that still knows a mine or forest of the resource
   it lacks, and has a drop-off of its own (finished or being built) to bring it to, waits for its unit as before. One
   meaning of income for both rules and the savings (M6-S16): a mine its workers are sent to with nowhere to deliver is no
-  income.
+  income, and neither is a drop-off being built that three workers sent in turn never got to work on (its three tries spent
+  with no progress; M6-SH4, BUG-1970, docs/01's 2026-11-29 (b) row (2)): a worker is still sent to it every few thinks.
 - When its own gold is spent the AI expands to the far mines with a depot: short of gold for the unit it would train next,
   with no worker on gold and no gold mine it knows, it sends a worker to look at the start locations no player took, and
   once it has seen a free mine within `rules.json` `ai.farExpandReach` (384 m) of its Town Hall with no enemy drop-off by
@@ -651,6 +653,18 @@ match's draw clock runs, its countdown line sits at the top centre under the ale
   for the next step instead, if any) but is still bought the moment it can be paid. Army production outside the build
   order and the Town Hall rebuild keep the rule above unchanged. No shipped opening carries either switch yet
   ([03 Implementation (M7-8)](03-technical-design.md#implementation-m7-8)).
+  **A side that has lost its soldier buildings saves for one** (M6-SH4, BUG-1933, docs/01's 2026-11-29 (b) row (1)): a
+  side that has already sent at least one attack, still has a worker and has no building of its own, finished or being
+  built, that trains a unit other than a worker (a summoned kind of unit is trained nowhere and does not count) saves for
+  the first building step of its list, in the list's order, that is due, not done, not already sent, builds such a
+  building, is not marked `noReserve`, and that only its price holds back, whatever the size of its army. That step is
+  chosen before any other step is worked, so a step written earlier in the list waits for it too; while it is chosen,
+  every other building step, the expansion step and the houses the AI builds on its own pay only from what the bank holds
+  above its price (unit steps as under any reserve; a `throughReserve` unit step, research steps, the Town Hall rebuild
+  that comes first, the small drop-off of a side with none and the far expansion are unaffected), and it is built at the
+  first moment the bank can pay it. Before, a side with nine workers and no Barracks spent its wood a load at a time on
+  houses, towers and an Armory and never held 150 wood, so the match never ended. A side razed to its workers before its
+  first attack plays as before.
 - The AI looks near home before it trusts what it sees far away: its scout sweeps until every waypoint is visited or the AI
   knows an enemy building and a forest and a gold mine within `rules.json` `ai.gatherReach` (64 m) of its Town Hall, and its
   gatherers go only to a node within that reach of one of its own finished drop-offs until home has been looked at: the

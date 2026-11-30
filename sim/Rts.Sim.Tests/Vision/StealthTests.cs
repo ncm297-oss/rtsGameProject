@@ -85,25 +85,66 @@ public class StealthTests
 
     // ---------- criterion 1: unseen and untargetable ----------
 
-    [Fact]
-    public void TheData_StealthedAndRevealedLoad_AndOnlyTheTestSourcesExist()
+    /// <summary>
+    /// The test statuses and detectors load; nothing of the two first factions stealths, and any shipped stealth source is a
+    /// well-formed one. M6-SH4 F (docs/01 2026-11-29 (a) (1), BUG-1972's pattern): was "no shipped ability or passive applies
+    /// Stealthed" over all shipped data, which goes red the day the Shadow roster ships; now the "none" pin reads
+    /// <see cref="TestSim.TwoFactionData"/> (abilities, passives and <c>stillStealth</c>) and every shipped faction gets the
+    /// shape check (<see cref="AssertStealthSourcesWellFormed"/>). Run on the shipped data and on <see cref="ShadowShapedCopy"/>
+    /// (a fourth faction with a <c>stillStealth</c> unit), where exactly one stand-still stealth is found and checked.
+    /// </summary>
+    [Theory]
+    [InlineData("shipped")]
+    [InlineData("shadowShapedCopy")]
+    public void TheData_StealthedAndRevealedLoad_AndOnlyTheTestSourcesExist(string data)
     {
         Assert.Equal(StatusKind.Stealthed, Data.Statuses[Stealthed].Kind);
         Assert.Equal(StatusKind.Revealed, Data.Statuses[Revealed].Kind);
         Assert.Equal((3f, 60), (Data.Rules.StealthProximity, Data.Rules.RevealTicks));
         Assert.Equal(10f, Data.Units[Detector].Detector);
         Assert.Equal(16f, Data.Buildings[Watchtower].Detector);
-        // Nothing shipped stealths (M8): no ability or passive applies Stealthed.
-        int shippedStealthed = TestSim.Data.FindStatus("stealthed");
-        foreach (AbilityDef a in TestSim.Data.Abilities)
+        // Nothing of the two first factions stealths (M8): no ability or passive applies Stealthed, no stillStealth (was: TestSim.Data).
+        GameData two = TestSim.TwoFactionData;
+        int stealthed = two.FindStatus("stealthed");
+        foreach (AbilityDef a in two.Abilities)
             foreach (AbilityEffect e in a.Effects)
             {
-                Assert.NotEqual(shippedStealthed, e.Status);
+                Assert.NotEqual(stealthed, e.Status);
                 foreach (ZoneStatus z in e.ZoneStatuses.IsDefault ? System.Collections.Immutable.ImmutableArray<ZoneStatus>.Empty : e.ZoneStatuses)
-                    Assert.NotEqual(shippedStealthed, z.Status);
+                    Assert.NotEqual(stealthed, z.Status);
             }
-        foreach (UnitDef u in TestSim.Data.Units)
-            foreach (UnitPassive ps in u.Passives) Assert.NotEqual(shippedStealthed, ps.Status);
+        foreach (UnitDef u in two.Units)
+        {
+            foreach (UnitPassive ps in u.Passives) Assert.NotEqual(stealthed, ps.Status);
+            Assert.False(u.HasStillStealth, u.Key);
+        }
+        int still = AssertStealthSourcesWellFormed(data == "shipped" ? TestSim.Data : ShadowShapedCopy.Data);
+        if (data != "shipped") Assert.Equal(1, still);
+    }
+
+    /// <summary>
+    /// M6-SH4 F: in <paramref name="d"/>, every status a source applies that is of the Stealthed kind is applied by an ability of
+    /// a faction or a unit's passive (no other shape exists), and every <c>stillStealth</c> unit is a trained (not summoned) unit
+    /// of a faction whose status is of the Stealthed kind and whose delay is at least a tick. Returns the stand-still stealth
+    /// units it checked.
+    /// </summary>
+    internal static int AssertStealthSourcesWellFormed(GameData d)
+    {
+        foreach (AbilityDef a in d.Abilities)
+            foreach (AbilityEffect e in a.Effects)
+                if (e.Status >= 0 && d.Statuses[e.Status].Kind == StatusKind.Stealthed) Assert.True(a.Faction >= 0, a.Key);
+        int still = 0;
+        foreach (UnitDef u in d.Units)
+        {
+            foreach (UnitPassive ps in u.Passives) Assert.True(ps.Status >= 0 && ps.Status < d.Statuses.Length, u.Key);
+            if (!u.HasStillStealth) continue;
+            still++;
+            Assert.Equal(StatusKind.Stealthed, d.Statuses[u.StillStealthStatus].Kind);
+            Assert.True(u.StillStealthDelayTicks >= 1, u.Key);
+            Assert.False(u.IsSummonedSlot, u.Key);
+            Assert.True(u.Faction >= 0, u.Key);
+        }
+        return still;
     }
 
     [Fact]

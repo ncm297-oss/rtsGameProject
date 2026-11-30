@@ -36,6 +36,10 @@ namespace Rts.Sim.Ai;
 /// <item>M7-8 (Request 55, docs/03 "Implementation (M7-8)"): a step's two switches. <c>throughReserve</c> (train steps):
 /// its Trains are paid from the whole bank, through an earlier step's reserve. <c>noReserve</c> (build / research /
 /// expand steps): it is never the think's reserved step; the next reservable step in file order may be. Both off: as before.</item>
+/// <item>M6-SH4 (BUG-1933, docs/01 2026-11-29 (b) (1)), the <b>forced reserve</b>: after the hall rule, a seat that has sent a
+/// wave, has a worker and no own building (finished or a site) that trains an army unit names its first due army-building
+/// <c>build</c> step the reserved step before any step is worked, whatever <see cref="AiPlayer.MayReserve"/> says
+/// (<see cref="NameForcedReserve"/>); every other build step, the expand step and the economy's house then pay only above it.</item>
 /// </list>
 /// </remarks>
 internal static class BuildOrderExecutor
@@ -49,6 +53,7 @@ internal static class BuildOrderExecutor
         if (Retrain(ai)) ai.ExecutorSent = true; // M6-SH2 (BUG-1465 (a)); M6-S14: the worker floor (BUG-1660)
         ReopenLost(ai); // M5-4d slice 2
         if (HallFirst(ai)) return;
+        if (ai.ForcedReserveDue()) NameForcedReserve(ai); // M6-SH4 (BUG-1933): before any step is worked
         bool mayReserve = ai.MayReserve(); // BUG-1021 / BUG-1025: a wave-sized army, the base not defended
         bool pulled = false; // BUG-1050: a time step pulled due early this think
         for (int i = 0; i < steps.Length; i++)
@@ -104,8 +109,48 @@ internal static class BuildOrderExecutor
             // never named (the next reservable one may be), and a throughReserve train step spends from the whole bank.
             if (mayReserve && ai.ReserveStep < 0 && step.Action != AiStepAction.Train && !step.NoReserve && Reservable(ai, step, out int gold, out int wood)) ai.SetReserve(i, gold, wood);
             ai.NoSiteFound = false;
-            if (Act(ai, step, ref pending, ai.ReserveStep >= 0 && !step.ThroughReserve)) ai.ExecutorSent = true;
+            // M6-SH4 (BUG-1933): under the forced reserve every other build step and the expand step pay only above it.
+            bool holdBuild = ai.ForcedReserve && i != ai.ReserveStep;
+            if (Act(ai, step, ref pending, ai.ReserveStep >= 0 && !step.ThroughReserve, holdBuild))
+            {
+                ai.ExecutorSent = true;
+                if (ai.ForcedReserve && i == ai.ReserveStep) ai.ReleaseForcedReserve(); // paid: the rest of the think spends as before
+            }
             else if (ai.NoSiteFound) board.StepNoSiteUntil[i] = ai.Now + NoSiteRetryThinks * ai.ThinkTicks;
+        }
+    }
+
+    /// <summary>
+    /// M6-SH4 (BUG-1933, docs/01 2026-11-29 (b) (1)): with <see cref="AiPlayer.ForcedReserveDue"/> true, names the think's
+    /// reserved step before any step is worked, whatever <see cref="AiPlayer.MayReserve"/> says: the first step in file order
+    /// that is due (its due tick plus the slack passed), not done, with no pending order, a <c>build</c> of a type that trains
+    /// an army unit (<see cref="AiPlayer.TrainsArmy"/>), not <c>noReserve</c>, and that nothing but its cost holds back
+    /// (<see cref="Reservable"/>'s tests). Unlike an ordinary reserve it is named also when the bank can pay it now: then the
+    /// steps written before it pay only above its cost and it is paid when the loop reaches it (else an earlier cheap step
+    /// would take the wood at exactly the think it could be paid, and again at every such think). None found: no reserve.
+    /// </summary>
+    private static void NameForcedReserve(AiPlayer ai)
+    {
+        Blackboard board = ai.Board;
+        var steps = ai.Steps;
+        int slack = ai.Knobs.BuildOrderSlackTicks;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            AiStep step = steps[i];
+            if (board.StepDone[i] || step.Action != AiStepAction.Build || step.NoReserve) continue;
+            if ((uint)step.Target >= (uint)ai.TrainsArmy.Length || !ai.TrainsArmy[step.Target]) continue;
+            if (board.StepPending[i].Kind != PendingKind.None) continue;
+            int due = board.StepDueTick[i];
+            if (due < 0)
+            {
+                // Not reached by the loop yet: due only if its trigger holds (the loop sets the same tick this think).
+                if (!Triggered(ai, step)) continue;
+                due = step.Trigger == AiStepTrigger.Time ? step.At : ai.Now;
+            }
+            if (ai.Now < due + slack) continue;
+            if (!Reservable(ai, step, out int gold, out int wood, evenIfAffordable: true)) continue;
+            ai.SetForcedReserve(i, gold, wood);
+            return;
         }
     }
 
@@ -349,7 +394,7 @@ internal static class BuildOrderExecutor
     /// that researches it (a full queue is a wait, not a block). A step its rules hold back would keep the purse banked
     /// for nothing, and take the reserve from the steps after it.
     /// </summary>
-    private static bool Reservable(AiPlayer ai, in AiStep step, out int gold, out int wood)
+    private static bool Reservable(AiPlayer ai, in AiStep step, out int gold, out int wood, bool evenIfAffordable = false)
     {
         gold = wood = 0;
         GameData d = ai.Data;
@@ -362,7 +407,8 @@ internal static class BuildOrderExecutor
             case AiStepAction.Build:
                 if ((uint)step.Target >= (uint)d.Buildings.Length) return false;
                 (gold, wood) = (d.Buildings[step.Target].CostGold, d.Buildings[step.Target].CostWood);
-                return !ai.CanAfford(gold, wood) && Fillable(ai, gold, wood) && PlaceableButForCost(ai, step.Target) && BuildCentre(ai, step.Target) >= 0;
+                // M6-SH4: the forced reserve asks the same tests but names a step the bank can pay too (NameForcedReserve).
+                return (evenIfAffordable || !ai.CanAfford(gold, wood)) && Fillable(ai, gold, wood) && PlaceableButForCost(ai, step.Target) && BuildCentre(ai, step.Target) >= 0;
             case AiStepAction.Expand:
                 if (ai.TownHallType < 0) return false;
                 (gold, wood) = (d.Buildings[ai.TownHallType].CostGold, d.Buildings[ai.TownHallType].CostWood);
@@ -396,9 +442,14 @@ internal static class BuildOrderExecutor
         return false;
     }
 
-    /// <summary>Sends the step's next command, if it can now; true when one was sent. M5-4g: a train step after the reserved one spends only above the reserve (<paramref name="aboveReserve"/>).</summary>
-    private static bool Act(AiPlayer ai, in AiStep step, ref PendingOrder pending, bool aboveReserve)
+    /// <summary>
+    /// Sends the step's next command, if it can now; true when one was sent. M5-4g: a train step after the reserved one spends
+    /// only above the reserve (<paramref name="aboveReserve"/>). M6-SH4 (BUG-1933): with <paramref name="holdBuild"/> (the
+    /// forced reserve named, this step not its step) a build or expand step too.
+    /// </summary>
+    private static bool Act(AiPlayer ai, in AiStep step, ref PendingOrder pending, bool aboveReserve, bool holdBuild)
     {
+        GameData d = ai.Data;
         switch (step.Action)
         {
             case AiStepAction.Train:
@@ -406,8 +457,12 @@ internal static class BuildOrderExecutor
             case AiStepAction.Research:
                 return ai.TryResearch(step.Target, ref pending);
             case AiStepAction.Build:
+                if (holdBuild && (uint)step.Target < (uint)d.Buildings.Length
+                    && !ai.CanAffordAboveReserve(d.Buildings[step.Target].CostGold, d.Buildings[step.Target].CostWood)) return false;
                 return ai.TryBuild(step.Target, BuildCentre(ai, step.Target), ref pending);
             default:
+                if (holdBuild && ai.TownHallType >= 0
+                    && !ai.CanAffordAboveReserve(d.Buildings[ai.TownHallType].CostGold, d.Buildings[ai.TownHallType].CostWood)) return false;
                 int mine = ExpansionMine(ai);
                 return mine >= 0 && ai.TryBuild(ai.TownHallType, mine, ref pending);
         }

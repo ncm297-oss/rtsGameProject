@@ -150,13 +150,16 @@ public class M6S16QaTests
 
     /// <summary>
     /// Measured, kept green (BUG-1970, S4): BUG-1935's scene plus a Depot site of seat 0's that no worker can ever reach (ringed
-    /// two deep by trees, BUG-0650's shape). A's rule counts any drop-off site as somewhere to deliver, so the seat still waits
-    /// for its pick for good: no Train in 6,000 ticks, "never payable" never true, the bank 40 / 74 throughout, and the draw
-    /// rule calls it able to train all along (the shape BUG-1935 cured, through the site). C meanwhile joins the site every
-    /// <see cref="EconomyManager.StalledThinks"/> thinks. Placement keeps a placed site reachable, so this is a staged shape.
+    /// two deep by trees, BUG-0650's shape). On M6-S16's tree A's rule counted any drop-off site as somewhere to deliver, so the
+    /// seat waited for its pick for good (no Train in 6,000 ticks, "never payable" never true, the bank 40 / 74 throughout,
+    /// able to train all along). M6-SH4 B (docs/01 2026-11-29 (b) (2)) re-states the row to what now happens: C joins the site
+    /// every <see cref="EconomyManager.StalledThinks"/> thinks (Builds at 61, 121, 181, ...: 99 in 6,000 ticks, as before);
+    /// once its three joins are spent with no rise in hit points (the third at think 180) the site is no income, the pick is
+    /// "never payable" from that think, the Crossbowman is trained at 201 (bank 4 / 29) and from 521 the seat cannot train
+    /// (it holds no match open). Placement keeps a placed site reachable, so this is a staged shape.
     /// </summary>
     [Fact]
-    public void A_AnUnreachableDropOffSite_CountsAsIncome_TheSeatWaitsForGood_Measured()
+    public void A_AnUnreachableDropOffSite_OnceItsJoinsAreSpent_IsNoIncome_TheSeatSpends_Measured() // M6-SH4 B: was ..._CountsAsIncome_TheSeatWaitsForGood_Measured
     {
         Simulation sim = SpendWhatItHasTests.Scene(s_mix.Value, 40, 74, out List<Command> log, keepGold: true, noHall: true);
         World w = sim.World;
@@ -169,19 +172,30 @@ public class M6S16QaTests
                 if (x < sx || x >= sx + depot.FootprintWidth || y < sy || y >= sy + depot.FootprintHeight)
                     Assert.True(w.Resources.Spawn(tree, y * AiScenes.FlatSize + x, w.Data.Rules.TreeWood, out _), $"tree ({x}, {y})");
         bool never = false, alwaysCan = true;
-        sim.AiOf(0)!.ThoughtForTests = a => never |= a.PickNeverPayable();
+        int neverAt = -1, cannotAt = -1;
+        sim.AiOf(0)!.ThoughtForTests = a =>
+        {
+            bool n = a.PickNeverPayable();
+            never |= n;
+            if (n && neverAt < 0) neverAt = a.Now;
+        };
         for (int t = 0; t < 6_000; t++)
         {
             sim.Tick();
             alwaysCan &= w.CanStillTrain(0);
+            if (!alwaysCan && cannotAt < 0) cannotAt = sim.TickNumber;
         }
         int builds = log.Count(c => c.Kind == CommandKind.Build && c.TypeId == depotType);
-        _out.WriteLine($"6,000 ticks: Trains {log.Count(c => c.Kind == CommandKind.Train)}, Builds to the ringed Depot {builds}; never payable ever {never}; can train all along {alwaysCan}; bank {w.Gold[0]} / {w.Wood[0]}; site still {w.Buildings.UnderConstruction[site.Index]}");
+        _out.WriteLine($"6,000 ticks: Trains {string.Join(", ", log.Where(c => c.Kind == CommandKind.Train).Select(c => $"{s_mix.Value.Units[c.TypeId].Key}@{c.Tick}"))}; Builds to the ringed Depot {builds} (at {string.Join(", ", log.Where(c => c.Kind == CommandKind.Build && c.TypeId == depotType).Take(4).Select(c => c.Tick))} ...); never payable first at {neverAt}; can train until {cannotAt}; bank {w.Gold[0]} / {w.Wood[0]}; site still {w.Buildings.UnderConstruction[site.Index]}");
         Assert.True(w.Buildings.UnderConstruction[site.Index]);
-        Assert.False(never);
-        Assert.True(alwaysCan);
-        Assert.DoesNotContain(log, c => c.Kind == CommandKind.Train);
-        Assert.Equal(40, w.Gold[0]);
+        // M6-SH4 B: was Assert.False(never), Assert.True(alwaysCan), no Train, gold 40 (the site counted as income for good).
+        int think = sim.AiOf(0)!.ThinkTicks;
+        Assert.True(never, "a spent site still counted as income");
+        Assert.True(neverAt >= 0 && neverAt <= (EconomyManager.MaxJoins * EconomyManager.StalledThinks + 1) * think, $"never payable first at {neverAt}");
+        Assert.False(alwaysCan);
+        Assert.Contains(log, c => c.Kind == CommandKind.Train && c.TypeId == s_mix.Value.FindUnit("malazan_crossbowman"));
+        Assert.Equal(4, w.Gold[0]);
+        Assert.True(builds > EconomyManager.MaxJoins && builds <= 6_000 / think / EconomyManager.StalledThinks + 1, $"{builds} joins (C's churn unchanged)");
     }
 
     // ---------- B, combat on ----------

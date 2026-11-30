@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed (M6-SH4 G, 2026-11-29: BUG-0914's cure; not seen again in 20 class runs and two default loops) |
 | Found | 2026-11-28-2357, the Producer's ACCEPT run on the merged tree (sim `8a04af2f` + view `c5a14777` + data `8c8fd784`) |
 | System | sim tests (a flaky 0-byte allocation row; BUG-0914's and BUG-0017's family) |
-| Fixed by | |
+| Fixed by | M6-SH4 G (sim, session 2026-11-29-0917): `QA/M6S15QaTests.AnAiThink_OnTheNewPaths_AllocatesNothing` runs each scene once whole, unmeasured, before the measured run, counts bytes a tick at a time and names the first allocating tick, its bytes and the twin's figures on failure |
 
 ## Repro
 1. Not reproduced on demand. Seen once: `dotnet test sim/Rts.Sim.Tests --no-build --filter "Category!=Perf&Category!=Stress&Category!=Soak"`
@@ -32,3 +32,4 @@ and QA, 11,384 and 11,408 rows) and the data branch's two were green.
   the first allocating tick so the next failure names its cause. For the sim's clean-up (M6-SH4): flaky tests
   are that session's work.
 - Until fixed, a full-loop red on exactly this row is rerun alone before it counts (as a Perf row is).
+- **M6-SH4 G:** the class run 20 times in a row (the worktree, Debug, beside the other test runs' load): 26 / 26 each time, every path 0 bytes in the twin and in the measured run. The default loop twice on the final tree: green on this row both times (figures in docs/03 "Implementation (M6-SH4)"). If it fails again, the message names the first allocating tick: that tick and its cause are the next finding.
