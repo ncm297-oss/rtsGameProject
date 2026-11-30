@@ -296,18 +296,22 @@ public class GatherQueueQaTests
     }
 
     /// <summary>
-    /// BUG-1490 case 2 (a measurement of today's rule, not the Producer's answer): "Gather the node it stands at, then Move",
-    /// queued behind a worker walking back loaded, pops the Gather at the drop-off out of reach (walks, so it ends at once).
-    /// Queued behind a worker that delivers at a drop-off beside node B, "Gather B, then Move" pops in reach and runs a whole
-    /// trip at B first. Printed and pinned so a change of the rule shows here.
+    /// BUG-1490 case 2, re-stated by M6-S18 to the Producer's rule (handed to the sim track by name; was
+    /// <c>Bug1490_APoppedGatherWithOrdersBehind_RunsATripOnlyWhenItPopsInReach</c>, a measurement of the rule before): a
+    /// popped Gather with orders behind it makes exactly one trip wherever it pops. Queued behind a worker that delivers at a
+    /// drop-off beside node B, "Gather B, then Move" pops in reach of B and runs one whole trip at B; with node B far east
+    /// instead (out of reach at the pop) it runs one whole trip too (before M6-S18 it ended at once). Printed and pinned.
     /// </summary>
-    [Fact]
-    public void Bug1490_APoppedGatherWithOrdersBehind_RunsATripOnlyWhenItPopsInReach()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Bug1490_APoppedGatherWithOrdersBehind_RunsOneTripWhereverItPops(bool bBesideTheKeep)
     {
         Simulation sim = BuildMaps.NewSim(Flat(48, 24), units: 16, players: 1);
         World w = sim.World;
         Spawn(w, Mine, 30, 9, 2500);                 // node A, far east
-        EntityHandle b = Spawn(w, Mine, 12, 9, 2500); // node B, flush on the Keep's east face (Keep cells 8-11)
+        // node B flush on the Keep's east face (Keep cells 8-11), or far east beside A (out of reach at the Keep).
+        EntityHandle b = bBesideTheKeep ? Spawn(w, Mine, 12, 9, 2500) : Spawn(w, Mine, 36, 9, 2500);
         EntityHandle worker = CombatScenes.Place(sim, 0, Laborer, At(sim, 27, 9));
         Building(sim, 8, 8);
         sim.Enqueue(Command.Gather(0, worker, At(sim, 30, 9)));
@@ -327,9 +331,9 @@ public class GatherQueueQaTests
             if (onB < 0 && u.GatherNode[i] == b) onB = sim.TickNumber;
             if (!EconomySystem.OnLoop(u, i) && u.QueueCount[i] == 0 && Vector2.Distance(u.Goal[i], Target(sim)) < 0.01f) startedAt = sim.TickNumber;
         }
-        _out.WriteLine($"popped Gather on B at tick {onB}; the Move started at {startedAt} after {deliveries} deliveries ({w.GatheredGold[0] - gold} gold)");
+        _out.WriteLine($"B {(bBesideTheKeep ? "beside the Keep" : "far east")}: popped Gather on B at tick {onB}; the Move started at {startedAt} after {deliveries} deliveries ({w.GatheredGold[0] - gold} gold)");
         Assert.True(onB > 0 && startedAt > 0);
-        Assert.Equal(2, deliveries); // node A's load, then one whole trip at B (today's rule, BUG-1490)
+        Assert.Equal(2, deliveries); // node A's load, then one whole trip at B (M6-S18: wherever the Gather pops)
         Assert.Equal(gold + 2 * carry, w.GatheredGold[0]);
     }
 

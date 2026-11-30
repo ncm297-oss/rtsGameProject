@@ -15,10 +15,13 @@ namespace Rts.Sim.Tests;
 /// ability pass runs over its casters every think, the M8-5 guard among it). The teleport is the Teblor's (the last faction
 /// in the order, so no other ability's id moves) and listed on the Teblor Shaman, which neither scene fields. In session the
 /// shipped-data saves of both scenes were also compared with the base 6db9701e's: SHA-256 equal (docs/03 "Implementation (M8-5)").
+/// M6-S18 (roster-ready): "the shipped save" is the save on the data before the roster (<see cref="PreRosterData"/>), and the
+/// teleport is added to that data, so the row holds whether or not the shipped data carries the Shadow roster's teleport.
+/// The format is 12 since M6-S18 (its own fields); M8-5 still adds no part.
 /// </summary>
 public class TeleportSaveBytesTests
 {
-    private static readonly Lazy<GameData> s_with = new(() => AiScenes.DataWith(dir =>
+    private static readonly Lazy<GameData> s_with = new(() => PreRosterData.DataWith(dir =>
     {
         dir.EditJson("factions/teblor/abilities.json", root => root["abilities"]!.AsArray().Add(TeleportScenes.Ability(TeleportScenes.Teblor, 12, 4, 1.0, 40)));
         TeleportScenes.Append(dir, "teblor", "teblor_shaman", TeleportScenes.Teblor);
@@ -55,7 +58,7 @@ public class TeleportSaveBytesTests
 
     private static void AssertOnlyTheDataHashDiffers(byte[] shipped, byte[] with)
     {
-        GameData d = TestSim.Data, w = s_with.Value;
+        GameData d = PreRosterData.Data, w = s_with.Value;
         Assert.NotEqual(d.ContentHash(), w.ContentHash());
         Assert.Equal(d.Abilities.Length + 1, w.Abilities.Length);
         for (int a = 0; a < d.Abilities.Length; a++) Assert.Equal(d.Abilities[a].Key, w.Abilities[a].Key); // no shipped id moved
@@ -65,21 +68,22 @@ public class TeleportSaveBytesTests
         Assert.Equal(shipped, WithDataHash(with, d.ContentHash()));
     }
 
+    /// <summary>M8-5 took no format step (11 was M6-S14's); M6-S18 took the one to 12 for its own fields (was: <c>TheSaveFormat_IsStill11</c>).</summary>
     [Fact]
-    public void TheSaveFormat_IsStill11()
+    public void TheSaveFormat_Is12_M85AddedNoStep()
     {
-        Assert.Equal(11, SaveFormat.CurrentVersion);
+        Assert.Equal(12, SaveFormat.CurrentVersion);
     }
 
     [Fact]
     public void ABrawlSave_OnDataWithAnUnfieldedTeleport_IsTheShippedSave()
     {
-        AssertOnlyTheDataHashDiffers(BrawlSave(TestSim.Data), BrawlSave(s_with.Value));
+        AssertOnlyTheDataHashDiffers(BrawlSave(PreRosterData.Data), BrawlSave(s_with.Value));
     }
 
     [Fact]
     public void AComputerPlayerMatchSave_OnDataWithAnUnfieldedTeleport_IsTheShippedSave()
     {
-        AssertOnlyTheDataHashDiffers(AiMatchSave(TestSim.Data), AiMatchSave(s_with.Value));
+        AssertOnlyTheDataHashDiffers(AiMatchSave(PreRosterData.Data), AiMatchSave(s_with.Value));
     }
 }

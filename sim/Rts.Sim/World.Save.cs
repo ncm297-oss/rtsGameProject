@@ -180,6 +180,7 @@ public sealed partial class World
         if (!CheckForestState(r)) return;
         if (!CheckStillState(r)) return; // M8-2: World.StillStealth.cs
         _ledger.ReadFrom(r);
+        if (!CheckStoodAtDraw(r)) return; // M6-S18: World.Draw.cs
         Techs.ReadFrom(r);
         Projectiles.ReadFrom(r, Data.Projectiles.Length, Data.Units.Length, Data.Buildings.Length);
         Zones.ReadFrom(r);

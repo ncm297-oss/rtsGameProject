@@ -250,7 +250,7 @@ public class StillStealthMatchTests
         Moves(() => st.LastHurtTick[hidden.Index] = 3, () => st.LastHurtTick[hidden.Index] = -1);
         Moves(() => st.Held[hidden.Index] = 0, () => st.Held[hidden.Index] = 1);
         Moves(() => st.LastHurtTick[other.Index] = 3, () => st.LastHurtTick[other.Index] = -1);
-        Assert.Null(CombatScenes.Flat().World.Units.Still);
+        Assert.Null(PreRosterData.Flat().World.Units.Still); // M6-S18: data without the field is the pre-roster data
     }
 
     // ---------- forged saves ----------
@@ -307,8 +307,8 @@ public class StillStealthMatchTests
         Assert.Equal(SaveError.None, SaveTestRun.TryLoad(D, withPart));
         Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(D, Splice(withPart, part, StillBytes(cap), Array.Empty<byte>())));
 
-        // The data has no field, the save gains a well-formed (all-default) part.
-        Simulation plain = CombatScenes.Flat();
+        // The data has no field (M6-S18: the pre-roster data), the save gains a well-formed (all-default) part.
+        Simulation plain = PreRosterData.Flat();
         CombatScenes.Place(plain, 0, CombatScenes.Laborer, CombatScenes.At(plain, 10, 10));
         plain.Tick();
         int pcap = plain.World.Units.Capacity;
@@ -317,7 +317,7 @@ public class StillStealthMatchTests
         var empty = new StillStealthStoreBytes(pcap);
         int ledger = LedgerAfterRegen(without, pcap);
         Assert.True(ledger > 0);
-        Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(TestSim.Data, Splice(without, ledger, 0, empty.Bytes)));
+        Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(PreRosterData.Data, Splice(without, ledger, 0, empty.Bytes)));
     }
 
     /// <summary>A well-formed all-default <c>STIL</c> part for <c>capacity</c> slots.</summary>

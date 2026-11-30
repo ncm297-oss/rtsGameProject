@@ -129,11 +129,14 @@ public class StealthLoaderTests
         DataLoadResult r = Load(dir => dir.EditJson(Statuses, root => Remove(root, "revealed")));
         AssertErrorAt(r, Statuses, "statuses", "no status has kind 'revealed'");
         Assert.Single(r.Errors);
-        DataLoadResult neither = Load(dir => dir.EditJson(Statuses, root =>
+        // M6-S18 (roster-ready): "nothing can be stealthed" is the data before the roster, whose factions name no stealth status.
+        using TestDataDir pre = PreRosterData.Copy();
+        pre.EditJson(Statuses, root =>
         {
             Remove(root, "revealed");
             Remove(root, "stealthed");
-        }));
+        });
+        DataLoadResult neither = DataLoader.LoadAll(pre.Path);
         Assert.True(neither.Ok, string.Join("; ", neither.Errors));
     }
 

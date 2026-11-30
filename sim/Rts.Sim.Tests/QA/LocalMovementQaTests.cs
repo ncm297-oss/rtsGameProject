@@ -282,7 +282,9 @@ public class LocalMovementQaTests
     [Fact]
     public void EveryUnitStoreArray_IsHashed_OrDocumentedDerived()
     {
-        var derived = new HashSet<string> { "Speed", "Radius", "PrevFacing" }; // PrevFacing: render interpolation (M3-2)
+        // PrevFacing: render interpolation (M3-2). M6-S18: LastSwing (Request 61) is saved and not hashed by ruling (docs/01
+        // 2026-11-30 (b) (2): it changes no rule); Format12SaveBytesTests.TheSwingEnd_AndTheStoodSeats_AreNotInTheStateHash.
+        var derived = new HashSet<string> { "Speed", "Radius", "PrevFacing", "LastSwing" };
         Simulation sim = MoveScenario.Spawn(5, units: 2, maxCost: 10f, out _);
         UnitStore u = sim.World.Units;
         ulong h0 = sim.StateHash();

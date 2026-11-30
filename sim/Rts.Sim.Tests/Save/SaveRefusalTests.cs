@@ -73,7 +73,8 @@ public class SaveRefusalTests
     [InlineData(2)] // M6-S4: M6-S3's format (no team byte) has no reader
     [InlineData(9)] // M7-1: format 10 is current for every save, every older one refused
     [InlineData(10)] // M6-S14: format 11 is current (the row read 11 as the next format until then)
-    [InlineData(12)]
+    [InlineData(11)] // M6-S18: format 12 is current (the row read 12 as the next format until then)
+    [InlineData(13)]
     [InlineData(-1)]
     public void AnotherFormatVersion_IsFormatVersionMismatch(int version)
     {

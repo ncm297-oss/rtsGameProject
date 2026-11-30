@@ -472,7 +472,7 @@ public class StillStealthTests
     [Fact]
     public void C9_OnDataWithoutTheField_NoStoreExists_AndThePassReturnsAtOnce()
     {
-        Simulation sim = CombatScenes.Flat();
+        Simulation sim = PreRosterData.Flat(); // M6-S18: data without the field is the pre-roster data
         Assert.False(sim.World.StillStealthInData);
         Assert.Null(sim.World.Units.Still);
         EntityHandle h = CombatScenes.Place(sim, 0, CombatScenes.Crossbowman, CombatScenes.At(sim, 10, 10));

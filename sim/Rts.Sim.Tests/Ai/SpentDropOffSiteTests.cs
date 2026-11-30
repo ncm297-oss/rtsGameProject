@@ -174,7 +174,7 @@ public class SpentDropOffSiteTests
     [Fact]
     public void ASaveBetweenTwoThinks_FollowsTheRun()
     {
-        Assert.Equal(11, SaveFormat.CurrentVersion);
+        Assert.Equal(12, SaveFormat.CurrentVersion); // M6-S18: format 12 (was 11)
         Simulation a = Scene(s_mix.Value, EconomyManager.MaxJoins, 0, out _, out List<Command> log);
         Thinks(a, 2);
         Assert.Contains(log, c => c.Kind == CommandKind.Train);

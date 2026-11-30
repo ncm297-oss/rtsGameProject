@@ -150,12 +150,12 @@ public class ForcedReserveSeamTests
 
     /// <summary>
     /// Criterion 5: a save between two thinks of the forced reserve (named at the think before) loads to the same state, saves
-    /// to the same bytes and plays the same 1,000 ticks; the format is still 11.
+    /// to the same bytes and plays the same 1,000 ticks; the format is the current one (12 since M6-S18, its own step; was 11).
     /// </summary>
     [Fact]
     public void ASaveBetweenTwoThinks_OfTheForcedReserve_FollowsTheRun()
     {
-        Assert.Equal(11, SaveFormat.CurrentVersion);
+        Assert.Equal(12, SaveFormat.CurrentVersion); // M6-S18: format 12 (was 11)
         GameData d = ForcedReserveTests.Standard("malazan");
         Simulation a = ForcedReserveTests.Scene(d, "malazan", 1, 200, 0);
         bool forced = false;

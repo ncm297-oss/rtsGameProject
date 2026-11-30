@@ -546,7 +546,8 @@ public class ForestStealthTests
     [Fact]
     public void OnDataWithoutTheBlock_NoPerUnitStateExists_AndThePassReturnsAtOnce()
     {
-        Simulation sim = CombatScenes.Flat();
+        // M6-S18: data without the block is the pre-roster data (the Shadow roster carries one).
+        Simulation sim = PreRosterData.Flat();
         Assert.False(sim.World.AnyForestStealth);
         Assert.False(sim.World.ForestStealthInData);
         Assert.Null(sim.World.Units.Forest);

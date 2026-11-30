@@ -174,7 +174,8 @@ public sealed partial class Simulation : ICommandSink
         int prefix = Math.Min(bytes.Length, magic.Length);
         if (!bytes.AsSpan(0, prefix).SequenceEqual(magic[..prefix])) return SaveError.BadMagic;
         if (bytes.Length < SaveFormat.FixedPrefix) return SaveError.Truncated;
-        // M7-1: the current format only (format 10 since M7-1, every older one lacking the regeneration part; 11 since M6-S14).
+        // M7-1: the current format only (format 10 since M7-1, every older one lacking the regeneration part; 11 since M6-S14;
+        // 12 since M6-S18).
         int version = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(SaveFormat.MagicLength));
         if (version < SaveFormat.OldestReadVersion || version > SaveFormat.CurrentVersion) return SaveError.FormatVersionMismatch;
         long declared = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(SaveFormat.LengthOffset));
@@ -450,7 +451,11 @@ public sealed partial class Simulation : ICommandSink
             // M8-2: bit 23 a unit with stand-still state (where and when it last moved, its last attack and hp loss, the hold);
             // the arrays exist only when the data has a unit type with the field, so other data hashes as before.
             bool still = stillState != null && stillState.HasState(i);
-            h.Add((ulong)(byte)u.State[i] | ((ulong)(OrderBits(u, i) | (combat ? 1u << 17 : 0u) | (ability ? 1u << 18 : 0u) | (summoned ? 1u << 19 : 0u) | (flank ? 1u << 20 : 0u) | (regen ? 1u << 21 : 0u) | (forest ? 1u << 22 : 0u) | (still ? 1u << 23 : 0u)) << 32));
+            // M6-S18 (BUG-1490): bit 24 a gather loop started from the queue with orders behind it (one trip, then the queue);
+            // the bit is the whole state, no word follows, so a unit without it hashes as before. The swing's end (Request 61)
+            // and the seats that stood at a draw (Request 60) are not hashed: they change no rule (docs/01 2026-11-30 (b) (2)).
+            bool queuedGather = u.QueuedGather[i];
+            h.Add((ulong)(byte)u.State[i] | ((ulong)(OrderBits(u, i) | (combat ? 1u << 17 : 0u) | (ability ? 1u << 18 : 0u) | (summoned ? 1u << 19 : 0u) | (flank ? 1u << 20 : 0u) | (regen ? 1u << 21 : 0u) | (forest ? 1u << 22 : 0u) | (still ? 1u << 23 : 0u) | (queuedGather ? 1u << 24 : 0u)) << 32));
             h.Add(u.Goal[i]);
             h.Add(u.GoalCell[i]);
             h.Add(u.OrderTick[i]);

@@ -8,10 +8,12 @@ namespace Rts.Sim.Tests;
 /// enters <see cref="GameData.ContentHash"/> only when a file carries it: the shipped data's hash is unchanged (its pins stay
 /// green with no new literal), a block moves it, and each field moves it again. The refusals are
 /// <c>DataValidationTests.BrokenFactionForestStealth_YieldsExactlyOneError</c>.
+/// M6-S18 (roster-ready, docs/01 2026-11-30 (b) (3)): every copy here is the pre-roster data (<see cref="PreRosterData"/>), so
+/// "no other faction has a block" and "the hash without the field" hold before and after the Shadow roster lands.
 /// </summary>
 public class ForestStealthLoaderTests
 {
-    private static GameData With(JsonNode? block, string faction = "malazan") => AiScenes.DataWith(dir =>
+    private static GameData With(JsonNode? block, string faction = "malazan") => PreRosterData.DataWith(dir =>
         dir.EditJson($"factions/{faction}/faction.json", r => r["forestStealth"] = block));
 
     private static JsonObject Block(double delay, params string[] except)
@@ -48,16 +50,19 @@ public class ForestStealthLoaderTests
     [Fact]
     public void TheShippedData_HasNoBlock_AndNoFactionHasTheBonus()
     {
-        Assert.False(TestSim.Data.AnyForestStealth());
-        Assert.All(TestSim.Data.Factions, f => Assert.Equal(-1, f.ForestStealthStatus));
+        // M6-S18: said of the data before the roster; on the shipped data a block is only ever a faction's after them.
+        Assert.False(PreRosterData.Data.AnyForestStealth());
+        Assert.All(PreRosterData.Data.Factions, f => Assert.Equal(-1, f.ForestStealthStatus));
+        for (int f = 0; f < PreRosterData.Count; f++) Assert.False(TestSim.Data.Factions[f].HasForestStealth);
     }
 
     /// <summary>Absent: the hash is the shipped one (a copy's load hashes as the shipped data); present: it moves, and each field moves it again.</summary>
     [Fact]
     public void TheHash_IsUnchangedWithoutTheBlock_MovesWithIt_AndWithEachField()
     {
-        ulong shipped = TestSim.Data.ContentHash();
-        Assert.Equal(shipped, AiScenes.DataWith(_ => { }).ContentHash());
+        // M6-S18: "shipped" is the pre-roster data's hash (the shipped data's own until the roster lands).
+        ulong shipped = PreRosterData.Data.ContentHash();
+        Assert.Equal(shipped, PreRosterData.DataWith(_ => { }).ContentHash());
         ulong block = With(Block(3, "siege")).ContentHash();
         Assert.NotEqual(shipped, block);
         var hashes = new List<ulong>
@@ -70,7 +75,7 @@ public class ForestStealthLoaderTests
         };
         // status: a second stealthed-kind status (statuses.json gains a row in both copies, so only the field differs).
         JsonObject row = new() { ["id"] = "zz_test_shade", ["displayName"] = "Test", ["description"] = "Test only.", ["kind"] = "stealthed" };
-        GameData Shade(string status) => AiScenes.DataWith(dir =>
+        GameData Shade(string status) => PreRosterData.DataWith(dir =>
         {
             dir.EditJson("common/statuses.json", r => r["statuses"]!.AsArray().Add(JsonNode.Parse(row.ToJsonString())));
             dir.EditJson("factions/malazan/faction.json", r => r["forestStealth"] = new JsonObject { ["status"] = status, ["delay"] = 3, ["exceptSlots"] = new JsonArray("siege") });

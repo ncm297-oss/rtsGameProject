@@ -136,7 +136,10 @@ public class StealthTests
         int still = 0;
         foreach (UnitDef u in d.Units)
         {
-            foreach (UnitPassive ps in u.Passives) Assert.True(ps.Status >= 0 && ps.Status < d.Statuses.Length, u.Key);
+            // M6-S18: a passive's status is one of the data's; the pack passive (nearbyOwn, M8-3: a damage bonus, the Shadow
+            // Hound's) applies none.
+            foreach (UnitPassive ps in u.Passives)
+                Assert.True(ps.Trigger == PassiveTrigger.NearbyOwn ? ps.Status == -1 : ps.Status >= 0 && ps.Status < d.Statuses.Length, u.Key);
             if (!u.HasStillStealth) continue;
             still++;
             Assert.Equal(StatusKind.Stealthed, d.Statuses[u.StillStealthStatus].Kind);

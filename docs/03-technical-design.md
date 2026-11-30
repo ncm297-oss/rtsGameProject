@@ -13920,7 +13920,9 @@ version 2) stores the AI seats too, so every match saves. Code in `sim/Rts.Sim/S
   patterns. Strings are an int32 byte count and printable ASCII (the sim version, snake_case faction ids). An array is its
   int32 length, then its elements; the reader requires the length the header's capacities give. Structs holding a bool
   (commands, ghosts, events) go field by field.
-- **Header**, in order: magic `RTSSAVE\0` (8 bytes); format version (int32, `SaveFormat.CurrentVersion` = 10 since M7-1
+- **Header**, in order: magic `RTSSAVE\0` (8 bytes); format version (int32, `SaveFormat.CurrentVersion` = **12 since
+  M6-S18** for every save: format 11's layout plus the unit store's riders' part `RIDR` and a drawn match's stood seats in
+  `DRAW`, "Implementation (M6-S18)"; 11 since M6-S14: new values at the end of the AI parts, "Implementation (M6-S14)"; 10 since M7-1
   for **every** save: the unit store ends with the regeneration part, `REGN`, which every save holds; format 10 is format
   9's layout with the map id always written after the preset (`""` for a generated map) and `HUNT` / `CTRM` written exactly
   when a seat is an AI (the header's seats say so); `HuntMaplessVersion`, `MapVersion` and `MaplessVersion` are kept as names
@@ -13963,12 +13965,12 @@ version 2) stores the AI seats too, so every match saves. Code in `sim/Rts.Sim/S
   | Tag | Holds |
   | --- | --- |
   | `HMAP` | the heightmap: width, height, levels, elevations, start locations (stored, not re-generated) |
-  | `WRLD` | `HasGeneratedMap`, `ResourcePlacement`, `SeenBlockVersion`, the movement scratch epoch `PlugEpoch`, the surround / flank rule seams, the match-over latch; then (format 10, M6-S13), exactly when the data has a `draw` block and the draw clock or the drawn flag is not 0, the tag `DRAW`, the clock (int32) and the drawn flag (byte) ("Implementation (M6-S13)") |
+  | `WRLD` | `HasGeneratedMap`, `ResourcePlacement`, `SeenBlockVersion`, the movement scratch epoch `PlugEpoch`, the surround / flank rule seams, the match-over latch; then (format 10, M6-S13), exactly when the data has a `draw` block and the draw clock or the drawn flag is not 0, the tag `DRAW`, the clock (int32) and the drawn flag (byte) ("Implementation (M6-S13)"); (format 12, M6-S18) a drawn part then ends with the seats that stood at the draw (int32, a bit per seat) |
   | `RNGS` | every stream's `State` and `Increment`, the never-drawn AI streams too |
   | `GRID` | the nav grid: every cell's flags and cost, `Version`, `BlockVersion`, `PassableCount` |
   | `RSSC` | the resource store whole (felled trees' freed slots and generations), free list, high-water mark |
   | `BLDG` | the building store whole: construction work, queues (tech flags), progress, rally points, repair accumulators, tower state, free list, high-water mark |
-  | `UNIT` | the unit store whole (every array, `Flank`, `PrevPosition` / `PrevFacing`, order queues, cargo, combat and cast state, the counted population and live flags, the free list, the derived counters), then the statuses whole; then (format 10, M7-1) the tag `REGN` and the regeneration part: `LastDamagedTick` and `RegenAccum` (int32 per slot), the statuses' per-slot regenerating counts (byte) and their total; then (still format 10, M8-1), exactly when the data has a faction with `forestStealth`, the tag `FRST` and the forest part: `ForestStealthStore.LastAttackTick` (int32 per slot) and `Held` (byte per slot) ("Implementation (M8-1)"); then (still format 10, M8-2), exactly when the data has a unit type with `stillStealth`, the tag `STIL` and the stand-still part: `StillStealthStore.MovedTick` (int32 per slot), `StillAt` (two float32 per slot), `LastAttackTick` and `LastHurtTick` (int32 per slot) and `Held` (byte per slot) ("Implementation (M8-2)") |
+  | `UNIT` | the unit store whole (every array, `Flank`, `PrevPosition` / `PrevFacing`, order queues, cargo, combat and cast state, the counted population and live flags, the free list, the derived counters), then the statuses whole; then (format 12, M6-S18), exactly when a slot holds a queued-gather bit or a swing's end, the tag `RIDR` and the riders' part: `QueuedGather` and `LastSwing` (a byte per slot each) ("Implementation (M6-S18)"); then (format 10, M7-1) the tag `REGN` and the regeneration part: `LastDamagedTick` and `RegenAccum` (int32 per slot), the statuses' per-slot regenerating counts (byte) and their total; then (still format 10, M8-1), exactly when the data has a faction with `forestStealth`, the tag `FRST` and the forest part: `ForestStealthStore.LastAttackTick` (int32 per slot) and `Held` (byte per slot) ("Implementation (M8-1)"); then (still format 10, M8-2), exactly when the data has a unit type with `stillStealth`, the tag `STIL` and the stand-still part: `StillStealthStore.MovedTick` (int32 per slot), `StillAt` (two float32 per slot), `LastAttackTick` and `LastHurtTick` (int32 per slot) and `Held` (byte per slot) ("Implementation (M8-2)") |
   | `LEDR` | the ledger: gold, wood, half-pop, provided, cap, kills, losses, live buildings and units, production buildings, `EverBuilt`, `Defeated`, the finished-building counts; then `STAT`, the M6-S1 stats whole (every counter, each tech's tick, the samples and their count) |
   | `TECH` | the researched-tech flags and the bonus sums (stored, not re-summed) |
   | `PROJ` | the projectiles in flight, count and loop bounds |
@@ -13981,8 +13983,8 @@ version 2) stores the AI seats too, so every match saves. Code in `sim/Rts.Sim/S
   | `EVNT` | the last tick's `Deaths`, `Impacts`, `AbilityEvents`, `DefeatEvents` (`Tick()` clears them first, but a view reads them between ticks) |
   | `CMDS` | each player's next sequence number, then the pending queue: count, every command, every field, in queue order |
   | `AIST` | (format 2) the AI seat count, then per AI seat in player order its player index and its state (below) |
-  | `HUNT` | (formats 6 to 10, M5-4d, only with an AI seat) the AI seat count, then per AI seat in player order its player index and its hunt memory: `EnemyUnitPoint`, `EnemyUnitTick`, `Hunting`, `HuntSweep` (-1 to the last sweep point's index), `HuntOrigin`, `HuntVisited`, `HuntsStarted` |
-  | `CTRM` | (formats 8 to 10, M5-9a, only with an AI seat) the AI seat count, then per AI seat in player order its player index and its counter memory: `SeenSlotCount` (7 int32, each 0 to the match's unit capacity), `SeenSlotTick` (7 int32, each 0 to the seat's last think), then (round 2) `StarvedSince` (int32, -1 or 0 to the seat's last think) |
+  | `HUNT` | (formats 6 to 12, M5-4d, only with an AI seat) the AI seat count, then per AI seat in player order its player index and its hunt memory: `EnemyUnitPoint`, `EnemyUnitTick`, `Hunting`, `HuntSweep` (-1 to the last sweep point's index), `HuntOrigin`, `HuntVisited`, `HuntsStarted` |
+  | `CTRM` | (formats 8 to 12, M5-9a, only with an AI seat) the AI seat count, then per AI seat in player order its player index and its counter memory: `SeenSlotCount` (7 int32, each 0 to the match's unit capacity), `SeenSlotTick` (7 int32, each 0 to the seat's last think), then (round 2) `StarvedSince` (int32, -1 or 0 to the seat's last think) |
   | `END!` | nothing: the body's end |
 
   Last, the checksum: FNV-1a 64 over every byte before it (the replay file's). A flow field's slot holds its keys
@@ -17547,6 +17549,144 @@ failed / 19 skipped of 11,504 in 55 m 7 s**, no pin edited (the 19 skips those l
 rows above M6-SH4's 11,486, this task's are `Ai/CriterionDefeatTickTests`' 3, the rest came with the merges before the base). `Ai/MatchCriterionTests` and
 `sim/Rts.Sim/` unchanged, so the golden replay's body and header are byte for byte the base's. `dotnet build RtsGame.sln
 --no-incremental`: 0 errors, 0 warnings. `tools/qa/smoke.ps1`: PASS. Nothing under `game/` changed.
+
+### Implementation (M6-S18)
+
+The save-file riders (the brief in `studio/handoff.md`, session 2026-11-30-0427; docs/01 2026-11-30 (b) (2) and (3)): three
+small things that each waited for a save-format step, built in one step (format 11 -> 12) so saves stop loading once, and
+the sim's own test rows made ready for the Shadow roster. Base 891f6426. No byte under `game/**` or `sim/Rts.Sim/ViewApi/**`
+changed; the replay format did not change (9 / 6).
+
+**A. A queued Gather with orders behind it makes exactly one trip (BUG-1490; docs/01 2026-11-15 (c) item 2).**
+`UnitStore.QueuedGather` (a bool a slot): set by `OrderSystem.Execute` when a Gather pops from the queue with at least one
+order still behind it (set before `EconomySystem.StartGather`, so a loop that ends at once clears it again); cleared wherever
+a loop ends (`EconomySystem.EndLoop`, `OrderSystem.EndLoop`, `ConstructionSystem.Assign`), by `UnitStore.ClearQueue` (every
+order that replaces the queue, a Stop and a Hold included) and with the slot. So the bit is only ever set on a unit on a
+gather loop with a non-empty queue. `EconomySystem.Step`, for a unit on a loop with orders queued: with the bit, the M6-S11
+early end (`EndsForQueue`) is not asked, so the trip runs wherever the worker stood (walking out empty, out of reach, with no
+finished drop-off); without it, M6-S11's rule is unchanged (a worker already looping when an order is queued behind it
+finishes the trip in hand, then the queue). The trip ends as M6-S11's does: `Deposit` delivers and, with orders queued, ends
+the loop; phase 7 starts the next order in the same tick. The edges (`OneTripNodeGone`): the node is never replaced (the
+depleted-node rule is not run for the one trip): its node gone (walking: not alive; standing: also not exposed) with nothing
+carried ends the loop at once; with part of a load the worker carries it to the nearest finished drop-off (a walk already
+bound for one goes on), delivers it, and the queue goes on; with no finished drop-off it waits with the load as any worker
+does (M6-SH2: a site makes it stand and look again every `EconomyConstants.RetryTicks`; no drop-off at all ends the loop with
+the load kept, and the queue starts). A full load with no finished drop-off waits the same way. A Gather that is last in the
+queue loops as before (no bit). The computer player never queues, so no AI match can set it.
+- **Hash:** bit 24 of the unit's state word (`Simulation.StateHash`), no word after it: a unit without the bit hashes exactly
+  as before, so no pinned hash moved (the golden replay's `k` lines, every match pin). `GatherQueueTripTests.TheBit_*`.
+- **Tests (`Economy/GatherQueueTripTests`):** the bug file's three starts (popped at the drop-off out of reach of B; popped in
+  reach of B; an idle worker empty within `EconomyConstants.Reach` of B's footprint given "Gather B, then Move" with Shift):
+  one trip each, then the Move; the node running out mid-fill (it delivers the half load, never takes mine C beside B); the
+  node gone on arrival (the Move starts the next tick, nothing delivered); no finished drop-off (400 ticks waiting with the
+  load, the queue untouched; the site finished: it delivers and the Move starts in that delivery's phase 7); a plain Move, a
+  Stop and a death each clear the bit; a last-in-queue Gather loops; two queued Gathers in a row make one trip each; a save
+  at every tick of the trip, loaded and continued, equals the uninterrupted run (hash every later tick, deliveries); a
+  two-run twin of the M6-S11 order stream (`GatherQueueScene`, seed 18, 4,000 ticks). **On the base** (a never-set copy of
+  the field added so the rows compile): 13 of 14 red; the first start's rows red by behaviour (one delivery, not two: the
+  loop ended the tick after the pop), the second and third starts only on the bit (the base already ran one trip when the
+  Gather popped in reach: BUG-1490 case 2); the last-in-queue row green (unchanged behaviour). Re-stated:
+  `GatherQueueTests.APoppedGather_WithOrdersBehindIt_*` and QA's `QA/GatherQueueQaTests.Bug1490_*` (handed by name).
+
+**B. Which seats stood at the draw (Request 60, BUG-1790).** On the tick the match is drawn (phase 11c, `World.UpdateDraw`)
+the sim records a bit per seat: had built and not defeated on that tick. **`World.StoodAtDraw(int player)`**: false for
+every seat while the match is not drawn, for a seat that first builds after the draw and for a player outside the match;
+a seat that stood reads true for good, also after it falls. **A seat cannot fall on the draw tick itself:** a defeat (and
+any death of a non-summoned unit) on a tick sets the draw clock back to 0, so that tick is never the draw's; the seat reads
+false (`StoodAtDrawTests.ASeatThatFallsOnTheTickTheDrawWouldCome_StopsTheClock_AndReadsFalse`). **Saved, not hashed** (it
+changes no rule; docs/01 2026-11-30 (b) (2)): a drawn match's `DRAW` part ends with the mask (int32); the reader refuses
+(`Malformed`) a drawn part with no seat, a bit at or beyond the player count, a seat that never built, or seats that are all
+one side (the draw needs two standing sides). Tests (`Draw/StoodAtDrawTests`): three seats free for all, four in two teams
+(one seat out before the draw, one falling after it, one building after it) and four free for all with two holders, all
+built by commands on an open generated map: the same answer live, after loading a save taken after the fall (and 50 ticks
+on, hash for hash), and at the end of playing the recording back.
+
+**C. How a unit's last swing ended (Request 61, BUG-1983 / BUG-1984).** `UnitStore.LastSwing` (`Combat.SwingEnd`, a byte a
+slot): `None` (no swing ended since the unit spawned), `GivenUp`, `ReleasedNothing`, `Released`. Written by `CombatSystem`
+where each case already happens, no scan: the release tick (phase 10, the windup reaching 0, or the swing tick of an attack
+with no windup) writes `Released` when a projectile left (`ProjectileSystem.Fire` now says whether the store took it) or a
+melee hit was queued (`QueueHit` says whether the blow does damage), else `ReleasedNothing` (the target inside the minimum
+range, past range and grace); every place a windup is dropped before its release (`DropSwing`: `Disengage`, `Engage`'s new
+target, `StartAttack`, a building target out of sight in phase 10) writes `GivenUp` with two or more windup ticks still to
+run and `ReleasedNothing` with one (the drop happens on the tick it would have released: a target dead or gone that tick, a
+Stop applied that tick). Overwritten by the next swing; `None` again when the slot is freed or reused. Units only (a
+building's attack keeps none). **Saved, not hashed** (docs/01 2026-11-30 (b) (2)). A melee hit queued on the release tick
+whose victim another hit kills earlier in that tick's phase 11 still reads `Released` (the blow was dealt; the view swings).
+Tests (`SwingEndTests`): the four values on the Crossbowman, the Heavy Infantry, the Catapult and the Battering Ram at the
+ticks named below, each the same after a save inside the cooldown and 20 ticks on; a reused slot; a later swing overwriting;
+a recorded brawl of all four kinds with Stops mid-windup, 600 ticks: every unit's value equal on every tick live, in a twin
+loaded at tick 300 and in playback (all four values seen). `SwingEndAllocationTests` (serial): 2,000 units fighting (a 1,000
+v 1,000 mixed brawl) for 200 ticks, 0 bytes, values written inside the measured ticks.
+
+**For the view track (M6-S18).** Read-only, between ticks:
+- `World.StoodAtDraw(p)`: for `Match.ResultFor` with three or more sides (BUG-1790): a seat that stood reads Draw whoever is
+  out now. True from the draw tick on (the tick `MatchDrawn` turns true), for good.
+- `World.Units.LastSwing[slot]` (`Rts.Sim.Combat.SwingEnd`), for the machines' arm and log after a load (BUG-1983) and the
+  no-shot rule (BUG-1984), replacing the view's own live notes. With `T` the tick whose phase 10 starts a windup of `W`
+  ticks (`AttackDef.WindupTicks`): `Released` / `ReleasedNothing` are written on tick `T + W` (phase 10), so they read so
+  between ticks from `TickNumber == T + W + 1`; `GivenUp` on the tick the windup is dropped (phase 1 for an order, 7 for a
+  target lost or switched, 10 for a target gone), when that tick is before `T + W`; a drop on tick `T + W` itself reads
+  `ReleasedNothing`. The value stays until the next swing ends; read it with the unit's generation (a freed slot is `None`).
+  `Released` is written when a shot or a hit is made, not when it lands.
+
+**D. The format step (11 -> 12).** `SaveFormat.CurrentVersion` 12 for every save; `OldestReadVersion` 12, so a format-11 save
+is refused `FormatVersionMismatch`. Format 12 is format 11 byte for byte but for the unit store's riders' part (tag `RIDR`,
+between the statuses and `REGN`: `QueuedGather` then `LastSwing`, each an int32 length and a byte a slot, written exactly
+when a slot holds either: "zero is free", as `DRAW`, `FRST` and `STIL`) and, in a drawn match's `DRAW` part, the stood seats
+(int32 after the drawn flag); a save with neither (no swing ended, no queued trip, no draw) is format 11's bytes but for the
+version, so the content rows that relabel a stored format-10 fixture to `CurrentVersion` still load it. The reader takes the
+part when the next word is its tag (`SaveReader.TryTag`) and refuses a part that holds nothing, a swing end outside the enum,
+a queued-gather byte other than 0 / 1, the bit on a unit not on a gather loop or with an empty queue, either on a free slot,
+and the forged masks above (`Save/Format12SaveBytesTests.AForgedSave_ANewValue_IsRefused`, 13 forgeries). Proof of the
+layout: `Format12SaveBytesTests.WithoutRiders` cuts exactly those bytes, and `AsFormat11` relabels the image 11 (the bytes the
+M6-S17 build wrote for the same state; not a stored digest, rule 73). `PreMapFixtures.WithoutRegen` (the "as before M7-1"
+chain of the fixture and refusal rows) takes the riders out first, and now also the M8 stealth parts (`FRST`, `STIL`) that
+build never wrote, so it reads saves on data with the Shadow roster too. `SaveTestRun.AssertSameState` compares `LastSwing`
+and the stood seats (they are outside the hash). Save, load, save is byte for byte in every new row.
+
+**E. Roster-ready (rule 58; `studio/qa/rehearsal-0427-shadow/README.md`, "Sim-owned rows").** `Rts.Sim.Tests.PreRosterData`
+(`sim/Rts.Sim.Tests/Data/PreRosterData.cs`, rule 90): the shipped data cut (`TestDataDir.CutToFirstFactions`) to the leading
+factions that carry none of M8's hooks (`CarriesAHook`: the forest stealth, a `stillStealth` unit, a first-shot or pack bonus,
+a limit, a teleport, a summoned row, an ability requirement); the shipped data itself while no faction carries one. Every
+"the shipped data has none" row says it of `PreRosterData` (and, where it reads the shipped data too, that a hook is only ever
+on a faction after the pre-roster ones); every differential row ("without the field the hash / the save is what `main`
+writes") compares against it; QA's and the developer's Shadow-shaped copies are laid on it and count what they add. The
+memory row (`QA/FieldBuildFairnessQaTests+Serial.World_1024Map_ShippedData_*`) adds the M8 stealth stores the data carries
+to its allowance, as it already does per radius class (figures in its comment). The four golden-header rows follow the
+golden's regenerated header with no edit.
+
+**Runs (M6-S18's tree).** `dotnet build RtsGame.sln --no-incremental`: 0 errors, 0 warnings. The default loop (exactly
+`dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"`, the worktree, Debug, beside the
+roster clone's loop): **11,659 passed / 0 failed / 20 skipped of 11,679 in 1 h 18 m**; no pin literal, `was` comment or the
+golden file edited (the golden test green unedited). On a scratch clone with the rehearsal's Shadow-shaped data copied over
+`game/data/` and the golden's header regenerated there (`RTS_REGEN_GOLDEN=1`, then without: green, its `k` lines byte for
+byte): 11,717 passed / 311 failed / 20 skipped of 12,048, **every red row under `Content/` (65) and `QA/Content/` (246)**, none
+elsewhere; every row of the README's "Sim-owned rows" green there and on the worktree. Stress in Release by name
+(`GatherQueue*`, `GatherOverlap*`, `M6Sh2QaStressTests`, `StarvedSaveTwoProcessQaStressTests`, `EndGameHardeningTests`): 91
+of 91 green. In session, the format-11 images (`AsFormat11`) of four saves made on this tree (the small human and AI saves, a
+300-tick brawl that writes the riders' part, a drawn match) equalled byte for byte the saves the base 891f6426 writes for the
+same scenes. The 1024-world memory rows: two factions 232,612,456 bytes (the bound unchanged; the riders' 8,240 bytes
+itemised in its comment), the shipped data 232,746,752. The view scenes that read a save (rule 50: `SaveLoadTest`,
+`DrawViewTest`, `QaM6V18Test`, `QaM6V18bTest`, `QaM6V16Test`, `QaM6V29Test`, `StartingResourcesTest`, `TeamFilesTest`), each
+alone: PASS, printing only `QaM6V29Test`'s two known BUG-1790 three-side lines (the view's next task reads `StoodAtDraw`).
+`tools/qa/smoke.ps1`: PASS.
+
+**Questions for the Producer (M6-S18, rule 67).**
+1. **"It goes on the tick after the delivery" (criterion 2)** is read as: the delivery happens in phase 4 of tick D and the
+   next order starts in phase 7 of the same tick D (M6-S11's rule), so between ticks after D the worker is already walking.
+   Recommendation: keep (the same as every other queued order behind a loop).
+2. **No drop-off at all (not even a site)** with the bit: the trip runs as any worker's does (it fills up, then the loop ends
+   with the load kept and the queue starts); M6-S11's "no trip it can finish: start at once" is not asked for the one trip.
+   Recommendation: keep (the brief's "as any worker does"); the alternative is one line in `Step`.
+3. **`Released` is written when the shot leaves or the hit is queued**, not when it lands: a melee hit whose victim another
+   hit kills earlier in the same phase 11 still reads `Released`. Recommendation: keep (the swing happened; the view draws
+   the arm or log swinging, which is right).
+4. **A windup dropped on its release tick reads `ReleasedNothing`, not `GivenUp`** (a target killed in the tick before and
+   seen gone in phase 7 or 10 of the release tick; a Stop applied on it): the view's counters on that tick are a release's.
+   Recommendation: keep.
+5. **The second and third starts of criterion 1 are red on the base only on the bit**, not by behaviour: popped in reach,
+   the base already made one trip (BUG-1490 case 2). Recommendation: accept (the first start, the edges and the twins are
+   red by behaviour).
 
 ## Testing strategy
 

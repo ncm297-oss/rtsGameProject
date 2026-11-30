@@ -15,20 +15,21 @@ namespace Rts.Sim.Tests.Save;
 public class SaveFormatTests
 {
     [Fact]
-    public void CurrentVersion_Is11_ForEverySave_AndNoOlderFormatReads()
+    public void CurrentVersion_Is12_ForEverySave_AndNoOlderFormatReads() // was CurrentVersion_Is11_* (M6-S18's step)
     {
         // M6-S3: the AI seats' section bumped the format to 2 (rule 36); M6-S4: a team byte per seat to 3; M6-S6: the
         // starting-resources preset to 4; M6-S7: the map id to 5 (a generated map's save stayed 4); M5-4d: HUNT, 6 / 7 with an
         // AI seat; M5-9a: CTRM, 8 / 9. M7-1: the unit store's regeneration part (REGN) is in every save, so every save is
         // format 10 (the map id always written, "" for a generated map) and every older format is refused. M6-S14: new values
-        // at the end of the AI parts (AIST, HUNT), so every save is format 11 (was 10 in every row below).
-        Assert.Equal(11, SaveFormat.CurrentVersion);
-        Assert.Equal(11, SaveFormat.OldestReadVersion);
-        Assert.Equal((11, 11, 11), (SaveFormat.HuntMaplessVersion, SaveFormat.MapVersion, SaveFormat.MaplessVersion));
-        Assert.Equal((11, 11, 11, 11), (SaveHeader.VersionFor(false, false), SaveHeader.VersionFor(true, false), SaveHeader.VersionFor(false, true), SaveHeader.VersionFor(true, true)));
+        // at the end of the AI parts (AIST, HUNT), so every save is format 11 (was 10 in every row below). M6-S18: the unit
+        // store's riders' part (RIDR) and a drawn match's stood seats, so every save is format 12 (was 11 in every row below).
+        Assert.Equal(12, SaveFormat.CurrentVersion);
+        Assert.Equal(12, SaveFormat.OldestReadVersion);
+        Assert.Equal((12, 12, 12), (SaveFormat.HuntMaplessVersion, SaveFormat.MapVersion, SaveFormat.MaplessVersion));
+        Assert.Equal((12, 12, 12, 12), (SaveHeader.VersionFor(false, false), SaveHeader.VersionFor(true, false), SaveHeader.VersionFor(false, true), SaveHeader.VersionFor(true, true)));
         foreach (bool ai in new[] { false, true })
-            Assert.Equal(11, BitConverter.ToInt32(SaveBytes.Small(ai), SaveFormat.MagicLength));
-        Assert.Equal(11, BitConverter.ToInt32(SaveTestRun.Save(new Simulation(TestSim.Config(7, 2, 64, 64) with { MapId = "raraku" })), SaveFormat.MagicLength));
+            Assert.Equal(12, BitConverter.ToInt32(SaveBytes.Small(ai), SaveFormat.MagicLength));
+        Assert.Equal(12, BitConverter.ToInt32(SaveTestRun.Save(new Simulation(TestSim.Config(7, 2, 64, 64) with { MapId = "raraku" })), SaveFormat.MagicLength));
     }
 
     /// <summary>
@@ -105,7 +106,10 @@ public class SaveFormatTests
 
     /// <summary>
     /// M7-1: the unit store ends with its regeneration part, tagged <c>REGN</c> right before the ledger's <c>LEDR</c>: every
-    /// slot's last damage tick (-1 never), every accumulator, the per-slot regenerating counts and their total.
+    /// slot's last damage tick (-1 never), every accumulator, the per-slot regenerating counts and their total. M6-S18: the
+    /// riders' part (<c>RIDR</c>, written only when a slot holds a value: not here) right before it; on data with the M8
+    /// stealth hooks (the Shadow roster) the forest and
+    /// stand-still parts (<c>FRST</c>, <c>STIL</c>) come between it and the ledger, each counted when the store has it.
     /// </summary>
     [Fact]
     public void TheUnitStore_EndsWithItsRegenPart_BeforeTheLedger()
@@ -114,7 +118,10 @@ public class SaveFormatTests
         byte[] bytes = SaveTestRun.Save(sim);
         int cap = sim.World.Units.Capacity;
         int ledger = bytes.AsSpan().IndexOf("LEDR"u8);
-        int regen = ledger - (4 + 2 * (4 + 4 * cap) + (4 + cap) + 4);
+        int stealthParts = (sim.World.Units.Forest != null ? 4 + (4 + 4 * cap) + (4 + cap) : 0)
+            + (sim.World.Units.Still != null ? 4 + (4 + 4 * cap) + (4 + 8 * cap) + 2 * (4 + 4 * cap) + (4 + cap) : 0);
+        int regen = ledger - stealthParts - (4 + 2 * (4 + 4 * cap) + (4 + cap) + 4);
+        Assert.Equal(-1, Format12SaveBytesTests.RidersAtOrNone(bytes)); // no swing ended, no queued trip: no riders' part
         Assert.Equal("REGN"u8.ToArray(), bytes.AsSpan(regen, 4).ToArray());
         Assert.Equal(cap, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(regen + 4)));
         Assert.Equal(-1, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(regen + 8))); // never damaged
