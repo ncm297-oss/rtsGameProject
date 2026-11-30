@@ -53,6 +53,10 @@ namespace Rts.Game.Tests;
 /// M6-V35: <c>--bench-firing N</c> stands N of the rigid model types that throw a shot (the Catapult) beside the crowd, half a
 /// side, in a line 15 m north and south of its middle, held, each throwing at the enemy crowd once in range and kept alive
 /// (its hp written back each frame), so the bench draws N machines swinging their arms, their stones and their wrecks never.
+/// M6-V36: <c>--bench-ram N</c> stands N of the rigid model types that batter buildings (the Battering Ram) beside the crowd, each
+/// at its own building of the second side (that faction's sturdiest type, which outlasts a 30 s run against one machine), in
+/// rows north and south of the crowd (24 m out and further, the nearest places a building fits first), kept alive, so the
+/// bench draws N logs swinging on their ropes.
 /// </remarks>
 public partial class ModelShots : Node
 {
@@ -218,6 +222,10 @@ public partial class ModelShots : Node
             }
             GD.Print($"bench: {firing.Count} throwing machines ({string.Join(' ', Array.ConvertAll(throwers, t => data.Units[t].Key))}) held 15 m north and south of the crowd, kept alive");
         }
+        // M6-V36: --bench-ram N, the machines that batter (a rigid type whose attack takes buildings only) beside the crowd.
+        int ramCount = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-ram") ?? "0", CultureInfo.InvariantCulture);
+        int[] batterers = Array.FindAll(rigid, t => data.Units[t].Attack.Targets == AttackTargets.Buildings);
+        if (ramCount > 0 && batterers.Length > 0) await PlaceBatterers(data, c, batterers, ramCount, firing, held);
         bool IsHeld(int slot) => held.Contains(slot);
         // M6-V26: the bench's buildings round the crowds, on the ground the bench camera shows.
         int buildings = int.Parse(Arg(OS.GetCmdlineUserArgs(), "--bench-buildings") ?? "0", CultureInfo.InvariantCulture);
@@ -263,7 +271,7 @@ public partial class ModelShots : Node
         ulong last = Time.GetTicksUsec(), end = last + (ulong)(seconds * 1e6);
         long drawCalls = 0, objects = 0, frames = 0;
         int attacking = 0;
-        long shotsDrawn = 0;
+        long shotsDrawn = 0, ramSwinging = 0;
         var shotViews = _match.GetNode<ProjectileViews>("World3D/ProjectileViews");
         while (Time.GetTicksUsec() < end)
         {
@@ -271,6 +279,7 @@ public partial class ModelShots : Node
             // M6-V35: the throwing machines kept alive (their hp written back), so N keep firing the whole run.
             foreach (int i in firing) if (u.Alive[i]) u.Hp[i] = _sim.World.MaxHp(i);
             shotsDrawn += shotViews.ShownLobs;
+            foreach (int i in _rams) if (u.Alive[i] && _views.ShownSwing(i) > 0f) ramSwinging++;
             ulong now = Time.GetTicksUsec();
             stats.Add((now - last) / 1000.0);
             if (u.Count * 10 >= alive * 9) full.Add((now - last) / 1000.0);
@@ -299,11 +308,17 @@ public partial class ModelShots : Node
         for (int k = 0; k < 10; k++) fullWorst1 += full.Percentile(0.99 + k * 0.001);
         GD.Print($"bench: while >= 90% alive ({full.Count} frames): frame ms average {full.Average:F2} ({1000.0 / Math.Max(full.Average, 1e-3):F0} FPS), worst 1% {fullWorst1 / 10:F2}");
         GD.Print($"bench: draw calls / frame {drawCalls / Math.Max(frames, 1)}, objects / frame {objects / Math.Max(frames, 1)}");
-        if (firing.Count > 0)
+        if (firing.Count > _rams.Count)
         {
             int standing = 0;
-            foreach (int i in firing) if (u.Alive[i]) standing++;
-            GD.Print($"bench: throwing machines alive at the end {standing} of {firing.Count}; lobs drawn {shotsDrawn / (double)Math.Max(frames, 1):F1} a frame on average");
+            foreach (int i in firing) if (u.Alive[i] && !_rams.Contains(i)) standing++;
+            GD.Print($"bench: throwing machines alive at the end {standing} of {firing.Count - _rams.Count}; lobs drawn {shotsDrawn / (double)Math.Max(frames, 1):F1} a frame on average");
+        }
+        if (_rams.Count > 0)
+        {
+            int standing = 0;
+            foreach (int b in _ramBuildings) if (_sim.World.Buildings.Alive[b]) standing++;
+            GD.Print($"bench: battering machines {_rams.Count}; a log away from rest on {ramSwinging / (double)Math.Max(frames, 1):F1} of them a frame on average; their buildings standing at the end {standing} of {_ramBuildings.Count}");
         }
         if (model >= 0) GD.Print($"bench: a model unit has {Nodes(_views.ViewOf(model)!)} nodes, {_views.ModelMeshOf(model)!.Mesh.GetSurfaceCount()} surfaces (materials), skeleton bones 65");
         if (capsule >= 0) GD.Print($"bench: a capsule unit has {Nodes(_views.ViewOf(capsule)!)} nodes, 1 surface");
@@ -311,6 +326,84 @@ public partial class ModelShots : Node
         GD.Print($"bench: unit views {_views.NodeCount} slot nodes, {_views.ModelNodeCount} model instances, team materials {_views.Models?.TeamMaterialCount ?? 0}");
         if (buildings > 0) PrintBenchBuildings(data); // at the end: the buildings the fight razed are gone
     }
+
+    // M6-V36: `count` battering machines of the first side, each at its own building of the second side (that side's faction's
+    // sturdiest type, so none falls to its machine inside a 30 s run), in rows north and south of the crowd (24 m out and further,
+    // the nearest places a building fits first), just off the building's east wall; kept alive with the throwers (`kept`), held
+    // out of the crowd's orders.
+    private async Task PlaceBatterers(GameData data, NVector2 c, int[] batterers, int count, System.Collections.Generic.List<int> kept, System.Collections.Generic.HashSet<int> held)
+    {
+        World w = _sim.World;
+        const float cs = Rts.Sim.Map.MapConstants.CellSize;
+        int faction = w.Config.Seats[1].Faction, type = -1;
+        for (int b = 0; b < data.Buildings.Length; b++)
+            if (data.Buildings[b].Faction == faction && (type < 0 || data.Buildings[b].Hp > data.Buildings[type].Hp)) type = b;
+        BuildingDef def = data.Buildings[type];
+        float wide = def.FootprintWidth * cs, deep = def.FootprintHeight * cs;
+        var bBefore = new bool[w.Buildings.Capacity];
+        for (int i = 0; i < bBefore.Length; i++) bBefore[i] = w.Buildings.Alive[i];
+        // Candidate centres in rows north and south of the crowd (24 m out and further, a row's depth apart), nearest first; a
+        // round asks for the ones still missing where a building fits now, until `count` stand or none is left.
+        var spots = new System.Collections.Generic.List<NVector2>();
+        for (int row = 0; row < 8; row++)
+            for (int col = -6; col <= 6; col++)
+                foreach (float side in new[] { 1f, -1f })
+                    spots.Add(c + new NVector2(col * (wide + 3f), side * (24f + row * (deep + 4f))));
+        spots.Sort((a, b) => NVector2.DistanceSquared(a, c).CompareTo(NVector2.DistanceSquared(b, c)));
+        int next = 0, standing = 0;
+        while (standing < count && next < spots.Count)
+        {
+            for (int asked = 0; asked < count - standing && next < spots.Count; next++)
+            {
+                NVector2 anchor = spots[next] - new NVector2(wide, deep) / 2f + new NVector2(0.5f, 0.5f);
+                if (!w.NavGrid.WorldToCell(anchor, out int ax, out int ay) || !w.Buildings.Fits(type, ay * w.NavGrid.Width + ax)) continue;
+                _sim.Enqueue(Command.SpawnBuilding(1, type, anchor));
+                asked++;
+            }
+            long t1 = _sim.TickNumber;
+            while (_sim.TickNumber < t1 + 2) await Frames(1);
+            standing = 0;
+            for (int i = 0; i < w.Buildings.Capacity; i++) if (w.Buildings.Alive[i] && !bBefore[i]) standing++;
+        }
+        var buildings = new System.Collections.Generic.List<int>();
+        for (int i = 0; i < w.Buildings.Capacity && buildings.Count < count; i++) if (w.Buildings.Alive[i] && !bBefore[i]) buildings.Add(i);
+        var uBefore = new bool[w.Units.Capacity];
+        for (int i = 0; i < uBefore.Length; i++) uBefore[i] = w.Units.Alive[i];
+        for (int k = 0; k < buildings.Count; k++)
+        {
+            int b = buildings[k], type0 = batterers[k % batterers.Length];
+            float east = (w.Buildings.Cell[b] % w.NavGrid.Width) * cs + wide, mid = (w.Buildings.Cell[b] / w.NavGrid.Width) * cs + deep / 2f;
+            Spawn(0, type0, new NVector2(east + data.Units[type0].Radius + 0.3f, mid));
+        }
+        long t0 = _sim.TickNumber;
+        while (_sim.TickNumber < t0 + 2) await Frames(1);
+        int placed = 0;
+        for (int i = 0; i < w.Units.Capacity; i++)
+        {
+            if (!w.Units.Alive[i] || uBefore[i]) continue;
+            // Its own building: the nearest.
+            int best = -1;
+            float bestD = float.MaxValue;
+            foreach (int b in buildings)
+            {
+                var at = new NVector2((w.Buildings.Cell[b] % w.NavGrid.Width) * cs + wide / 2f, (w.Buildings.Cell[b] / w.NavGrid.Width) * cs + deep / 2f);
+                float d = NVector2.DistanceSquared(at, w.Units.Position[i]);
+                if (d < bestD) (bestD, best) = (d, b);
+            }
+            if (best < 0) continue;
+            _sim.Enqueue(Command.Attack(0, new EntityHandle(i, w.Units.Generation[i]), new EntityHandle(best, w.Buildings.Generation[best]), true));
+            kept.Add(i);
+            held.Add(i);
+            _rams.Add(i);
+            placed++;
+        }
+        GD.Print($"bench: {placed} battering machines ({string.Join(' ', Array.ConvertAll(batterers, t => data.Units[t].Key))}) at {buildings.Count} {def.Key} ({def.Hp} hp) in rows north and south of the crowd, kept alive");
+        _ramBuildings = buildings;
+    }
+
+    // M6-V36: the battering machines and their buildings (--bench-ram), for the run's report.
+    private readonly System.Collections.Generic.List<int> _rams = new();
+    private System.Collections.Generic.List<int> _ramBuildings = new();
 
     // M6-V34: `count` rigid units on the map's ramp cells (one a cell, passable, in map order), the types and sides in turn,
     // each held (it never leaves the ramp); prints how many are drawn tilted after a frame.

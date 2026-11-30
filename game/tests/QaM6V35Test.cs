@@ -32,7 +32,9 @@ namespace Rts.Game.Tests;
 /// <item>(J) a teleport on test data mid-windup (the machine and its dummy moved 30 m): the shot's first drawn point within
 /// 0.15 m of the bucket at the release.</item>
 /// <item>(N) a windup that ends with no shot (its target inside the minimum range, or past range and grace, on the release
-/// tick): the stone in the bucket is not hidden and the arm does not throw (BUG-1984).</item>
+/// tick): the stone in the bucket is not hidden and the arm does not throw (BUG-1984). M6-V36 fixed the bug and restated the
+/// row's bound to that brief's criterion 1, a plain check now: the stone hidden on no frame, the arm (forward on the release
+/// tick) back at rest within 10 ticks and at rest after, no more than 15 degrees between two of three frames a tick.</item>
 /// <item>(B) a swing given up (Stop mid-windup), saved a windup's time later and loaded into a fresh view: drawn as live
 /// (BUG-1983, the developer's known limit).</item>
 /// <item>(W) wrecks: a reused unit slot (the wreck stays where it was, the new machine at rest); an enemy machine dying in
@@ -324,8 +326,8 @@ public partial class QaM6V35Test : MachineSceneBase
             EntityHandle h = Handle(c);
             Sim.Enqueue(Command.Attack(0, h, Handle(d), false));
             bool moved = false;
-            int end = -1, shots = 0, hiddenFrames = 0, armFrames = 0;
-            float worst = 0f;
+            int end = -1, shots = 0, hiddenFrames = 0, armFrames = 0, lastAway = -1;
+            float worst = 0f, worstStep = 0f, prev = float.NaN;
             for (int t = 0; t < 60; t++)
             {
                 if (!moved && U.WindupTicks[c] == 1)
@@ -341,16 +343,27 @@ public partial class QaM6V35Test : MachineSceneBase
                 if (moved && end < 0) end = W.TickNumber;
                 if (!moved) { Draw(0.5f, 1f / 60f); continue; }
                 shots += ShotsInAir(h);
-                Draw(0.5f, 1f / 60f);
-                if (W.TickNumber > end + 1)
+                // M6-V36 (criterion 1's bound, rule 88): three frames a tick (60 frames a second at game speed 1), the turn
+                // between two frames measured while the arm moves.
+                for (int k = 0; k < 3; k++)
                 {
-                    if (Units.ShotHidden(c)) hiddenFrames++;
-                    if (Units.ShownSwing(c) > 0f) { armFrames++; worst = Math.Max(worst, MathF.Abs(Units.ShownSwingDegrees(c))); }
+                    Draw(k / 3f, 1f / 60f);
+                    float a = Units.ShownSwingDegrees(c);
+                    if (!float.IsNaN(prev) && (a != 0f || prev != 0f)) worstStep = Math.Max(worstStep, MathF.Abs(a - prev));
+                    prev = a;
+                    if (W.TickNumber >= end)
+                    {
+                        if (Units.ShotHidden(c)) hiddenFrames++;
+                        if (Units.ShownSwing(c) > 0f) { armFrames++; lastAway = W.TickNumber; worst = Math.Max(worst, MathF.Abs(a)); }
+                    }
                 }
             }
-            GD.Print(string.Create(CultureInfo.InvariantCulture, $"(N) target {label} on the release tick (tick {end}): shots in the air {shots}; over the next ~58 ticks the stone in the bucket hidden on {hiddenFrames} frames, the arm away from rest on {armFrames} frames (up to {worst:F1} deg)"));
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"(N) target {label} on the release tick (tick {end}): shots in the air {shots}; over the next ~58 ticks (3 frames a tick) the stone in the bucket hidden on {hiddenFrames} frames, the arm away from rest on {armFrames} frames (up to {worst:F1} deg), last away at tick {lastAway} ({lastAway - end} ticks after the release); the largest turn between two frames {worstStep:F2} deg"));
             Check(moved, $"(N) {label}: never reached the windup's last tick");
-            Known(shots > 0 || (hiddenFrames == 0 && armFrames == 0), "BUG-1984", $"(N) {label}: no shot, yet the stone is hidden on {hiddenFrames} frames and the arm thrown on {armFrames}");
+            // M6-V36 restates the row to the brief's criterion 1 (BUG-1984, fixed there, so a plain check now): no shot, the stone
+            // never hidden, the arm back at rest within 10 ticks of the release tick and at rest after, no more than 15 degrees
+            // between two frames on its way.
+            Check(shots == 0 && hiddenFrames == 0 && lastAway - end < 10 && worstStep <= 15f, $"(N) {label} (BUG-1984): shots {shots}, the stone hidden on {hiddenFrames} frames, the arm away until {lastAway - end} ticks after the release, {worstStep:F2} deg between two frames");
             Free(c);
             Free(d);
         }

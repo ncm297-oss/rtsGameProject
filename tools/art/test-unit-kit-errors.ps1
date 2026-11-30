@@ -28,6 +28,20 @@
 #   swingaxis   a swing about axis "w"                              -> FAIL ... axis "w" is not one of x, y, z
 #   swingzero   a swing of 0 degrees                                -> FAIL ... is not a finite turn within 180 degrees
 #   movingkey   a moving part with "turn"                           -> FAIL ... unknown key turn
+# M6-V36 (BUG-1985): the view moves one swing, one shot and one hang, on a body:
+#   twoswings   two swings                                          -> FAIL ... a second swing (the first is "arm")
+#   twoshots    one swing carrying two shots                        -> FAIL ... a second shot (the first is "stone")
+#   twohangs    two hangs                                           -> FAIL ... a second hang (the first is "log")
+#   nobodyleft  every kit part on the arm (no body left)            -> FAIL ... the body keeps none
+# M6-V36: the hang (a part on ropes, the Ram's log) and its ropes ("rope": true):
+#   hang        a log on two ropes                                  -> RESULT with "parts": log and log_ropes
+#   hangswing   a swing and a hang in one entry (both drawn)        -> RESULT with "parts": arm, log and log_ropes
+#   hangparent  a hang with a parent                                -> FAIL ... a hang hangs from the body; it takes no parent
+#   hangturn    a hang of 90 degrees                                -> FAIL ... a hang's ropes turn less than 90 degrees
+#   hanglength  a hang with ropeLength 0                            -> FAIL ... ropeLength 0 is not a finite length over 0
+#   swinglength a swing with a ropeLength                           -> FAIL ... a swing takes no ropeLength
+#   ropeswing   "rope": true on a swing's part                      -> FAIL ... a rope is "rope": true on a kit part of a hang
+#   ropesonly   a hang whose only kit parts are ropes               -> FAIL ... no kit part belongs to it ("part": "log", not a rope)
 # NaN and Infinity are written as the strings __NaN__ / __Inf__ and replaced in the text by the bare tokens (json.load reads
 # them), as test-kit-errors.ps1 does. Needs Blender 5.2 (found as tools/import-assets.ps1 finds it); no pack file is read.
 # Usage: powershell -File tools/art/test-unit-kit-errors.ps1   prints UNIT KIT ERRORS TEST PASS and exits 0, else FAIL lines, exit 1.
@@ -51,6 +65,19 @@ $arm = @{ shape = 'box'; size = @(0.1, 1.0, 0.1); at = @(0, 0.4, 0.3); rotate = 
 $stone = @{ shape = 'box'; size = @(0.12, 0.1, 0.12); at = @(0, 1.1, 0.9); role = 'timber'; part = 'stone' }
 $swing = [ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = -50 }
 $shot = [ordered]@{ name = 'stone'; motion = 'shot'; parent = 'arm' }
+# M6-V36 / BUG-1985: a second arm and stone, the same kit all on the arm, and a log on two ropes.
+$arm2 = @{ shape = 'box'; size = @(0.1, 1.0, 0.1); at = @(0.3, 0.4, 0.3); rotate = @(40, 0, 0); role = 'timber'; part = 'arm2' }
+$stone2 = @{ shape = 'box'; size = @(0.12, 0.1, 0.12); at = @(0, 1.0, 0.8); role = 'timber'; part = 'stone2' }
+$swing2 = [ordered]@{ name = 'arm2'; motion = 'swing'; pivot = @(0.3, 0.4, 0.3); axis = 'x'; swingDegrees = -40 }
+$shot2 = [ordered]@{ name = 'stone2'; motion = 'shot'; parent = 'arm' }
+$frameArm = @{ shape = 'box'; size = @(0.8, 0.2, 1.6); at = @(0, 0.3, 0); role = 'timber'; part = 'arm' }
+$clothArm = @{ shape = 'box'; size = @(0.6, 0.2, 0.1); at = @(0, 0.5, -0.7); role = 'cloth'; part = 'arm' }
+$log = @{ shape = 'cylinder'; axis = 'z'; sides = 8; size = @(0.2, 0.2, 1.0); at = @(0, 0.6, 0); role = 'timber'; part = 'log' }
+$log2 = @{ shape = 'cylinder'; axis = 'z'; sides = 8; size = @(0.2, 0.2, 1.0); at = @(0.4, 0.6, 0); role = 'timber'; part = 'log2' }
+$rope1 = @{ shape = 'pole'; size = @(0.03, 0.3, 0.03); at = @(0, 0.8, -0.3); role = 'timber'; part = 'log'; rope = $true }
+$rope2 = @{ shape = 'pole'; size = @(0.03, 0.3, 0.03); at = @(0, 0.8, 0.3); role = 'timber'; part = 'log'; rope = $true }
+$hang = [ordered]@{ name = 'log'; motion = 'hang'; pivot = @(0, 1.1, 0); axis = 'x'; swingDegrees = 30; ropeLength = 0.3 }
+$hang2 = [ordered]@{ name = 'log2'; motion = 'hang'; pivot = @(0.4, 1.1, 0); axis = 'x'; swingDegrees = 30; ropeLength = 0.3 }
 $cases = [ordered]@{
     ok         = @{ want = 'RESULT'; kit = @($frame, $wheel, $cloth) }
     wide       = @{ want = 'RESULT'; kit = @($frame, $cloth, @{ shape = 'box'; size = @(0.2, 0.2, 0.2); at = @(3, 0, 0); role = 'timber' }) }
@@ -77,6 +104,20 @@ $cases = [ordered]@{
     swingaxis  = @{ want = 'moving part 0 (arm): axis "w" is not one of x, y, z'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'w'; swingDegrees = -50 }) }
     swingzero  = @{ want = 'moving part 0 (arm): swingDegrees 0 is not a finite turn within 180 degrees'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = 0 }) }
     movingkey  = @{ want = 'moving part 0 (arm): unknown key turn'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = -50; turn = 1 }) }
+    # M6-V36 (BUG-1985): one swing, one shot, one hang, and a body.
+    twoswings  = @{ want = 'moving part 1 (arm2): a second swing (the first is "arm"); a model has at most one swing'; kit = @($frame, $cloth, $arm, $arm2); moving = @($swing, $swing2) }
+    twoshots   = @{ want = 'moving part 2 (stone2): a second shot (the first is "stone"); a model has at most one shot'; kit = @($frame, $cloth, $arm, $stone, $stone2); moving = @($swing, $shot, $shot2) }
+    twohangs   = @{ want = 'moving part 1 (log2): a second hang (the first is "log"); a model has at most one hang'; kit = @($frame, $cloth, $log, $log2); moving = @($hang, $hang2) }
+    nobodyleft = @{ want = 'test_machine: every kit part belongs to a moving part; the body keeps none'; kit = @($frameArm, $clothArm); moving = @($swing) }
+    # M6-V36: the hang and its ropes.
+    hang       = @{ want = 'RESULT'; parts = 'log,log_ropes'; kit = @($frame, $cloth, $log, $rope1, $rope2); moving = @($hang) }
+    hangswing  = @{ want = 'RESULT'; parts = 'arm,log,log_ropes'; kit = @($frame, $cloth, $arm, $log, $rope1, $rope2); moving = @($swing, $hang) }
+    hangparent = @{ want = 'moving part 1 (log): a hang hangs from the body; it takes no parent'; kit = @($frame, $cloth, $arm, $log); moving = @($swing, [ordered]@{ name = 'log'; motion = 'hang'; pivot = @(0, 1.1, 0); axis = 'x'; swingDegrees = 30; ropeLength = 0.3; parent = 'arm' }) }
+    hangturn   = @{ want = "moving part 0 (log): swingDegrees 90: a hang's ropes turn less than 90 degrees"; kit = @($frame, $cloth, $log); moving = @([ordered]@{ name = 'log'; motion = 'hang'; pivot = @(0, 1.1, 0); axis = 'x'; swingDegrees = 90; ropeLength = 0.3 }) }
+    hanglength = @{ want = 'moving part 0 (log): ropeLength 0 is not a finite length over 0'; kit = @($frame, $cloth, $log); moving = @([ordered]@{ name = 'log'; motion = 'hang'; pivot = @(0, 1.1, 0); axis = 'x'; swingDegrees = 30; ropeLength = 0 }) }
+    swinglength = @{ want = 'moving part 0 (arm): a swing takes no ropeLength'; kit = @($frame, $cloth, $arm); moving = @([ordered]@{ name = 'arm'; motion = 'swing'; pivot = @(0, 0.4, 0.3); axis = 'x'; swingDegrees = -50; ropeLength = 0.3 }) }
+    ropeswing  = @{ want = 'kit part 3 (box, role timber): rope true on part "arm": a rope is "rope": true on a kit part of a hang'; kit = @($frame, $cloth, $arm, @{ shape = 'box'; size = @(0.1, 1.0, 0.1); at = @(0, 0.4, 0.3); rotate = @(40, 0, 0); role = 'timber'; part = 'arm'; rope = $true }); moving = @($swing) }
+    ropesonly  = @{ want = 'moving part 0 (log): no kit part belongs to it ("part": "log", not a rope)'; kit = @($frame, $cloth, $rope1, $rope2); moving = @($hang) }
 }
 $failures = New-Object System.Collections.Generic.List[string]
 foreach ($name in $cases.Keys) {

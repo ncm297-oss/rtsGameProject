@@ -686,7 +686,89 @@ tools/
        and the Teblor have none). Recommendation: leave it; read the frenzy through a view accessor if a machine can ever
        take it.
     4. **The Ram's log (item D).** Recommendation: a third motion, `hang` (the part moves along the arc of its ropes without
-       turning, as a log on two parallel ropes does), with the same timing; the next machine item.
+       turning, as a log on two parallel ropes does), with the same timing; the next machine item. (Done in M6-V36, below.)
+- **Eighth slice (M6-V36): the Ram's log swings, a windup with no shot keeps its stone (BUG-1984), and the kit builder refuses
+  what the view cannot draw (BUG-1985).** No sim, data or save change.
+  - **The `hang` motion (manifest).** A `movingParts` entry `{ "name", "motion": "hang", "pivot": [x, y, z], "axis": "x"|"y"|"z",
+    "swingDegrees", "ropeLength" }` is a part slung on parallel ropes: the ropes are tied at the pivot's height and hang
+    `ropeLength` meters; the view turns them about the axis from hanging straight to `swingDegrees` (less than 90) and back, and
+    the hung part moves along the arc of their lower ends **without turning** (it stays level). Its kit parts carry
+    `"part": "<name>"`; a kit part with `"part": "<name>", "rope": true` is one of its ropes. The Ram's: pivot `[0, 1.38,
+    -0.05]` (the rope beams' underside), axis x, **40 degrees**, ropes **0.44 m**; the log, its two iron bands and its iron head
+    are `log`, the two ropes `"rope": true`. At its foremost the log is 0.28 m further forward and 0.10 m higher, still clear
+    of every post, beam and the roof (checked edge against face at five poses, `RamLogTest` (9)).
+  - **The file.** The hung part is a mesh node of its own under the body (`log`, its origin at the pivot), its ropes a second one
+    beside it (`log_ropes`, also at the pivot); the body's extras gain `{ "log": { "motion": "hang", "origin", "axis",
+    "degrees", "length", "ropes": "log_ropes" } }`. The view moves `log` by the ropes' turn (the rope's lower end turned about
+    the axis, less where it hung) and shears `log_ropes` about the pivot, so each rope turns about its own tie and its lower
+    end stays on the log (`UnitModels.Parts.HangPose` / `RopesPose`). **498 triangles** as before (body 360, log 122, ropes
+    16), the same 1.46 x 2.73 x 1.99 m and atlas; `whirlwind_battering_ram.glb` **35,464 bytes** (was 33,676). The art pass's
+    generated binaries **42,054,023 bytes (40.11 MB)**. The Catapult's file is byte-identical (SHA-256), and an import of the
+    Ram left every other file under `game/assets` byte-identical (all 243 hashed before and after).
+  - **What the log does.** It hangs level under the frame. When the Ram attacks a building it swings forward on its ropes over
+    the windup (0.3 s, the data's), accelerating, and is at its foremost on the tick the hit lands; it swings back easing in and
+    out over the cooldown less half a second (2.2 s of the data's 3.0) and hangs at rest the last half second before the next
+    windup: the arm's timing (`UnitViews.SwingShare`), read from the sim's windup and cooldown counters, so it follows the game
+    speed, stands still while paused, and shows the same pose for the same tick live, after a load and in a recording. A swing
+    given up before its hit (the Ram ordered away, its target razed by another unit) puts it back at rest at once. It rides the
+    model's tilt on a slope. **The wreck keeps the log** (Producer decision): a dead Ram leaves its body with the log and ropes
+    at rest (`UnitModels.BodyMesh`); the Catapult's still leaves its arm out (thrown clear).
+  - **BUG-1984's rule (a windup with no shot).** On a ranged machine's release tick (its windup just ran out, a windup's worth
+    of its cooldown gone) the view looks for the shot that machine fired that tick (the projectile store names its attacker,
+    `ViewApi/ShotEnds`; a shot fired this tick has not moved yet), from the runner's every tick (`SimRunner.Ticked`) so a fast
+    frame misses none. With none (its target inside the minimum range, or past range and grace) the swing is noted
+    `NoShot`: the stone stays in the bucket, the arm (at the beam by then: the view cannot know earlier) eases back to rest over
+    0.4 s (`UnitViews.NoShotReturnSeconds`, 8 ticks) and stays at rest for the rest of the cooldown. A windup that fires is
+    drawn exactly as before. The note is kept per slot with the unit's generation (the given-up note's arrays) and noted by
+    unit type (a swing, a hang, or a one-shot throw clip), so a machine noted before its slot was first drawn counts too. **The
+    Sapper's throw** had the same fault where it plants again inside such a cooldown (its throw clip's follow-through played
+    with nothing thrown): the same note now holds its one-shot clip in the ready pose instead (`OneShotClipTime`'s `shotGone`).
+    A melee machine is never noted so: its hit is applied on the release tick and nothing of it is kept, and no shipped melee
+    machine can end a windup out of reach (a building never moves; the Ram stands at it).
+  - **After a load and in playback.** In a recording the views run every tick, so a no-shot windup is drawn as live
+    (`NoShotArmTest` (R): 723 machine ticks of a rush, none differ). A save keeps the counters, not whether a stone flew, so a
+    match loaded inside a no-shot cooldown draws it as a throw: 3 ticks after the release the loaded view shows the arm at
+    -56.7 degrees with the stone out (live -33.8, stone in), 20 ticks after at -48.1 (live at rest). BUG-1983's family; printed
+    as `NO SHOT ARM TEST KNOWN BUG-1983` (fails only with `-- --strict`); the save is unchanged.
+  - **The kit builder's refusals (BUG-1985 and the hang).** `tools/art/build_building.py --unit` refuses, each with a named
+    `FAIL` line, a second `swing`, a second `shot`, a second `hang` (the view moves one of each) and an entry whose every kit
+    part moves (no body left); and for the hang: a `parent`, a turn of 90 degrees or more, a `ropeLength` that is not a finite
+    length over 0, a `ropeLength` on a swing or a shot, a `"rope"` that is not `true` or not on a hang's part, a hang whose only
+    parts are ropes, and a moving part named as a hang's rope node. A swing and a hang in one entry are allowed and drawn with
+    the same timing. Rows in `tools/art/test-unit-kit-errors.ps1`: `twoswings`, `twoshots`, `twohangs`, `nobodyleft`, `hang`,
+    `hangswing`, `hangparent`, `hangturn`, `hanglength`, `swinglength`, `ropeswing`, `ropesonly`.
+  - **Tests.** `RamLogTest` (the log: its pose against its function on every frame, at the hit, at rest before each windup, level,
+    0.033 m at most between two frames at 60 fps and speed 1; saves and a recording; 2,000 seeded random frames; idle, driving,
+    dead; given up; a forged copy of the data with windup 0.6 s and cooldown 1.5 s; the body against the log; every ramp and
+    2,048 random placements; the wreck pool; 40 Rams allocating nothing) and `NoShotArmTest` (both no-shot cases at speeds 1 / 2
+    / 4 and 30 / 60 / 144 fps and with 0.3 s frames, the attacker matched, the rush and its recording, a load, the Sapper, a
+    pause), both in the scene loop; `QaM6V35Test` rows (N) are plain checks now.
+  - **Pictures** (windowed, `RamLogShots -- --shots <dir>`): `m6v36-ram-swing-strip-20m.png` (from the side: at rest,
+    mid-windup, at the hit, a third and two thirds of the way back, at rest again), `m6v36-ram-hit-20m.png`,
+    `m6v36-ram-ramp-rest-20m.png` / `-foremost-20m.png` (the foremost pose set by hand for the picture), `m6v36-ram-wrecks-20m.png`
+    / `-40m.png`, `m6v36-rush-easing-20m.png` and `m6v36-rush-arm-down-20m.png` / `-40m.png` (three Catapults rushed by
+    twenty swordsmen; one whose windup ran out with no shot, its arm easing back, then down with its stone).
+  - **Cost** (rules 61 / 77; 2026-11-30 00:05-00:55, 1600 x 900, `ModelShots --bench 30 --vsync off`, base (a copy of
+    `0f28b291` with this task's `ModelShots.cs`) against head, ABBA, each block back to back; two other tracks' `testhost`
+    processes ran the whole time, using about a third of a core each; capsules 0.80 ms in the same window, the quiet figure):
+    while 90 %+ alive, 400 figures base 6.42 / 6.36, head 6.38 / 6.45 ms (+0.03); 1,000 figures base 16.24 / 15.88, head
+    16.06 / 16.53 ms (+0.24, the block's spread); the firing row (`--bench-firing 40`) base 6.54 / 6.59, head 6.48 / 6.93 ms
+    (+0.14); the new row, **40 Rams battering** (`--bench-ram 40`: each at its own Holy Camp in rows from 24 m north and south
+    of the crowd, kept alive; 30.7 logs away from rest a frame on average; the crowd razed 19 of the 40 camps by the end)
+    base 6.52 / 6.50, head 6.60 / 6.75 ms (+0.17).
+  - **Licensing:** studio-made (kit parts from the manifest); no new third-party asset, no licensing-log row.
+  - **Questions for the Producer (rule 67), each with a recommendation:**
+    1. **The log finishes its return while the Ram drives off.** The brief says the log is at rest whenever the Ram is not
+       attacking; it is a function of the counters, so a Ram ordered away right after a hit swings back over the 2.2 s as it
+       drives (a swing given up before the hit is at rest at once). Recommendation: keep (snapping it back would need view state
+       beyond the per-slot note).
+    2. **The swing reads small at 40 m.** 40 degrees moves the log 0.28 m (about 4 px at zoom 40; clear at 20 m in the strip).
+       Recommendation: keep; a bigger turn is one manifest number (the frame has room up to about 60 degrees).
+    3. **A no-shot windup loaded or a given-up Ram swing loaded is drawn as a throw / a swing** (BUG-1983's family).
+       Recommendation: the same one-bit fix as BUG-1983 ("the swing released a shot"), with a save-format step taken for other
+       reasons.
+    4. **The ropes are drawn by a shear,** so a rope's cross-section leans with it (it is 4 cm thick). Recommendation: keep.
+    5. **A swing and a hang in one entry are drawn, not refused** (one share drives both). Recommendation: keep; nothing ships it.
 - The view: `UnitViews` draws a type whose file loads as its model, any other type as its capsule (docs/03 "Implementation
   (M6-V20)"); since M6-V33 a model with no skeleton rigid.
 

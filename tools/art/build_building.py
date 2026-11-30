@@ -34,6 +34,13 @@
 # (a shot: of its swing), its origin at the pivot (a shot: the centre of its parts); still one material, one atlas, one file.
 # The hidden-face pass keeps every face some camera sees in some pose: the body's faces against the body alone, a moving
 # part's at rest, halfway and at the swing's end. The view reads the parts from the body node's extras (`parts`).
+# M6-V36: a third motion, `{ "name", "motion": "hang", "pivot": [x, y, z], "axis", "swingDegrees", "ropeLength" }`: a part
+# slung on parallel ropes (the Battering Ram's log). The ropes are tied at the pivot's height and hang `ropeLength` meters;
+# the view swings them about the axis from rest to `swingDegrees` (less than a quarter turn) and back, and the part moves
+# along the arc of their lower ends without turning (it stays level). A kit part of the hang with `"rope": true` is one of
+# its ropes: it goes into a second node, `<name>_ropes`, which the view turns with the ropes (a shear about the pivot that
+# keeps each rope's top where it is tied). BUG-1985: an entry has at most one swing, one shot and one hang, and keeps at
+# least one kit part on its body.
 import bmesh
 import bpy
 import json
@@ -175,10 +182,15 @@ def mark_team_faces(b, bm, me, names):
 
 KIT_SHAPES = ("box", "ridge", "pyramid", "cone", "cylinder", "pole", "awning")
 # BUG-1911: every key a part may carry; any other (a typo: "turn" for "rotate") is refused, not ignored.
-KIT_KEYS = ("shape", "size", "at", "role", "rotate", "sides", "axis", "top", "part")
-# M6-V35: a moving part's keys, its motions, and the axes a swing turns about.
-MOVING_KEYS = ("name", "motion", "pivot", "axis", "swingDegrees", "parent")
-MOTIONS = ("swing", "shot")
+KIT_KEYS = ("shape", "size", "at", "role", "rotate", "sides", "axis", "top", "part", "rope")
+# M6-V35: a moving part's keys, its motions, and the axes a swing turns about. M6-V36: the hang and its rope length.
+MOVING_KEYS = ("name", "motion", "pivot", "axis", "swingDegrees", "parent", "ropeLength")
+MOTIONS = ("swing", "shot", "hang")
+# M6-V36: the largest turn of a hang's ropes, degrees (exclusive): at a quarter turn the ropes lie flat and the drawn ropes'
+# shear folds them onto a line.
+HANG_MAX_DEGREES = 90.0
+# M6-V36: the name of a hang's rope node is the hang's name with this after it.
+ROPES_SUFFIX = "_ropes"
 SWING_AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 # The axes a shape takes (shape_geometry): a ridge's ridge line, a cylinder's axis.
 KIT_AXES = {"ridge": ("x", "z"), "cylinder": ("x", "y", "z")}
@@ -341,13 +353,17 @@ def check_moving(b, unit):
     """M6-V35: fails with a clear line on a bad `movingParts` list: on a building (buildings never move), not a list of
     objects, an unknown key, a name missing or used twice, a motion not one of MOTIONS, a swing without a finite pivot, an
     axis of x / y / z or a finite swingDegrees within 180, a shot whose parent is not an earlier swing, or a moving part no
-    kit part belongs to. Returns the list (empty when the entry has none)."""
+    kit part belongs to. Returns the list (empty when the entry has none).
+    M6-V36: a hang as a swing (a finite pivot, an axis, a turn under HANG_MAX_DEGREES), with a finite ropeLength over 0 and no
+    parent; a ropeLength on anything else; a kit part's `rope` that is not `true` or not on a hang's part. BUG-1985: a second
+    swing, shot or hang (the view moves one of each), and an entry whose every kit part moves (no body left)."""
     moving = b.get("movingParts", [])
     if moving and not unit:
         fail(f"{b['id']}: movingParts on a building; only a rigid unit model has moving parts")
     if not isinstance(moving, list):
         fail(f"{b['id']}: movingParts is a {type(moving).__name__}, not a list of moving parts")
     names = []
+    seen_motion = {}
     for i, mp in enumerate(moving):
         if not isinstance(mp, dict):
             fail(f"{b['id']}: moving part {i} is a {type(mp).__name__}, not an object")
@@ -360,7 +376,11 @@ def check_moving(b, unit):
             fail(f"{label}: needs a name of its own (not empty, not used twice, not the entry's id)")
         if mp.get("motion") not in MOTIONS:
             fail(f"{label}: motion {json.dumps(mp.get('motion'))} is not one of {', '.join(MOTIONS)}")
-        if mp["motion"] == "swing":
+        # BUG-1985: the view moves one swing, one shot and one hang a model; a second would be drawn and never move.
+        if mp["motion"] in seen_motion:
+            fail(f"{label}: a second {mp['motion']} (the first is {json.dumps(seen_motion[mp['motion']])}); a model has at most one {mp['motion']}")
+        seen_motion[mp["motion"]] = name
+        if mp["motion"] in ("swing", "hang"):
             pivot = mp.get("pivot")
             if not isinstance(pivot, list) or len(pivot) != 3 or any(not is_number(a) for a in pivot):
                 fail(f"{label}: pivot {pivot} is not three finite numbers")
@@ -369,8 +389,15 @@ def check_moving(b, unit):
             if not is_number(mp.get("swingDegrees")) or abs(mp["swingDegrees"]) > 180.0 or mp["swingDegrees"] == 0:
                 fail(f"{label}: swingDegrees {mp.get('swingDegrees')} is not a finite turn within 180 degrees")
             if "parent" in mp:
-                fail(f"{label}: a swing turns about the body; it takes no parent")
-        else:
+                fail(f"{label}: a {mp['motion']} {'turns about' if mp['motion'] == 'swing' else 'hangs from'} the body; it takes no parent")
+        if mp["motion"] == "hang":
+            if abs(mp["swingDegrees"]) >= HANG_MAX_DEGREES:
+                fail(f"{label}: swingDegrees {mp['swingDegrees']}: a hang's ropes turn less than {HANG_MAX_DEGREES:g} degrees")
+            if not is_number(mp.get("ropeLength")) or mp["ropeLength"] <= 0:
+                fail(f"{label}: ropeLength {mp.get('ropeLength')} is not a finite length over 0 (the ropes' length, m)")
+        elif "ropeLength" in mp:
+            fail(f"{label}: a {mp['motion']} takes no ropeLength (only a hang hangs on ropes)")
+        if mp["motion"] == "shot":
             parent = mp.get("parent")
             swings = [m["name"] for m in moving[:i] if isinstance(m, dict) and m.get("motion") == "swing"]
             if parent not in swings:
@@ -378,9 +405,22 @@ def check_moving(b, unit):
             for key in ("pivot", "axis", "swingDegrees"):
                 if key in mp:
                     fail(f"{label}: a shot takes no {key} (it moves with its parent)")
-        if not any(isinstance(p, dict) and p.get("part") == name for p in b.get("kit") or []):
-            fail(f"{label}: no kit part belongs to it (\"part\": \"{name}\")")
+        if not any(isinstance(p, dict) and p.get("part") == name and not p.get("rope") for p in b.get("kit") or []):
+            fail(f"{label}: no kit part belongs to it (\"part\": \"{name}\"{', not a rope' if mp['motion'] == 'hang' else ''})")
         names.append(name)
+    kit = [p for p in b.get("kit") or [] if isinstance(p, dict)]
+    hangs = [mp["name"] for mp in moving if mp["motion"] == "hang"]
+    for i, p in enumerate(kit):
+        # M6-V36: a rope is a hang's (it turns with the hang's ropes); `true` only, so a typo is not read as "no".
+        if "rope" in p and (p["rope"] is not True or p.get("part") not in hangs):
+            fail(f"{b['id']}: kit part {i} ({p.get('shape', '?')}, role {p.get('role', '?')}): rope {json.dumps(p['rope'])} on part "
+                 f"{json.dumps(p.get('part'))}: a rope is \"rope\": true on a kit part of a hang")
+    for h in hangs:
+        if any(p.get("rope") and p.get("part") == h for p in kit) and (h + ROPES_SUFFIX in names or h + ROPES_SUFFIX == b["id"]):
+            fail(f"{b['id']}: moving part {h + ROPES_SUFFIX}: the name of hang {h}'s rope node; give it another name")
+    # BUG-1985: the moving parts ride the body; an entry with nothing left on it builds a body with no geometry.
+    if moving and kit and all("part" in p for p in kit):
+        fail(f"{b['id']}: every kit part belongs to a moving part; the body keeps none (the moving parts ride on the body)")
     return moving
 
 
@@ -427,80 +467,129 @@ def hidden_faces_moving(bm, min_elevation, layer, moving, origin):
     body = [k for k in range(len(faces)) if part_of[k] == 0]
     moved = [k for k in range(len(faces)) if part_of[k] != 0]
     keep = visible_faces(base, polys, [f.normal.copy() for f in faces], body, body, dirs, nudge)
-    # Which swing moves each part index (a shot rides its parent's).
-    swing_of = {}
+    # Which moving part poses each part index (a shot rides its parent swing's; M6-V36: -k is hang k's ropes).
+    pose_of = {}
     for i, mp in enumerate(moving):
-        swing_of[i + 1] = mp if mp["motion"] == "swing" else next(m for m in moving if m["name"] == mp["parent"])
+        pose_of[i + 1] = mp if mp["motion"] != "shot" else next(m for m in moving if m["name"] == mp["parent"])
+        if mp["motion"] == "hang":
+            pose_of[-(i + 1)] = mp
     for share in (0.0, 0.5, 1.0):
         coords = list(base)
-        rot = {}
-        for mp in moving:
-            if mp["motion"] != "swing":
-                continue
-            axis = godot_to_blender(SWING_AXES[mp["axis"]])
-            pivot = godot_to_blender([float(a) for a in mp["pivot"]]) + origin
-            rot[mp["name"]] = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(float(mp["swingDegrees"]) * share), 4, axis) @ Matrix.Translation(-pivot)
+        mats = {}
+        for k, mp in pose_of.items():
+            mats[k] = pose_matrix(mp, share, origin, k < 0)
         for k in moved:
-            m = rot[swing_of[part_of[k]]["name"]]
+            m = mats[part_of[k]]
             for v in polys[k]:
                 coords[v] = m @ base[v]
         normals = []
         for k in range(len(faces)):
-            if part_of[k] != 0:
-                normals.append((rot[swing_of[part_of[k]]["name"]].to_3x3() @ faces[k].normal).normalized())
+            if part_of[k] > 0:
+                normals.append((mats[part_of[k]].to_3x3() @ faces[k].normal).normalized())
+            elif part_of[k] < 0:
+                # M6-V36: a rope's shear is not a turn: a normal goes through the inverse transpose.
+                normals.append((mats[part_of[k]].to_3x3().inverted().transposed() @ faces[k].normal).normalized())
             else:
                 normals.append(faces[k].normal.copy())
         keep |= visible_faces(coords, polys, normals, moved, range(len(faces)), dirs, nudge)
     return [faces[k] for k in range(len(faces)) if k not in keep]
 
 
+def hang_offset(mp, share):
+    """M6-V36: how far (Blender's axes) a hang's part has moved with its ropes turned by `share` of `swingDegrees`, and the
+    rope's own vector (from its tie down to its lower end) at rest: the rope's end turned about the axis, less where it was."""
+    axis = godot_to_blender(SWING_AXES[mp["axis"]])
+    rope = godot_to_blender((0.0, -float(mp["ropeLength"]), 0.0))
+    turned = Matrix.Rotation(math.radians(float(mp["swingDegrees"]) * share), 3, axis) @ rope
+    return turned - rope, rope
+
+
+def pose_matrix(mp, share, origin, ropes=False):
+    """A moving part's pose `share` of the way from rest (Blender's axes; `origin` the point the kit counts from): a swing
+    turned about its pivot (M6-V35); M6-V36: a hang moved by hang_offset, without turning; its ropes (`ropes`) sheared about
+    the pivot so a point a rope's length under the tie moves by that offset and the tie stays (each rope turns about its own
+    tie, so one shear draws every rope of the hang)."""
+    pivot = godot_to_blender([float(a) for a in mp["pivot"]]) + origin
+    if mp["motion"] == "swing":
+        axis = godot_to_blender(SWING_AXES[mp["axis"]])
+        return Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(float(mp["swingDegrees"]) * share), 4, axis) @ Matrix.Translation(-pivot)
+    d, rope = hang_offset(mp, share)
+    if not ropes:
+        return Matrix.Translation(d)
+    l2 = rope.length_squared
+    shear = Matrix.Identity(3)
+    for r in range(3):
+        for c in range(3):
+            shear[r][c] += d[r] * rope[c] / l2
+    return Matrix.Translation(pivot) @ shear.to_4x4() @ Matrix.Translation(-pivot)
+
+
 def split_moving(b, obj, moving, layer_name):
     """M6-V35: moves each moving part's faces out of the body's mesh into a mesh node of its own, a child of the body (a
     shot: of its swing), its origin at its pivot (a shot: the centre of its parts' bounds), sharing the body's one
-    material. Returns {name: (object, triangles)} and the extras the view reads (Godot's axes)."""
+    material. Returns {name: (object, triangles)} and the extras the view reads (Godot's axes).
+    M6-V36: a hang's node is a child of the body with its origin at its pivot, like a swing's; its ropes (layer -k) go into a
+    second node beside it, `<name>_ropes`, also at the pivot, named in the hang's extras (`ropes`)."""
     me = obj.data
     mat = me.materials[0]
     out = {}
     extras = {}
     nodes = {}
-    for i, mp in enumerate(moving):
+
+    def faces_of(value):
         bm = bmesh.new()
         bm.from_mesh(me)
         layer = bm.faces.layers.int[layer_name]
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != i + 1], context='FACES')
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != value], context='FACES')
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        return bm
+
+    def node(name, bm, at, parent_obj, parent_at):
+        for v in bm.verts:
+            v.co -= at
+        pme = bpy.data.meshes.new(name)
+        bm.to_mesh(pme)
+        bm.free()
+        pme.materials.append(mat)
+        part = bpy.data.objects.new(name, pme)
+        bpy.context.scene.collection.objects.link(part)
+        part.parent = parent_obj
+        part.location = at - parent_at
+        nodes[name] = (part, at)
+        pme.calc_loop_triangles()
+        out[name] = (part, len(pme.loop_triangles))
+        return part
+
+    for i, mp in enumerate(moving):
+        bm = faces_of(i + 1)
         if not bm.faces:
             fail(f"{b['id']}: moving part {mp['name']}: every face of it is hidden from every camera")
-        if mp["motion"] == "swing":
+        if mp["motion"] in ("swing", "hang"):
             at = godot_to_blender([float(a) for a in mp["pivot"]]) + obj_shift(obj)
         else:
             xs, ys, zs = ([v.co[k] for v in bm.verts] for k in range(3))
             at = Vector(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, (min(zs) + max(zs)) / 2.0))
-        for v in bm.verts:
-            v.co -= at
-        pme = bpy.data.meshes.new(mp["name"])
-        bm.to_mesh(pme)
-        bm.free()
-        pme.materials.append(mat)
-        part = bpy.data.objects.new(mp["name"], pme)
-        bpy.context.scene.collection.objects.link(part)
-        parent_at = Vector((0.0, 0.0, 0.0))
-        if mp["motion"] == "swing":
-            part.parent = obj
+        if mp["motion"] in ("swing", "hang"):
+            node(mp["name"], bm, at, obj, Vector((0.0, 0.0, 0.0)))
         else:
             parent_obj, parent_at = nodes[mp["parent"]]
-            part.parent = parent_obj
-        part.location = at - parent_at
-        nodes[mp["name"]] = (part, at)
-        pme.calc_loop_triangles()
-        out[mp["name"]] = (part, len(pme.loop_triangles))
+            node(mp["name"], bm, at, parent_obj, parent_at)
         g = blender_to_godot(at)
         entry = {"motion": mp["motion"], "origin": [round(float(c), 6) for c in g]}
-        if mp["motion"] == "swing":
+        if mp["motion"] in ("swing", "hang"):
             entry["axis"] = list(SWING_AXES[mp["axis"]])
             entry["degrees"] = float(mp["swingDegrees"])
         else:
             entry["parent"] = mp["parent"]
+        if mp["motion"] == "hang":
+            entry["length"] = float(mp["ropeLength"])
+            ropes = faces_of(-(i + 1))
+            if ropes.faces:
+                name = mp["name"] + ROPES_SUFFIX
+                node(name, ropes, at, obj, Vector((0.0, 0.0, 0.0)))
+                entry["ropes"] = name
+            else:
+                ropes.free()
         extras[mp["name"]] = entry
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -568,7 +657,9 @@ def add_kit(b, bm, me, origin, layer=None):
             face = bm.faces.new([verts[i] for i in idx])
             face.material_index = slots[p["role"]]
             if layer is not None:
-                face[layer] = part_index.get(p.get("part"), 0)
+                # M6-V36: a hang's rope records its hang's index negated (it is posed by the ropes' shear, not the hang).
+                k = part_index.get(p.get("part"), 0)
+                face[layer] = -k if k and p.get("rope") is True else k
             added.append(face)
     result = bmesh.ops.triangulate(bm, faces=added)
     return len(result["faces"])

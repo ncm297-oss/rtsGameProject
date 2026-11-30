@@ -34,7 +34,7 @@ namespace Rts.Game;
 /// replaces the oldest markers. A summoned unit whose lifetime ran out (<see cref="DeathEvent.Expired"/>, M4-V7) vanishes:
 /// it leaves no corpse (<see cref="DeathMarkers.Collect"/> skips it).</para>
 /// <para><b>Wrecks</b> (M6-V35): with <see cref="Units"/> drawing models, a dead machine (a rigid model type, <see cref="UnitModels.IsRigid"/>)
-/// leaves its own body mesh (no arm: <see cref="UnitModels.BodyMesh"/>) instead of the disc, for the corpse's time: in its owner's
+/// leaves its own body mesh (no arm; M6-V36: the Ram's log and ropes at rest: <see cref="UnitModels.BodyMesh"/>) instead of the disc, for the corpse's time: in its owner's
 /// colour darkened by <see cref="CorpseShade"/> (<c>wreck.gdshader</c>), facing as it did when it died, lying on the ground
 /// there (<see cref="UnitViews.RulePlane"/>, as the live machine stands) and tipped <see cref="WreckTipDegrees"/> onto one side
 /// (about its contact rectangle's left edge, so nothing goes under the ground). One <see cref="MultiMesh"/> per machine type
