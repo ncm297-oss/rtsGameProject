@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Severity | S2 (a pinned criterion row stopped ending inside its bound; moved by rule 45, no bound raised) |
+| Severity | S3 (Producer triage at the 2026-11-29-0917 ACCEPT, docs/01 2026-11-29 (c) (1); filed as S2 by the brief's QA-focus sentence) |
 | Status | open |
 | Found | 2026-11-29-0917, task M6-SH4 (criteria 8 / 10, the per-item table; the item: A, the forced reserve) |
 | System | AI build order (`BuildOrderExecutor.NameForcedReserve`, BUG-1933's cure) |
@@ -51,3 +51,14 @@ clean: seed 3 (37,334, team 1); seed 2 stops on a check (BUG-1976). 2v2 seeds 1-
   26,001's Build), so the conclusion stands. Still S2 by the brief's rubric (a row that ended on the base no longer ends);
   the Producer decides whether to accept it as a measurement (the brief's "measurement, not a second cure" clause names only
   the traced match). Status left open.
+- **Producer, 2026-11-29-0917 ACCEPT: S3, a measurement for the next computer-player task; M6-SH4 is accepted with it open.**
+  Why not S2: (1) docs/07's S2 is "acceptance criterion not met, wrong game rule, perf budget blown". All 14 criteria are met
+  (criterion 10 names this very case and says what to do: move the row to the nearest ending seed, give it a bug id, raise no
+  bound; done), and the rule plays as decided (QA's invariant: 0 violations on 48 seats and on this match to 100,000). (2) The
+  QA-focus sentence ("a match that ended on the base and no longer ends is S2") sits under "can A hold a match open or starve
+  a seat?". This match ends (82,398, team 1), no seat is starved or under the forced reserve after 26,001, and what is long is
+  the winner's last 18,000 ticks against 16 buildings. That is the known "the winner does not finish" family, which the brief
+  put out of scope. My sentence should have said "does not end by 144,000 with a seat A holds"; rule 91 in the handoff.
+  (3) Rejecting A would bring back BUG-1933's sitting seats (the oracle: 2 on the base, 0 with A) for the sake of a bound on
+  one seed. **What it is now:** the measure for the sim task "a winner finishes a beaten side" (handoff, sim candidates):
+  that task is done when Vathar Crossing 2v2 seed 1 and BUG-1975's two rows end inside 72,000 again, or says why not.

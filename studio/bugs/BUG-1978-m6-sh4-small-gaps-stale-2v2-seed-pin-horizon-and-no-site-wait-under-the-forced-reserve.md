@@ -46,3 +46,7 @@ As in Repro.
   12 buildings stand until 82,398": at 40,000 seat 3 has 51 units and 20 buildings (seat 0 24); it falls to 5 units / 16
   buildings only by 64,000 (QA probe, see BUG-1974), so the "winner not finishing" tail is ~64,000-82,398, not from 41,000;
   (5) the new question is numbered 6 but placed between questions 2 and 3.
+- **Producer, 2026-11-29-0917 ACCEPT:** item 1 done (docs/05, M5's criterion 5 gains a dated "pins as they stand" line: the 2v2
+  on Vathar Crossing seed 3, 37,334; Pale Hills seed 1 at 40,044). Item 2 done in fix round 1 (docs/03). Items 3 (the one-line
+  skip, docs/03 question 6), 4 and 5 (docs/03 wording: the "not finishing" tail starts at about 64,000, not 41,000; question 6
+  sits between 2 and 3) stay open and go with the next computer-player task, which re-measures every match anyway.

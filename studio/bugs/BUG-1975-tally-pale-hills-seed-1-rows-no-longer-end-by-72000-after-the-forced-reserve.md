@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Severity | S2 by the brief's QA focus ("a match that ended on the base and no longer ends"); measure-and-report rows, not pinned criterion rows, and each match still ends (later), the winner unchanged |
+| Severity | S3 (Producer triage at the 2026-11-29-0917 ACCEPT, docs/01 2026-11-29 (c) (1); filed as S2 by the brief's QA-focus sentence). Measure-and-report rows, not pinned; each match still ends (105,094 and 90,357), the winner unchanged |
 | Status | open |
 | Found | 2026-11-29-0917, task M6-SH4 (criterion 8, the per-item table; the item: A, the forced reserve) |
 | System | AI build order (`BuildOrderExecutor.NameForcedReserve`, BUG-1933's cure) |
@@ -34,3 +34,8 @@ at 100 / 100. The tally reads 31 / 4 / 0 / 7 (was 32 / 5 / 0 / 5).
 - **QA re-check, fix round 1 (2026-11-29-0917, HEAD 4b916308):** no code changed, so QA's first-run confirmation carries over
   (31 / 4 / 0 / 7, both rows end later with the same winner). The developer's reading matches the evidence in this file.
   Still S2 by the brief's rubric; the Producer decides whether to accept it as a measurement. Status left open.
+- **Producer, 2026-11-29-0917 ACCEPT: S3, a measurement; M6-SH4 is accepted with it open.** The reasons are BUG-1974's
+  (its last note). Here the beaten Whirlwind seat rebuilds a soldier building and holds on with a few units while the winner
+  stands at 100 / 100 population and does not raze it: the rule doing what was decided, and the winner not finishing. The tally
+  reads 31 / 4 / 0 / 7 (was 32 / 5 / 0 / 5). These two rows and BUG-1974's are the measure for the sim task "a winner finishes a
+  beaten side".
