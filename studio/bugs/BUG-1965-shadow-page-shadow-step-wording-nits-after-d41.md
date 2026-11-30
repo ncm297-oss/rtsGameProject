@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 (page wording; no data, no test is wrong) |
-| Status | open |
+| Status | fixed (D43, 2026-11-29; docs and tests only) |
 | Found | 2026-11-28-1607, task D41 (QA's notes, not filed by QA; filed by the Producer at the ACCEPT so they are not lost) |
 | System | docs (`docs/factions/shadow.md` "Abilities", "Schema gaps" G12, the AI section) |
-| Fixed by | |
+| Fixed by | D43 (data, 2026-11-29). Item 1: "Where" now says every other unit aims at the target point plus its old offset, and when the caster itself snaps the others still aim at the target point, not at where the caster landed. Item 2: the blocked spots list a closed pocket and the map's border cells. Item 3: the G12 row, the AI section and "Shadow-step as built" say the computer player skips a teleport ability (M8-5's guard in `AbilityManager`) until G12's rule exists. Item 4: the Summon Wraiths Effect cell reads "Spawn: 3 Wraiths beside the caster for 20 s, own units; needs Wraith-binding. No effect on buildings" and passes `AbilityContentTests.Compare` in every column on a copy that carries the ability (`Content/ShadowSummonPagePinTests.TheAbilitiesTable_PassesTheAbilityPin_OnTheCopy_EveryColumn`). Pinned by `Content/ShadowStepPagePinTests.TheRuleAsBuilt_NamesTheSnapsReach_G12sGuard_AndTheShotsThatMiss` and `Content/ShadowSummonPagePinTests.NoUndatedSentence_StillSaysABuiltRuleIsMissing` |
 
 ## Repro
 Read `docs/factions/shadow.md` "Shadow-step as built" against docs/03 "Implementation (M8-5)" and
