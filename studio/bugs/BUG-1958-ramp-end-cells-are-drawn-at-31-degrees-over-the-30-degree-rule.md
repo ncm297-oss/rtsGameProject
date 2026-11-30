@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 (the picture only: the rule checks a ramp's mean slope, and movement does not read the drawn slope) |
-| Status | open |
+| Status | fixed (M6-SH4 E, 2026-11-29: words only, docs/01 2026-11-29 (b) (3)) |
 | Found | 2026-11-28-1607, task M6-V34 (the developer's question 2; QA measured 30.96 degrees; filed by the Producer at the ACCEPT) |
 | System | terrain surface (`sim/Rts.Sim/ViewApi/TerrainHeight`, the ramp's drawn cells) and the ramp-length rule (`MapConstants.MaxRampSlope` 0.57735, `DataLoader.Maps`, `MapGenParams`) |
-| Fixed by | |
+| Fixed by | M6-SH4 E (sim, session 2026-11-29-0917): docs/02 "High ground" and its "Maps" table say a ramp's mean slope is 30 degrees or less and its first and last cells are drawn a little steeper (31 degrees). No terrain, loader or `TerrainHeight` change |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6V34Test.tscn` and read the (S) and (Z) lines: "steepest 30.96 deg"
