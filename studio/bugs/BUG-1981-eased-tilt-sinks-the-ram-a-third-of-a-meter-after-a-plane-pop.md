@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-28-2357, task M6-VH11 (QA) |
 | System | unit views (rigid model slope tilt, `UnitViews.EaseTilt`) |
-| Fixed by | |
+| Fixed by | M6-V35: `UnitViews.EaseTiltClear` lifts the eased drawing clear of its contact corners and overhang points while it lags; `QaM6VH11Test` (D) now draws with it |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6VH11Test.tscn`, rows (D): the drive sweep of `QaM6V34Test` (J)
@@ -41,3 +41,14 @@ or one whose tilt has caught up.
   glides and the Ram's nose or tail goes through the ramp for up to 0.18 s.
 - Ideas: ease the lift faster than the tilt (lift the eased plane clear of the contact corners each frame), or ease only
   the part of a change that the rule makes in one frame (a pop) and follow smooth changes at once.
+
+## Fix (M6-V35, developer)
+While the drawn tilt is still on its way to the rule's plane, its lift is raised (never lowered) so that no corner of the
+contact rectangle and no overhang point is under the ground as reached from the centre (`UnitViews.ClearLift`); only the
+lift changes, so the tilt's turn a frame is unchanged. `QaM6VH11Test` (D) now draws each frame with `EaseTiltClear` (what
+`Sync` draws). 60 fps x speed 1, every ramp of the seed-1 map:
+- Ram: the eased drawing at most **0.098 m deeper than the rule's own drawing** of the same frame (was 0.325); counted
+  whole, at most 0.212 m, at frames where the rule's own plane already sinks up to 0.238 m (BUG-1982's, off the (S) grid);
+  1 lagging frame over 0.20 m (the rule's drawing: 1), the longest run 0.017 s (was 344 frames, 0.183 s).
+- Catapult: at most 0.047 m deeper than the rule's drawing (was 0.122), 0.199 m whole, 0 frames over 0.20 m.
+- Frame-to-frame worst still 1.200 degrees (0 frames at 1.5 or more).
