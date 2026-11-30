@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (M6-V36) |
 | Found | 2026-11-29-0917, task M6-V35 (QA) |
 | System | art pipeline (`tools/art/build_building.py` `check_moving`) / unit models (`UnitModels.ReadParts`) |
-| Fixed by | |
+| Fixed by | M6-V36 (`tools/art/build_building.py` `check_moving`) |
 
 ## Repro
 `powershell -File tools/qa/qa-m6v35-kit-moving.ps1` (Blender 5.2; scratch manifests only):
@@ -32,3 +32,9 @@ and the wreck drawn from that empty body, is untested).
 - Nothing shipped is affected: the Catapult has one swing and one shot; the Ram has none.
 - Cure: in `check_moving`, refuse a second `swing`, a second `shot`, and an entry with no kit part left on the body; add
   the three rows to `test-unit-kit-errors.ps1`.
+
+## Fix (M6-V36)
+- `check_moving` refuses a second `swing`, a second `shot`, a second `hang` (M6-V36's third motion) and an entry whose every kit
+  part belongs to a moving part, each with a named `FAIL` line; rows `twoswings`, `twoshots`, `twohangs`, `nobodyleft` in
+  `tools/art/test-unit-kit-errors.ps1` (with the hang's own rows). `tools/qa/qa-m6v35-kit-moving.ps1` stays green (its
+  `twoswings` / `twoshots` rows print the new FAIL lines; `allmoving` is refused, no crash).

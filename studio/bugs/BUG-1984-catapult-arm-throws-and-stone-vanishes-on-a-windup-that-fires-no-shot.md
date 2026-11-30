@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed (M6-V36) |
 | Found | 2026-11-29-0917, task M6-V35 (QA) |
 | System | unit views (the machines' swing, `UnitViews.SwingShare` / `PoseSwing` / `NoteGivenUp`) |
-| Fixed by | |
+| Fixed by | M6-V36 (`UnitViews.NoteSwing` / `NoShotShare`; view only) |
 
 ## Repro
 1. `powershell -File tools/qa/scene-loop.ps1 -Filter QaM6V35Test` (or
@@ -41,3 +41,18 @@ winched back over about 4 s.
   stone). No sim or save change needed. The Sapper's throw gesture may share the family (not checked).
 - Not a criterion failure as written (criterion 5's second half and criterion 6's list hold); the row prints
   `QA M6-V35 TEST KNOWN BUG-1984 (open)` and fails only with `-- --strict`.
+
+## Fix (M6-V36)
+- On a ranged machine's release tick (its windup just ran out, a windup's worth of its cooldown gone) the view looks for the
+  shot that unit fired that tick (a live projectile whose attacker is the unit, still at its launch point), from
+  `SimRunner.Ticked` so a fast frame misses none. With none the swing is noted `NoShot` (per slot, with the unit's generation):
+  the stone stays in the bucket and the arm eases back from the beam over 0.4 s (`UnitViews.NoShotReturnSeconds`, 8 ticks),
+  then rests for the rest of the cooldown. A windup that fires is drawn as before.
+- `QaM6V35Test` rows (N), restated to the M6-V36 brief's criterion 1 and made plain checks: stone hidden on 0 frames, arm back
+  at rest 7 ticks after the release, at most 3.55 degrees between two frames at 60 fps and speed 1.
+- `NoShotArmTest`: both cases at speeds 1 / 2 / 4, 30 / 60 / 144 fps and 0.3 s frames (stone never hidden, at rest within 7
+  ticks), the attacker matched (two Catapults releasing on one tick, one firing), 20 swordsmen rushing three Catapults and that
+  recording played back (0 of 723 machine ticks differ), a pause.
+- The Sapper's throw had the same fault where it plants again inside such a cooldown (the clip's follow-through with nothing
+  thrown): the same note holds its one-shot clip in the ready pose (`OneShotClipTime(..., shotGone)`); `NoShotArmTest` (T).
+- Known, BUG-1983's family: a match loaded inside a no-shot cooldown draws it as a throw (`NoShotArmTest` (L)).

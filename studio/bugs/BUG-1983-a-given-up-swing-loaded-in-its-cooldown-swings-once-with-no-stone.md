@@ -29,3 +29,12 @@ the cooldown, with no stone thrown.
   BUG-1984 is the same family live (a windup that ends with no shot).
 - Exact fix: one remembered bit in the sim (the swing released), with a save-format step taken for other reasons. docs/04
   "Unit models" (M6-V35) Question 2.
+
+## M6-V36 (the same family)
+- A windup that ends with no shot (BUG-1984's cure is a note the view takes live, from the shots of the release tick) loaded
+  inside its cooldown is drawn as a throw: `NoShotArmTest` (L), saved 3 ticks after the release: the loaded view's arm at
+  -56.70 deg with the stone out against the live -33.82 with the stone in; 20 ticks after: -48.09 / out against the live 0.00 /
+  in. Prints `NO SHOT ARM TEST KNOWN BUG-1983 (open)`, fails only with `-- --strict`. In a recording it is drawn as live.
+- The Ram's log (M6-V36 `hang`) shares the arm's timing and its given-up note, so a Ram swing given up before its hit and
+  loaded inside its cooldown swings the log once. Not a separate row.
+- The exact fix stays one remembered bit in the sim, now "the swing released a shot" (it covers both).
