@@ -84,12 +84,13 @@ public class TeblorRosterPinTests
     [Fact]
     public void TheTeblorIds_AreAppended_AfterEveryShippedId()
     {
-        Assert.Equal(new[] { "malazan", "whirlwind", "teblor" }, ContentFactions.Keys);
+        // D44: the Shadow is appended after the Teblor (rule 58): the first three keys and the Teblor's numbers stand.
+        Assert.Equal(new[] { "malazan", "whirlwind", "teblor" }, ContentFactions.Keys.Take(3));
         Assert.Equal(9, Data.FindTech("teblor_blood_oil_anointing"));
         Assert.Equal(3, Data.FindAbility("blood_oil_frenzy"));
-        Assert.Equal(10, Data.Techs.Length);
-        Assert.Equal(4, Data.Abilities.Length);
         int f = Data.FindFaction(Faction);
+        Assert.Equal(10, Data.Techs.Count(t => t.Faction <= f));
+        Assert.Equal(4, Data.Abilities.Count(a => a.Faction <= f));
         string[] units = Data.Units.Where(u => u.Faction == f).Select(u => u.Key).ToArray();
         Assert.Equal(units.OrderBy(k => k, StringComparer.Ordinal), units);
         Assert.Equal(Enumerable.Range(14, 7), units.Select(Data.FindUnit));

@@ -548,6 +548,32 @@ public class AbilityContentTests
             $"no sandstorm problem reading as a {role}:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// D44 (shadow.md D43 Q2): a spawn effect's lifetime reads as a duration and its count as a plain number, so Summon Wraiths'
+    /// shipped description passes as written, and a wrong count, a wrong lifetime, or the lifetime given as another role, fails
+    /// naming the number. Before D44 the description failed as written ("'3' has no unit word", "'20 seconds' reads as a duration").
+    /// </summary>
+    [Theory]
+    [InlineData("Summons 3 Wraiths", "Summons 3 Wraiths", null, null)]
+    [InlineData("for 20 seconds", "for 20 seconds", null, null)]
+    [InlineData("Summons 3 Wraiths", "Summons 2 Wraiths", "'2'", "no unit word")]
+    [InlineData("Summons 3 Wraiths", "Summons 20 Wraiths", null, null)]                                 // the lifetime's number, unworded: one of its numbers
+    [InlineData("for 20 seconds", "for 25 seconds", "'25 seconds'", "reads as a duration")]
+    [InlineData("for 20 seconds", "for 3 seconds", "'3 seconds'", "reads as a duration")]               // the count, as a duration
+    [InlineData("for 20 seconds", "for 50 seconds", "'50 seconds'", "reads as a duration")]             // the cooldown, as a duration
+    [InlineData("for 20 seconds", "for 20 m", "'20 m'", "reads as a distance")]                         // the lifetime, as a distance
+    public void ASpawnsCountAndLifetime_AreReadInTheirRoles(string text, string mutant, string? number, string? role)
+    {
+        Assert.True(Data.FindAbility("summon_wraiths") >= 0, "the shipped data has no summon_wraiths");
+        (ImmutableArray<AbilityDef> abilities, ImmutableArray<StatusDef> statuses) = WithDescription("summon_wraiths", text, mutant);
+
+        List<string> problems = DescriptionProblems(Data, abilities.Where(a => a.Key == "summon_wraiths"), statuses);
+
+        if (number == null) Assert.True(problems.Count == 0, string.Join("\n", problems));
+        else Assert.True(problems.Any(p => p.StartsWith("summon_wraiths description: " + number, StringComparison.Ordinal) && p.Contains(role!, StringComparison.Ordinal)),
+            $"no summon_wraiths problem naming {number} ({role}):\n" + string.Join("\n", problems));
+    }
+
     /// <summary>A number with no unit or damage word is still checked as before: one of the entry's data numbers, any role.</summary>
     [Theory]
     [InlineData("Calls up a sandstorm", "Calls up 6 sandstorms", true)]
@@ -677,6 +703,13 @@ public class AbilityContentTests
                     AddStatusNumbers(roles, statuses, e.Status, e.Magnitude, e.DurationTicks, Role.Duration, aftermath);
                 if (e.Kind == AbilityEffectKind.CreateZone && !e.ZoneStatuses.IsDefault)
                     foreach (ZoneStatus z in e.ZoneStatuses) AddStatusNumbers(roles, statuses, z.Status, z.Magnitude, z.DurationTicks, Role.Lingering, aftermath);
+                // D44 (shadow.md D43 Q2): a spawn's lifetime is how long its units last, read as a duration ("They fight for 20
+                // seconds"); its count is a plain number ("Summons 3 Wraiths"), in a role of its own so no unit word claims it.
+                if (e.Kind == AbilityEffectKind.Spawn)
+                {
+                    roles[Role.Duration].Add(Seconds(e.LifetimeTicks));
+                    roles[Role.Count].Add(e.Count);
+                }
             }
             RoleProblems(a.Key, a.Description, roles, aftermath, problems);
             foreach ((string word, double fraction) in new[] { ("half", 0.5), ("a quarter", 0.25) })
@@ -703,12 +736,13 @@ public class AbilityContentTests
     }
 
     /// <summary>
-    /// The data field a description number's words name (BUG-0410). The last three (BUG-1330) are a status row's own numbers,
+    /// The data field a description number's words name (BUG-0410). The three before <see cref="Count"/> (BUG-1330) are a status row's own numbers,
     /// each read only from its own phrase and each required to be stated: <see cref="DamageBonus"/> "N% more damage",
     /// <see cref="AftermathPercent"/> "Slowed N%" (the <c>onEnd</c> status's name) and <see cref="AftermathDuration"/> the
     /// "for N seconds" right after it.
+    /// <see cref="Count"/> (D44) is a spawn effect's count: a number with no unit word, never a role a word gives.
     /// </summary>
-    public enum Role { Duration, Lingering, Cooldown, Cast, Distance, Percent, Damage, DamageRate, DamageBonus, AftermathPercent, AftermathDuration }
+    public enum Role { Duration, Lingering, Cooldown, Cast, Distance, Percent, Damage, DamageRate, DamageBonus, AftermathPercent, AftermathDuration, Count }
 
     /// <summary>The roles whose every data number the description must state (BUG-1330: a row number the text never states is a problem).</summary>
     private static readonly Role[] MustState = { Role.DamageBonus, Role.AftermathPercent, Role.AftermathDuration };
@@ -727,6 +761,7 @@ public class AbilityContentTests
         Role.DamageBonus => "percentage (damage bonus x 100: 'N% more damage')",
         Role.AftermathPercent => "percentage (the aftermath's magnitude x 100: '<onEnd status> N%')",
         Role.AftermathDuration => "duration (the aftermath's: '<onEnd status> N% for N seconds')",
+        Role.Count => "count (a spawn's units)",
         _ => "damage per second",
     };
 

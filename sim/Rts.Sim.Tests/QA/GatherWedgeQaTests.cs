@@ -114,6 +114,14 @@ public class GatherWedgeQaTests
     // at 9:00, the second Hut at 12 pop); each step's trigger is in GameData.ContentHash. The golden's one seat is a Malazan
     // human seat, so its k lines are byte for byte as before (header data-hash and checksum only; checksum C304BF4537406081 ->
     // 920B8B7E626F7CD4).
+    // D44 (data track, the session's one hash move; rule 51, BUG-0750's rule): regenerated once more, 4A5DDEA4C39B9623 ->
+    // 10627DEC81E3A374, because the Shadow roster ships as a fourth faction: game/data/factions/shadow/ (its faction block with
+    // forestStealth, eight units with the Archer's stillStealth and fromStealthBonus, the Hound's nearbyOwn passive and
+    // maxAlive, the summoned Wraith, ten buildings, Wraith-binding, Shadow-step and Summon Wraiths, its ai.json) and "shadow"
+    // appended to common/factions.json's order; every new key is in GameData.ContentHash, and the Shadow's ids come after every
+    // earlier id (M7-3b), so no shipped id moves. The golden's one seat is a Malazan human seat and the match spawns no Shadow
+    // unit, so its k lines are byte for byte as before (header data-hash and checksum only; checksum 920B8B7E626F7CD4 ->
+    // 8ACCD0ADE91C9553).
 
     /// <summary>
     /// Ticks the replay must still match its recorded checkpoints: all of them (M4-H1, BUG-0211; before the re-recording

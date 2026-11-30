@@ -61,7 +61,7 @@ public class DR35ProsePinQaTests
     }
 
     /// <summary>The word each page's far-expansion bullet uses for its town hall (D-R37: typed, failing naming a faction it lacks).</summary>
-    private static readonly Dictionary<string, string> HallWord = new() { ["malazan"] = "keep", ["whirlwind"] = "camp", ["teblor"] = "hall" };
+    private static readonly Dictionary<string, string> HallWord = new() { ["malazan"] = "keep", ["whirlwind"] = "camp", ["teblor"] = "hall", ["shadow"] = "hall" };
 
     /// <summary>BUG-1181: both pages say the reach holds for every mine, a start's included.</summary>
     [Theory]

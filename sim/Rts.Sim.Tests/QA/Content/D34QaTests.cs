@@ -34,7 +34,7 @@ public class D34QaTests
         // Hard's in buildOrders), so D34's state is the D34 fixture on the shipped files with the draw block out (was
         // DrawScenes.Off), and the shipped opening is the D34 fixture with buildOrder and buildOrders the only fields changed:
         // D34's text still ships.
-        Assert.Equal(D34Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
+        Assert.Equal(D34Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
         JsonObject shipped = TeblorOpeningVariantsReportTests.Shipped(), d34 = TeblorOpeningFixtureTests.D34Fixture();
         Assert.False(JsonNode.DeepEquals(shipped, d34), "the shipped Teblor opening is still the D34 fixture");
         JsonObject asD34 = JsonNode.Parse(shipped.ToJsonString())!.AsObject();
@@ -46,7 +46,7 @@ public class D34QaTests
         foreach (string field in new[] { "id", "displayName", "buildOrder", "compositions", "attack" })
             Assert.True(JsonNode.DeepEquals(q2[field], d34[field]), $"{field}: the D34 fixture is not QA's Q2");
         Assert.False(JsonNode.DeepEquals(q2["buildOrder"], shipped["buildOrder"]), "the shipped buildOrder is still QA's Q2");
-        Assert.Equal(D33QaTests.D33Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()).ContentHash());
+        Assert.Equal(D33QaTests.D33Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()).ContentHash());
     }
 
     [Fact]
@@ -55,9 +55,9 @@ public class D34QaTests
         // D34 fix round 1: reads D33's opening from its fixture (was the shipped file, which is D34's now).
         JsonObject o = TeblorOpeningFixtureTests.D33Fixture();
         // M6-S13 (sim track, the hash move): on the shipped files with the draw block out (D33's data had none).
-        Assert.Equal(D33QaTests.D33Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(o).ContentHash());
+        Assert.Equal(D33QaTests.D33Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(o).ContentHash());
         o["description"] = ProposedDescription;
-        Assert.NotEqual(D33QaTests.D33Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(o).ContentHash());
+        Assert.NotEqual(D33QaTests.D33Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(o).ContentHash());
     }
 
     [Fact]

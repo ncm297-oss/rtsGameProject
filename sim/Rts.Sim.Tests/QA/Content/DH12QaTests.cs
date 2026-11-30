@@ -79,7 +79,7 @@ public class DH12QaTests
     /// BUG-1990 (QA focus 3): the Easy build order's "Why" cells quote Normal's times for the Carver and the Shamans'
     /// Circle; the shipped Normal list (<c>buildOrder</c>) has them at other times since D42. Read from the loaded file.
     /// </summary>
-    [Theory(Skip = "BUG-1990 (open, S3): teblor.md's Easy table still quotes Normal's pre-D42 Carver (10:00) and Circle (9:00) times")]
+    [Theory]
     [InlineData("teblor_bloodwood_carver")]
     [InlineData("teblor_shamans_circle")]
     public void TheEasyTablesQuoteOfNormalsTime_IsTheShippedNormalTime(string building)

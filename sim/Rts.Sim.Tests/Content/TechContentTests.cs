@@ -29,6 +29,8 @@ public class TechContentTests
             new[] { ("hp", 20.0, "whirlwind_zealot"), ("abilityCooldown", -15.0, "whirlwind_priest") }),
         ["teblor"] = ("teblor_blood_oil_anointing", "Blood-oil Anointing", 200, 150, 45, new[] { "age_ii" },
             new[] { ("armor", 2.0, "teblor_warrior"), ("armor", 2.0, "teblor_destrier_rider") }),
+        // D44: no stat effect; the grant is Summon Wraiths' requires (G7), read by Grants.
+        ["shadow"] = ("shadow_wraith_binding", "Wraith-binding", 200, 150, 45, new[] { "age_ii" }, Array.Empty<(string, double, string)>()),
     };
 
     /// <summary>
@@ -114,15 +116,18 @@ public class TechContentTests
     /// The one thing an effect changes, by its player-facing name: its unit, or (D30) for a <c>statusDuration</c> its status
     /// (the pages and descriptions name the status, "Blood-oil Frenzy duration +4 s").
     /// </summary>
-    private static string UnitName(TechEffect e)
+    private static string UnitName(TechEffect e) => UnitName(Data, e);
+
+    /// <summary><see cref="UnitName(TechEffect)"/> on <paramref name="data"/> (D44: the grant rows run on a mutated copy).</summary>
+    private static string UnitName(GameData data, TechEffect e)
     {
         if (e.Stat == TechStat.StatusDuration)
         {
             Assert.Single(e.Statuses);
-            return Data.Statuses[e.Statuses[0]].DisplayName;
+            return data.Statuses[e.Statuses[0]].DisplayName;
         }
         Assert.Single(e.Units);
-        return Data.Units[e.Units[0]].DisplayName;
+        return data.Units[e.Units[0]].DisplayName;
     }
 
     /// <summary>The keys an effect targets: its units', or a <c>statusDuration</c>'s statuses'.</summary>
@@ -213,7 +218,137 @@ public class TechContentTests
                 Assert.True(line.Contains(unit, StringComparison.Ordinal) || (ability.Length > 0 && line.Contains(ability, StringComparison.Ordinal)),
                     $"{where} effect {i} unit: page '{line}' vs data '{unit}'{(ability.Length > 0 ? $" or '{ability}'" : "")}");
             }
+            // D44: an ability the tech unlocks (its requires names the tech) is a grant the line states, both ways.
+            List<string> grants = GrantLineProblems(Data, t, line);
+            Assert.True(grants.Count == 0, $"{where}:\n" + string.Join("\n", grants));
         }
+    }
+
+    /// <summary>
+    /// D44 (docs/01 2026-11-29 (c) (4), shadow.md D43 Q1): what a tech grants beside its stat effects. Each ability whose
+    /// <c>requires</c> names the tech, with the unit whose <c>abilities</c> list carries it (one pair per carrier), in ability
+    /// order. A tech granting an ability carries no stat effect for it (Wraith-binding's <c>effects</c> is empty), so the pages'
+    /// "&lt;unit&gt; gains &lt;ability&gt;" is read from here.
+    /// </summary>
+    internal static (UnitDef Unit, AbilityDef Ability)[] Grants(GameData data, TechDef t) =>
+        data.Abilities.Where(a => a.Requires.Contains(t.Key))
+            .SelectMany(a => data.Units.Where(u => u.Abilities.Contains(a.Id)).Select(u => (u, a)))
+            .ToArray();
+
+    /// <summary>The Techs table's and the upgrade line's words for one grant: "K'risnan Sorcerer gains Summon Wraiths".</summary>
+    internal static string GrantPhrase(UnitDef unit, AbilityDef ability) => $"{unit.DisplayName} gains {ability.DisplayName}";
+
+    /// <summary>
+    /// The Techs table's Effects cell as the data gives it (D44): each stat effect's phrase, then each grant's
+    /// (<see cref="GrantPhrase"/>), joined by "; ". Equality with the page's cell holds both ways.
+    /// </summary>
+    internal static string EffectsCell(GameData data, string faction, TechDef t)
+    {
+        IEnumerable<string> effects = t.Effects.Select(e => UnitName(data, e) + " " + PagePhrase(faction, e, UnitName(data, e), out _));
+        return string.Join("; ", effects.Concat(Grants(data, t).Select(g => GrantPhrase(g.Unit, g.Ability))));
+    }
+
+    /// <summary>"gain Summon Wraiths" / "gains Summon Wraiths": a grant the line states, by any ability's name.</summary>
+    private static Regex GainsAbility(AbilityDef a) => new($@"\bgains? {Regex.Escape(a.DisplayName)}\b", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// D44: the faction upgrade line (<paramref name="line"/>, bold removed) against <paramref name="t"/>'s grants, both ways.
+    /// Every grant is stated as "&lt;unit&gt; gains &lt;ability&gt;" (or the plural "&lt;unit&gt;s gain &lt;ability&gt;", as
+    /// "K'risnan Sorcerers gain Summon Wraiths"); every "gain(s) &lt;ability&gt;" the line states, for any loaded ability, is a
+    /// grant of this tech, after its carrier's name. An ability that names the tech but no unit carries is a problem too.
+    /// </summary>
+    internal static List<string> GrantLineProblems(GameData data, TechDef t, string line)
+    {
+        var problems = new List<string>();
+        (UnitDef Unit, AbilityDef Ability)[] grants = Grants(data, t);
+        foreach (AbilityDef a in data.Abilities.Where(a => a.Requires.Contains(t.Key) && !grants.Any(g => g.Ability.Id == a.Id)))
+            problems.Add($"grant {a.Key}: its requires names {t.Key}, but no unit's abilities list carries it");
+        foreach ((UnitDef u, AbilityDef a) in grants)
+            if (!line.Contains(GrantPhrase(u, a), StringComparison.Ordinal) && !line.Contains($"{u.DisplayName}s gain {a.DisplayName}", StringComparison.Ordinal))
+                problems.Add($"grant: page '{line}' does not say '{GrantPhrase(u, a)}' (data: {a.Key} requires {t.Key}, carried by {u.Key})");
+        foreach (AbilityDef a in data.Abilities)
+            foreach (Match m in GainsAbility(a).Matches(line))
+            {
+                (UnitDef Unit, AbilityDef Ability)[] mine = grants.Where(g => g.Ability.Id == a.Id).ToArray();
+                if (mine.Length == 0)
+                {
+                    problems.Add($"grant: page says '{m.Value}', but {a.Key}'s requires {(a.Requires.IsDefaultOrEmpty ? "is none" : "is " + string.Join(", ", a.Requires))}, not {t.Key}");
+                    continue;
+                }
+                string before = line[..m.Index];
+                bool plural = m.Value.StartsWith("gain ", StringComparison.Ordinal);
+                if (!mine.Any(g => before.EndsWith(g.Unit.DisplayName + (plural ? "s " : " "), StringComparison.Ordinal)))
+                    problems.Add($"grant: page '{m.Value}' does not follow its carrier's name ({string.Join(" / ", mine.Select(g => g.Unit.DisplayName))}): '{line}'");
+            }
+        return problems;
+    }
+
+    // ---- D44: a tech's grants (an ability whose requires names it), read both ways ----
+
+    private static string ShadowLine() => FactionPage.Paragraph("shadow", "Faction upgrade: Wraith-binding");
+
+    private static TechDef WraithBinding(GameData data) => data.Techs[data.FindTech("shadow_wraith_binding")];
+
+    /// <summary>The shipped Wraith-binding grants exactly Summon Wraiths to the K'risnan Sorcerer, and its cell and line say so.</summary>
+    [Fact]
+    public void Grants_WraithBinding_GrantsSummonWraithsToTheKrisnanSorcerer_AndThePageSaysSo()
+    {
+        TechDef t = WraithBinding(Data);
+        Assert.Empty(t.Effects);
+        Assert.Equal(new[] { ("shadow_krisnan_sorcerer", "summon_wraiths") }, Grants(Data, t).Select(g => (g.Unit.Key, g.Ability.Key)).ToArray());
+        string cell = FactionPage.Table("shadow", "Techs").Single(r => r[0] == t.Key)[6];
+        Assert.Equal(cell, EffectsCell(Data, "shadow", t));
+        Assert.Empty(GrantLineProblems(Data, t, ShadowLine()));
+        // The other factions' upgrades grant nothing: their cells are their stat effects alone.
+        foreach (TechDef other in Data.Techs.Where(x => x.Faction >= 0 && x.Key != t.Key)) Assert.Empty(Grants(Data, other));
+    }
+
+    /// <summary>
+    /// The upgrade line read both ways: a grant said of the wrong unit, a grant of the wrong ability, no grant sentence, and a
+    /// grant the tech does not give are each named.
+    /// </summary>
+    [Theory]
+    [InlineData("K'risnan Sorcerers gain Summon Wraiths", "Edur Warriors gain Summon Wraiths", "does not follow its carrier's name")]
+    [InlineData("K'risnan Sorcerers gain Summon Wraiths", "K'risnan Sorcerers gain Shadow-step", "but shadow_step's requires is none")]
+    [InlineData("K'risnan Sorcerers gain Summon Wraiths", "K'risnan Sorcerers gain Shadow-step", "does not say 'K'risnan Sorcerer gains Summon Wraiths'")]
+    [InlineData("K'risnan Sorcerers gain Summon Wraiths", "K'risnan Sorcerers grow stronger", "does not say 'K'risnan Sorcerer gains Summon Wraiths'")]
+    [InlineData("K'risnan Sorcerers gain Summon Wraiths", "K'risnan Sorcerers gain Summon Wraiths and Edur Warriors gain Sandstorm", "but sandstorm's requires is none")]
+    public void Grants_AnEditedUpgradeLine_IsNamed(string find, string replace, string want)
+    {
+        TechDef t = WraithBinding(Data);
+        string line = ShadowLine();
+        Assert.Contains(find, line, StringComparison.Ordinal);
+        List<string> problems = GrantLineProblems(Data, t, line.Replace(find, replace, StringComparison.Ordinal));
+        Assert.True(problems.Any(p => p.Contains(want, StringComparison.Ordinal)), $"expected '{want}', got:\n" + string.Join("\n", problems));
+    }
+
+    /// <summary>The Techs table's Effects cell read both ways: the wrong unit, the wrong ability, no grant, or an extra grant differs from the data's cell.</summary>
+    [Theory]
+    [InlineData("Edur Warrior gains Summon Wraiths")]
+    [InlineData("K'risnan Sorcerer gains Shadow-step")]
+    [InlineData("—")]
+    [InlineData("")]
+    [InlineData("K'risnan Sorcerer gains Summon Wraiths; K'risnan Sorcerer gains Shadow-step")]
+    public void Grants_AnEditedEffectsCell_DiffersFromTheData(string cell) =>
+        Assert.NotEqual(cell, EffectsCell(Data, "shadow", WraithBinding(Data)));
+
+    /// <summary>
+    /// The data side: with Summon Wraiths' requires taken out the line's grant is a grant the tech does not give, and the cell
+    /// the data gives is empty; with the K'risnan Sorcerer no longer listing it, no unit carries the grant.
+    /// </summary>
+    [Fact]
+    public void Grants_ACopyWithoutTheRequiresOrTheCarrier_IsNamed()
+    {
+        GameData free = AiScenes.DataWith(dir => dir.EditJson("factions/shadow/abilities.json", root =>
+            root["abilities"]!.AsArray().Single(a => (string)a!["id"]! == "summon_wraiths")!.AsObject().Remove("requires")));
+        TechDef t = WraithBinding(free);
+        Assert.Empty(Grants(free, t));
+        Assert.Equal("", EffectsCell(free, "shadow", t));
+        Assert.Contains(GrantLineProblems(free, t, ShadowLine()), p => p.Contains("but summon_wraiths's requires is none", StringComparison.Ordinal));
+
+        GameData uncarried = AiScenes.DataWith(dir => dir.SetUnitField("shadow", "shadow_krisnan_sorcerer", "abilities", "[\"shadow_step\"]"));
+        t = WraithBinding(uncarried);
+        Assert.Contains(GrantLineProblems(uncarried, t, ShadowLine()), p => p.Contains("no unit's abilities list carries it", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -241,7 +376,7 @@ public class TechContentTests
                 Pin(where, "cost", Inv($"{g} / {w}"), Inv($"{t.CostGold} / {t.CostWood}"));
                 Pin(where, "time", c[4] + " s", Seconds(t.ResearchTicks));
                 Pin(where, "requires", c[5], RequiresText.Cell(Data, t.Requires));
-                Pin(where, "effects", c[6], string.Join("; ", t.Effects.Select(e => UnitName(e) + " " + PagePhrase(faction, e, UnitName(e), out _))));
+                Pin(where, "effects", c[6], EffectsCell(Data, faction, t));
             }
         }
     }

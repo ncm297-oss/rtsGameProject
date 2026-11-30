@@ -264,9 +264,13 @@ public class ShadowStepPagePinTests
 
     // ---------- criterion 2: the G5 row and no "refused" left ----------
 
-    /// <summary>"**Built (M8-n, yyyy-mm-dd):** the field|trigger is on `main` (docs/03 "Implementation (M8-n)"), on test data only;": a built gap's shape.</summary>
+    /// <summary>
+    /// "**Built (M8-n, yyyy-mm-dd):** the field|trigger is on `main` (docs/03 "Implementation (M8-n)"); shipped by D44
+    /// (yyyy-mm-dd) in the Shadow's files.": a built gap's shape since D44 (before: "..., on test data only; no shipped unit
+    /// carries it.").
+    /// </summary>
     private static readonly Regex BuiltCell = new(
-        @"^\*\*Built \(M8-(?<m>\d+), \d{4}-\d{2}-\d{2}\):\*\* the (?:field|trigger|effect) is on `main` \(docs/03 ""Implementation \(M8-\k<m>\)""\), on test data only; no shipped (?:unit|ability) carries it\. Before M8-\k<m>[ ,]",
+        @"^\*\*Built \(M8-(?<m>\d+), \d{4}-\d{2}-\d{2}\):\*\* the (?:field|trigger|effect) is on `main` \(docs/03 ""Implementation \(M8-\k<m>\)""\); shipped by D44 \(\d{4}-\d{2}-\d{2}\) in the Shadow's files\. Before M8-\k<m>[ ,]",
         Opts);
 
     /// <summary>
@@ -288,7 +292,7 @@ public class ShadowStepPagePinTests
             string[]? g = gaps.FirstOrDefault(r => r[0] == gap);
             if (g == null) { problems.Add($"no {gap} row"); continue; }
             Match m = BuiltCell.Match(g[2]);
-            if (!m.Success) problems.Add($"{gap} 'Why no field holds it' does not read '**Built (M8-n, date):** the field is on `main` (docs/03 \"Implementation (M8-n)\"), on test data only; no shipped ... carries it. Before M8-n ...': '{g[2]}'");
+            if (!m.Success) problems.Add($"{gap} 'Why no field holds it' does not read '**Built (M8-n, date):** the field is on `main` (docs/03 \"Implementation (M8-n)\"); shipped by D44 (date) in the Shadow's files. Before M8-n ...': '{g[2]}'");
             else if (gap == "G5" && m.Groups["m"].Value != "5") problems.Add($"G5 is built by M8-{m.Groups["m"].Value}, expected M8-5");
         }
         string[] g5 = gaps.Single(r => r[0] == "G5");
@@ -301,6 +305,7 @@ public class ShadowStepPagePinTests
             problems.Add($"the Shadow-step mechanic row's 'Today' does not name `teleport` and end '(M8-5; gap G5, built)': '{mechanic[2]}'");
         string header = string.Join(" ", lines[(h + 1)..(h + 4)]);
         if (!header.Contains("G5 re-read 2026-11-28 by D41: built by M8-5", StringComparison.Ordinal)) problems.Add("the section's header does not list 'G5 re-read 2026-11-28 by D41: built by M8-5'");
+        if (!header.Contains("G1-G8 shipped 2026-11-30 by D44", StringComparison.Ordinal)) problems.Add("the section's header does not list 'G1-G8 shipped 2026-11-30 by D44'");
         Assert.True(problems.Count == 0, "shadow.md Schema gaps:\n" + string.Join("\n", problems));
     }
 

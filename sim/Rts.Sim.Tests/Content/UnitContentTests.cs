@@ -68,6 +68,17 @@ public class UnitContentTests
             (UnitSlot.Siege, "teblor_breaker", "Breaker", 380, 3, "giant", 40, "siege", 3.0, Melee, 0.0, 3.0, 14, 180, 120, 3, 45, "teblor_breakers_hall"),
             (UnitSlot.Unique, "teblor_war_dog", "War-dog", 70, 0, "mounted", 7, "melee", 1.0, Melee, 0.0, 6.4, 16, 120, 0, 1, 24, "teblor_stables"),
         },
+        // D44: shadow.md "Units" (the seven template slots; the Wraith, a summoned row, is pinned by ShadowSummonPagePinTests).
+        ["shadow"] = new[]
+        {
+            (UnitSlot.Worker, "shadow_thrall", "Thrall", 40, 0, "light", 4, "melee", 1.5, Melee, 0.0, 4.0, 14, 50, 0, 1, 12, "shadow_longhall"),
+            (UnitSlot.Line, "shadow_edur_warrior", "Edur Warrior", 115, 2, "heavy", 11, "melee", 1.5, Melee, 0.0, 3.4, 14, 60, 20, 1, 18, "shadow_warrior_lodge"),
+            (UnitSlot.Ranged, "shadow_archer", "Shadow Archer", 50, 0, "light", 9, "pierce", 2.0, 15, 0.0, 3.4, 18, 45, 50, 1, 22, "shadow_archers_shade"),
+            (UnitSlot.Shock, "shadow_aptorian_stalker", "Aptorian Stalker", 140, 1, "mounted", 12, "melee", 1.6, Melee, 0.0, 6.4, 20, 95, 30, 2, 26, "shadow_kennels"),
+            (UnitSlot.Caster, "shadow_krisnan_sorcerer", "K'risnan Sorcerer", 60, 0, "light", 9, "magic", 2.2, 12, 0.0, 3.2, 16, 100, 60, 2, 30, "shadow_sanctum"),
+            (UnitSlot.Siege, "shadow_edur_ram", "Edur Ram", 220, 6, "heavy", 55, "siege", 3.0, Melee, 0.0, 2.6, 10, 150, 120, 3, 36, "shadow_ram_shed"),
+            (UnitSlot.Unique, "shadow_hound", "Hound of Shadow", 220, 2, "mounted", 16, "melee", 1.4, Melee, 0.0, 6.8, 18, 150, 50, 3, 32, "shadow_kennels"),
+        },
     };
 
     // docs/factions/<id>.md "Units" Targets column (D5; docs/02 "Combat: Stats" attack.targets): every unit "all" but
@@ -96,6 +107,15 @@ public class UnitContentTests
         ["teblor_shaman"] = "all",
         ["teblor_breaker"] = "all",
         ["teblor_war_dog"] = "all",
+        // D44: shadow.md "all" but the Edur Ram ("attacks buildings only"); the Wraith's "Summoned unit" row "all".
+        ["shadow_thrall"] = "all",
+        ["shadow_edur_warrior"] = "all",
+        ["shadow_archer"] = "all",
+        ["shadow_aptorian_stalker"] = "all",
+        ["shadow_krisnan_sorcerer"] = "all",
+        ["shadow_edur_ram"] = "buildings",
+        ["shadow_hound"] = "all",
+        ["shadow_wraith"] = "all",
     };
 
     // Producer decision M1-2: the pages don't give these, so they are pinned as shipped. Radius by class
@@ -125,6 +145,17 @@ public class UnitContentTests
         ["teblor_shaman"] = (0.75, 0.4),
         ["teblor_breaker"] = (0.75, 0.3),
         ["teblor_war_dog"] = (0.4, 0.3),
+        // D44: the data track's choice (shadow.md "Owner review (D44, shipped)"): radius by class as the Malazan and Whirlwind
+        // (foot 0.4, mounted 0.7, ram 0.9); windups by attack kind (melee 0.3, the Archer's bow and the magic 0.4); the
+        // Wraith's docs/03 gives (0.4, 0.3).
+        ["shadow_thrall"] = (0.4, 0.3),
+        ["shadow_edur_warrior"] = (0.4, 0.3),
+        ["shadow_archer"] = (0.4, 0.4),
+        ["shadow_aptorian_stalker"] = (0.7, 0.3),
+        ["shadow_krisnan_sorcerer"] = (0.4, 0.4),
+        ["shadow_edur_ram"] = (0.9, 0.3),
+        ["shadow_hound"] = (0.7, 0.3),
+        ["shadow_wraith"] = (0.4, 0.3),
     };
 
     /// <summary>The shipped data, or a <see cref="ContentScope"/>'s copy (D43, as D30 made it for the building and tech pins).</summary>
@@ -186,7 +217,9 @@ public class UnitContentTests
     {
         foreach (string faction in Factions)
         {
-            Assert.Equal(RosterOf(faction).Select(r => r.Id), FileList(faction).Select(n => (string)n!["id"]!));
+            // D44: the file's template rows (a summoned row, the Wraith, is no roster row: ShadowSummonPagePinTests pins it).
+            Assert.Equal(RosterOf(faction).Select(r => r.Id),
+                FileList(faction).Where(n => (string?)n!["slot"] != DataLimits.SummonedSlotId).Select(n => (string)n!["id"]!));
             foreach (var r in RosterOf(faction))
             {
                 UnitDef u = Unit(r.Id);
@@ -458,6 +491,7 @@ public class UnitContentTests
         ["malazan_cadre_mage"] = 10,
         ["whirlwind_priest"] = 10,
         ["teblor_shaman"] = 10,
+        ["shadow_krisnan_sorcerer"] = 10,
     };
 
     /// <summary>"detector 10 m" / "detector (14 m)" in a unit note; the radius is absent when the note says only "detector".</summary>

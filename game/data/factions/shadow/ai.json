@@ -1,0 +1,76 @@
+{
+  "difficulties": {
+    "easy": {
+      "thinkInterval": 2,
+      "buildOrderSlack": 30,
+      "waveSizeMultiplier": 0.6,
+      "gatherBonus": 0,
+      "focusFire": false,
+      "pullBackWounded": false,
+      "useAbilities": true,
+      "expandAfter": 900,
+      "counterStrength": 0
+    },
+    "normal": {
+      "thinkInterval": 1,
+      "buildOrderSlack": 5,
+      "waveSizeMultiplier": 1,
+      "gatherBonus": 0,
+      "focusFire": false,
+      "pullBackWounded": false,
+      "useAbilities": true,
+      "expandAfter": 480,
+      "counterStrength": 0.5
+    },
+    "hard": {
+      "thinkInterval": 0.5,
+      "buildOrderSlack": 0,
+      "waveSizeMultiplier": 1.25,
+      "gatherBonus": 0.4,
+      "focusFire": true,
+      "pullBackWounded": true,
+      "useAbilities": true,
+      "expandAfter": 300,
+      "counterStrength": 1
+    }
+  },
+  "openings": [
+    {
+      "id": "standard",
+      "displayName": "Forest ambush",
+      "description": "Warrior Lodge, Archer's Shade and Shadow Kennels first, then a wave at 18 army pop.",
+      "buildOrder": [
+        { "at": { "time": 0 }, "do": "train", "id": "shadow_thrall", "count": 15 },
+        { "at": { "pop": 6 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 8 }, "do": "build", "id": "shadow_thrall_camp" },
+        { "at": { "pop": 10 }, "do": "build", "id": "shadow_warrior_lodge" },
+        { "at": { "pop": 12 }, "do": "build", "id": "shadow_archers_shade" },
+        { "at": { "pop": 13 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 15 }, "do": "build", "id": "shadow_kennels" },
+        { "at": { "pop": 20 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 27 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 34 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 41 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 48 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 55 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 62 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 69 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 76 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "pop": 83 }, "do": "build", "id": "shadow_hearth_house" },
+        { "at": { "time": 420 }, "do": "research", "id": "age_ii" },
+        { "at": { "time": 420 }, "do": "train", "id": "shadow_thrall", "count": 8 },
+        { "at": { "time": 480 }, "do": "expand" },
+        { "at": { "time": 510 }, "do": "build", "id": "shadow_sanctum" },
+        { "at": { "time": 540 }, "do": "build", "id": "shadow_blackwood_forge" },
+        { "at": { "time": 570 }, "do": "build", "id": "shadow_ram_shed" },
+        { "at": { "time": 630 }, "do": "research", "id": "shadow_wraith_binding" }
+      ],
+      "compositions": [
+        { "age": 1, "units": { "shadow_edur_warrior": 25, "shadow_archer": 30, "shadow_aptorian_stalker": 10 } },
+        { "age": 2, "units": { "shadow_edur_warrior": 25, "shadow_archer": 30, "shadow_aptorian_stalker": 10, "shadow_krisnan_sorcerer": 10, "shadow_hound": 20, "shadow_edur_ram": 5 } }
+      ],
+      "attack": { "minArmyPop": 18, "minArmyCost": 1516 }
+    }
+  ],
+  "retreat": { "hpFraction": 0.3, "lossFraction": 0.5 }
+}

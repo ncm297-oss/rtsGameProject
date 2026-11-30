@@ -338,9 +338,9 @@ dry. The Shaman step is due at 9:00, before its Circle (10:00); it waits for the
 | 16 | pop 70 | build | `teblor_hut` | 1 | |
 | 17 | time 360 | research | `age_ii` | 1 | Age II at 6:00, as Normal's |
 | 18 | time 600 | train | `teblor_breaker` | 1 | One Breaker, first of the Age II steps in the file |
-| 19 | time 540 | build | `teblor_bloodwood_carver` | 1 | The Forge at 9:00 (Normal's 10:00): the Anointing's lever on Easy (D36) |
+| 19 | time 540 | build | `teblor_bloodwood_carver` | 1 | The Forge at 9:00 (Normal's 10:30): the Anointing's lever on Easy (D36) |
 | 20 | time 600 | research | `teblor_blood_oil_anointing` | 1 | The faction upgrade, at 10:00 |
-| 21 | time 600 | build | `teblor_shamans_circle` | 1 | Shamans, at 10:00 (Normal's 9:00), ahead of the Rider in the file |
+| 21 | time 600 | build | `teblor_shamans_circle` | 1 | Shamans, at 10:00 (Normal's 9:30), ahead of the Rider in the file |
 | 22 | time 540 | train | `teblor_shaman` | 1 (through the reserve) | One Shaman; due at 9:00, it waits for the Circle |
 | 23 | time 600 | train | `teblor_destrier_rider` | 1 (through the reserve) | One Destrier Rider once the Stables stand |
 | 24 | time 600 | train | `teblor_war_dog` | 1 (through the reserve) | One War-dog pack once the Stables stand |

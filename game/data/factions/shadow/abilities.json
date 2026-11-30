@@ -1,0 +1,28 @@
+{
+  "abilities": [
+    {
+      "id": "shadow_step",
+      "displayName": "Shadow-step",
+      "description": "Moves the caster and own soldiers within 4 m to a point up to 12 m away in an instant, keeping their formation. Siege stays behind.",
+      "kind": "targetGround",
+      "range": 12,
+      "radius": 4,
+      "castTime": 1.0,
+      "cooldown": 40,
+      "affects": "own_units",
+      "autocast": false,
+      "effects": [ { "kind": "teleport", "exceptSlots": ["siege"] } ]
+    },
+    {
+      "id": "summon_wraiths",
+      "displayName": "Summon Wraiths",
+      "description": "Summons 3 Wraiths beside the caster. They fight for 20 seconds, then fade.",
+      "kind": "summon",
+      "castTime": 1.0,
+      "cooldown": 50,
+      "autocast": false,
+      "requires": ["shadow_wraith_binding"],
+      "effects": [ { "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 } ]
+    }
+  ]
+}

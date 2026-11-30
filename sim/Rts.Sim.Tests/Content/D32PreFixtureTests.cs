@@ -140,6 +140,7 @@ public class D32PreFixtureTests(ITestOutputHelper output)
             // with the words that quote them); the Teblor opening above already replaces D33's.
             D33BalanceReportTests.PutBackTheWaves(dir);
             Draw.DrawScenes.TakeOutDraw(dir); // M6-S13 (sim track, the hash move): the diff base had no draw block either
+            ShadowShippedOff.Remove(dir); // D44: the diff base had no Shadow either (rule 58)
         });
         Assert.Equal(PreHash, before.ContentHash());
         byte[] bytes = Convert.FromBase64String(File.ReadAllText(Fixture("save_teblor_frenzy.b64")));

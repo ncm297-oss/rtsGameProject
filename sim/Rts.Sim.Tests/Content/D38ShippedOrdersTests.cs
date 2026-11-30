@@ -140,7 +140,7 @@ public class D38ShippedOrdersTests(ITestOutputHelper output)
         ulong baseHash = TeblorOpeningVariantsReportTests.DataWith(asBase).ContentHash();
         Assert.NotEqual(shipped, baseHash);
         Assert.DoesNotContain("data-hash " + baseHash.ToString("X16"), golden);
-        Assert.Equal(QA.Content.D34QaTests.D34Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(asBase).ContentHash());
+        Assert.Equal(QA.Content.D34QaTests.D34Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(asBase).ContentHash());
         output.WriteLine($"shipped {shipped:X16} (the golden's header); the base's data (D34's order, no buildOrders) {baseHash:X16}");
 
         JsonObject normalOnly = Shipped();

@@ -42,6 +42,16 @@ public class UnitRosterQaTests
         ("teblor_shaman", "teblor", UnitSlot.Caster, "Shaman", 130, 0, "giant", 10, "magic", 48, 10, 0, 3.4, 16, 130, 60, 2, 720, "teblor_shamans_circle", 1.5f, false, ""),
         ("teblor_breaker", "teblor", UnitSlot.Siege, "Breaker", 380, 3, "giant", 40, "siege", 60, M, 0, 3.0, 14, 180, 120, 3, 900, "teblor_breakers_hall", 0, false, ""),
         ("teblor_war_dog", "teblor", UnitSlot.Unique, "War-dog", 70, 0, "mounted", 7, "melee", 20, M, 0, 6.4, 16, 120, 0, 1, 480, "teblor_stables", 0, false, ""),
+        // D44: shadow.md "Units", "Unit notes" (Edur Warrior x1.5 vs Mounted, Aptorian Stalker x1.5 vs Light, K'risnan Sorcerer
+        // splash 1.5 m) and "Summoned unit" (the Wraith: no cost, pop, train time or hall).
+        ("shadow_thrall", "shadow", UnitSlot.Worker, "Thrall", 40, 0, "light", 4, "melee", 30, M, 0, 4.0, 14, 50, 0, 1, 240, "shadow_longhall", 0, false, ""),
+        ("shadow_edur_warrior", "shadow", UnitSlot.Line, "Edur Warrior", 115, 2, "heavy", 11, "melee", 30, M, 0, 3.4, 14, 60, 20, 1, 360, "shadow_warrior_lodge", 0, false, "mounted=1.5"),
+        ("shadow_archer", "shadow", UnitSlot.Ranged, "Shadow Archer", 50, 0, "light", 9, "pierce", 40, 15, 0, 3.4, 18, 45, 50, 1, 440, "shadow_archers_shade", 0, false, ""),
+        ("shadow_aptorian_stalker", "shadow", UnitSlot.Shock, "Aptorian Stalker", 140, 1, "mounted", 12, "melee", 32, M, 0, 6.4, 20, 95, 30, 2, 520, "shadow_kennels", 0, false, "light=1.5"),
+        ("shadow_krisnan_sorcerer", "shadow", UnitSlot.Caster, "K'risnan Sorcerer", 60, 0, "light", 9, "magic", 44, 12, 0, 3.2, 16, 100, 60, 2, 600, "shadow_sanctum", 1.5f, false, ""),
+        ("shadow_edur_ram", "shadow", UnitSlot.Siege, "Edur Ram", 220, 6, "heavy", 55, "siege", 60, M, 0, 2.6, 10, 150, 120, 3, 720, "shadow_ram_shed", 0, false, ""),
+        ("shadow_hound", "shadow", UnitSlot.Unique, "Hound of Shadow", 220, 2, "mounted", 16, "melee", 28, M, 0, 6.8, 18, 150, 50, 3, 640, "shadow_kennels", 0, false, ""),
+        ("shadow_wraith", "shadow", UnitDef.SummonedSlot, "Wraith", 40, 0, "light", 8, "magic", 30, M, 0, 4.5, 12, 0, 0, 0, 0, "", 0, false, ""),
     };
 
     // D28: the Teblor's M7 columns, typed from teblor.md "Units" (Scale, Spawn) and "Children of the Mountains" / "Unit

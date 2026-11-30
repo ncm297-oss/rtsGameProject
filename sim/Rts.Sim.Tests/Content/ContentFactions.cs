@@ -10,10 +10,10 @@ internal static class ContentFactions
 {
     /// <summary>
     /// Pages written ahead of their faction's data, checked for the sections the pins read
-    /// (<see cref="PagePinReadinessTests"/>). D-R38: shadow.md (M8), written ahead until the Shadow roster's schemas exist
-    /// and its files land; it leaves this list the session they do (teblor.md left it with D28).
+    /// (<see cref="PagePinReadinessTests"/>). D-R38 put shadow.md here (M8); it left with D44, the session the Shadow's files
+    /// landed (teblor.md left with D28). None today: andii.md is a sketch the pins do not read.
     /// </summary>
-    public static readonly string[] PagesAhead = { "shadow" };
+    public static readonly string[] PagesAhead = Array.Empty<string>();
 
     /// <summary>
     /// Every faction key of the shipped data, in data order; inside a <see cref="ContentScope"/>, the copy's (D43: so a pin run

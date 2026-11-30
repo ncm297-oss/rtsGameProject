@@ -141,7 +141,7 @@ public class D43QaTests
     private static int ProseLine(string[] lines, string find)
     {
         int h = Array.IndexOf(lines, ShadowSummonPage.SummonedHeading);
-        int start = Array.FindIndex(lines, h, l => l.StartsWith("The row as it will be written", StringComparison.Ordinal));
+        int start = Array.FindIndex(lines, h, l => l.StartsWith(ShadowSummonPage.RowAsWrittenStart, StringComparison.Ordinal)); // D44: "The row as shipped"
         if (start < 0) return -1;
         for (int i = start; i < lines.Length && lines[i].Length > 0; i++)
             if (lines[i].Contains(find, StringComparison.Ordinal)) return i;

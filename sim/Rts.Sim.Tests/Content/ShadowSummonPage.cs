@@ -25,8 +25,11 @@ internal static class ShadowSummonPage
     /// <summary>The page's "Summoned unit" heading.</summary>
     public const string SummonedHeading = "### Summoned unit";
 
-    /// <summary>The first words of the paragraph under "Summoned unit" that writes the Wraith's row field by field.</summary>
-    public const string RowAsWrittenStart = "The row as it will be written";
+    /// <summary>
+    /// The first words of the paragraph under "Summoned unit" that writes the Wraith's row field by field ("The row as it will
+    /// be written" until D44 shipped it).
+    /// </summary>
+    public const string RowAsWrittenStart = "The row as shipped";
 
     /// <summary>The first words of Summon Wraiths' row in the Schema gaps table.</summary>
     public const string GapsSummonStart = "| Summon Wraiths: ";
@@ -123,7 +126,7 @@ internal static class ShadowSummonPage
     }
 
     /// <summary>
-    /// The "The row as it will be written" paragraph under "Summoned unit", its lines joined (to the blank line), or null when
+    /// The "The row as shipped" paragraph under "Summoned unit", its lines joined (to the blank line), or null when
     /// the page has none.
     /// </summary>
     public static string? RowAsWrittenText(string[] lines)

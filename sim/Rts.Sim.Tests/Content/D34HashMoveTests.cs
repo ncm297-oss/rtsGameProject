@@ -16,7 +16,7 @@ namespace Rts.Sim.Tests.Content;
 public class D34HashMoveTests
 {
     // M6-S13 (sim track, the hash move): D33's data is the D33 fixture on the shipped files with the draw block out.
-    private static readonly Lazy<GameData> s_d33 = new(() => Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()));
+    private static readonly Lazy<GameData> s_d33 = new(() => ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()));
 
     private static Simulation D33AiMatch(int ticks, bool record, out ReplayRecorder? rec)
     {
@@ -39,7 +39,7 @@ public class D34HashMoveTests
         // M6-S13 (sim track, the hash move): D34's data is the shipped files with the draw block out (was TestSim.Data).
         // D38 (data track, the hash move): the shipped Teblor opening is D37's three orders, so D34's data is the D34 fixture on
         // the shipped files with the draw block out (was DrawScenes.Off), and the shipped hash is neither D33's nor D34's.
-        Assert.Equal(D34QaTests.D34Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
+        Assert.Equal(D34QaTests.D34Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
         Assert.NotEqual(D33QaTests.D33Hash, TestSim.Data.ContentHash());
         Assert.NotEqual(D34QaTests.D34Hash, TestSim.Data.ContentHash());
     }

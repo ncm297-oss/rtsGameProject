@@ -41,7 +41,8 @@ public class SharedTechTextQaTests
     public void EveryTech_DescriptionNeeds_MatchRequires_AndAnyOfMatchesItsCount()
     {
         string[] countWords = { "zero", "one", "two", "three", "four" };
-        Assert.Equal(10, Data.Techs.Length); // seven common, one per faction (D28: teblor_blood_oil_anointing, the 10th)
+        // Seven common, one per faction (D28: teblor_blood_oil_anointing, the 10th; D44: shadow_wraith_binding, the 11th).
+        Assert.Equal(7 + Data.Factions.Length, Data.Techs.Length);
         foreach (TechDef t in Data.Techs)
         {
             RequiresText.AssertMatches(Data, t.Key, t.Description, t.Requires);

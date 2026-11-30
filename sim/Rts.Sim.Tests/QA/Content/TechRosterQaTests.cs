@@ -24,7 +24,8 @@ public class TechRosterQaTests
             TechDef t = Assert.Single(own);
             Assert.Equal(BuildingSlot.Forge, t.ResearchedAtSlot);
             Assert.Contains("age_ii", t.Requires);
-            Assert.NotEmpty(t.Effects);
+            // D44: Wraith-binding has no stat effect; its effect is the ability it unlocks (Summon Wraiths' requires, G7).
+            Assert.True(t.Effects.Length > 0 || Rts.Sim.Tests.Content.TechContentTests.Grants(Data, t).Length > 0, $"{t.Key}: no effect and no ability it grants");
         }
     }
 

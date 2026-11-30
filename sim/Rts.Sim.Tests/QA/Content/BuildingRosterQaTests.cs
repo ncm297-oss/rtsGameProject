@@ -45,6 +45,17 @@ public class BuildingRosterQaTests
         ("teblor_shamans_circle", "teblor", BuildingSlot.CasterHall, "Shaman's Circle", 1200, 2, 150, 150, 50, 3, 0, false),
         ("teblor_breakers_hall", "teblor", BuildingSlot.SiegeWorks, "Breaker's Hall", 1400, 2, 150, 200, 55, 3, 0, false),
         ("teblor_stone_cairn", "teblor", BuildingSlot.WatchTower, "Stone Cairn", 800, 2, 50, 125, 35, 2, 0, false),
+        // D44: shadow.md "Buildings" (the template's numbers under the Shadow's names).
+        ("shadow_longhall", "shadow", BuildingSlot.TownHall, "Edur Longhall", 2400, 2, 275, 275, 90, 4, 10, true),
+        ("shadow_hearth_house", "shadow", BuildingSlot.House, "Hearth-house", 500, 1, 0, 50, 20, 2, 8, false),
+        ("shadow_thrall_camp", "shadow", BuildingSlot.Camp, "Thrall Camp", 600, 1, 0, 75, 25, 2, 0, true),
+        ("shadow_warrior_lodge", "shadow", BuildingSlot.InfantryHall, "Warrior Lodge", 1200, 2, 0, 150, 40, 3, 0, false),
+        ("shadow_archers_shade", "shadow", BuildingSlot.RangedHall, "Archer's Shade", 1200, 2, 0, 150, 40, 3, 0, false),
+        ("shadow_kennels", "shadow", BuildingSlot.ShockHall, "Shadow Kennels", 1200, 2, 75, 150, 45, 3, 0, false),
+        ("shadow_blackwood_forge", "shadow", BuildingSlot.Forge, "Blackwood Forge", 1000, 2, 100, 100, 40, 3, 0, false),
+        ("shadow_sanctum", "shadow", BuildingSlot.CasterHall, "K'risnan Sanctum", 1200, 2, 150, 150, 50, 3, 0, false),
+        ("shadow_ram_shed", "shadow", BuildingSlot.SiegeWorks, "Ram Shed", 1400, 2, 150, 200, 55, 3, 0, false),
+        ("shadow_spire", "shadow", BuildingSlot.WatchTower, "Shadow Spire", 800, 2, 50, 125, 35, 2, 0, false),
     };
 
     [Fact]

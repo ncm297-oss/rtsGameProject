@@ -2,12 +2,13 @@
 
 **Faction id:** `shadow` · **Milestone:** M8 · **Role:** ambush and raids
 
-This page is written ahead of the roster (D-R38, 2026-11-14), in the shape the content pins read, as teblor.md was in
-D-R36: `Content/PagePinReadinessTests` checks every section and column below (`ContentFactions.PagesAhead`), and the
-files under `game/data/factions/shadow/` are copied from it the session the schemas below exist. Nothing under
-`game/data/` carries the Shadow yet. Where the design asks for something no loader field holds, the page says so next to
-it and lists it under "Schema gaps (D-R38)"; the player-facing words are under "Owner review (D-R38, proposed)", and the
-Producer's answers to the page's open questions under "Decisions (D-R38)" at the end.
+D-R38 (2026-11-14) wrote this page before the roster, in the shape the content pins read, as teblor.md was in D-R36.
+**The Shadow shipped with D44 (2026-11-30):** the files under `game/data/factions/shadow/` are this page's tables, cell for
+cell, and the Shadow is the fourth faction of `common/factions.json`, playable in a skirmish by the player and by the
+computer player. The content pins read the page against those files as they read the other factions' pages. Where the
+design asks for something no loader field holds, the page says so next to it and lists it under "Schema gaps (D-R38)"
+(G9-G14 are still open); the player-facing words and every shipped number are under "Owner review (D44, shipped)", and
+the Producer's answers to the page's open questions under "Decisions (D-R38)" at the end.
 
 ## Lore hook
 
@@ -72,7 +73,7 @@ the Shadow are drawn at the template's size). The Hound of Shadow needs Age II (
   forests). The first shot from stealth deals +50% damage, from either stealth (forest or stand-still): the bonus is
   decided when the arrow lands, not when it is loosed, and a shot that misses does not use it up ("Decisions (D-R38)").
   The stand-still stealth has its field since M8-2 (`units.json` `stillStealth`, Schema gaps G1) and the first shot since
-  M8-3 (`attack.fromStealthBonus`, G2); neither is in the data yet (the Archer's row lands with the roster). The
+  M8-3 (`attack.fromStealthBonus`, G2); both are shipped on the Archer's row (D44). The
   passive check reads "Shadowed" as that field, not as a data passive: a "<Status> after <n> s without moving" sentence
   is compared to the unit's `stillStealth` status and `delay`, both ways (D-H10, BUG-1691).
 - **Aptorian Stalker:** ×1.5 vs Light. A demon scout with long sight (20 m). Raids and spots.
@@ -83,8 +84,8 @@ the Shadow are drawn at the template's size). The Hound of Shadow needs Age II (
 - **Hound of Shadow (unique, Age II):** Passive **Pack Hunter**: +10% damage for each other Hound of Shadow within 8 m
   (max +30%): its owner's own Hounds only, at most three counted. **At most 7 Hounds alive** at once, as in the legend.
   The pack bonus has its field since M8-3 (`passives` `nearbyOwn`, Schema gaps G3) and the limit since M8-4 (`units.json`
-  `maxAlive`, G4: the Hounds alive plus those queued count, and it stops training only, never a summon); neither is in the
-  data yet (the Hound's row lands with the roster). The limit check reads the number in the Hound's description from the
+  `maxAlive`, G4: the Hounds alive plus those queued count, and it stops training only, never a summon); both are
+  shipped on the Hound's row (D44). The limit check reads the number in the Hound's description from the
   field (D39, `Content/UnitLimitText`).
 
 ### Summoned unit
@@ -97,7 +98,7 @@ template units, outside the one-per-slot rule. Its stats, for that row:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wraith | `shadow_wraith` | 40 | 0 | Light | 8 | Magic | 1.5 | melee | all | 4.5 | 12 | 20 s | Summon Wraiths |
 
-The row as it will be written (docs/03 "For the data track (M8-6)"): `id` `shadow_wraith`, `slot` `summoned`, `hp` 40, `armor`
+The row as shipped (D44; docs/03 "For the data track (M8-6)"): `id` `shadow_wraith`, `slot` `summoned`, `hp` 40, `armor`
 0, `armorClass` `light`, `attack` `{ "value": 8, "type": "magic", "cooldown": 1.5, "range": 0.5, "windup": 0.3 }` (melee is
 0.5 m edge to edge; the windup is docs/03's), `speed` 4.5, `sight` 12, `radius` 0.4, and the name and description of "Owner
 review" below. It has **no** `trainedAt`, `cost`, `pop`, `trainTime`, `requires` or `maxAlive`: the loader turns each one
@@ -147,13 +148,13 @@ page's since 2026-10-02; the "why" is the data track's reading (D-R38) for the o
 | Shadow-step | K'risnan Sorcerer | Target ground | 12 | 4 m | 1.0 s | 40 s | — | Teleport: the caster and own units within 4 m (the gather radius), siege excepted, land at the target point keeping their formation; a blocked spot snaps to free ground within 3 cells. No effect on buildings |
 | Summon Wraiths | K'risnan Sorcerer | Summon | — | — | 1.0 s | 50 s | — | Spawn: 3 Wraiths beside the caster for 20 s, own units; needs Wraith-binding. No effect on buildings |
 
-In `abilities.json`, as the schema holds them today:
+In `abilities.json`, as shipped (D44):
 
 - **Shadow-step:** `kind` `targetGround`, `range` 12, `radius` 4, `castTime` 1.0, `cooldown` 40, `affects` `own_units`,
   `autocast` false, one effect `{ "kind": "teleport", "exceptSlots": ["siege"] }`, exactly docs/03 "For the data track
   (M8-5)", with `"shadow_step"` in the K'risnan Sorcerer's `abilities` list. The `radius` is the gather radius and the
   `range` the farthest cast point; no `duration` is read, and the kept formation and the snap are the rule, not fields. The
-  effect loads since M8-5 (Schema gap G5, built); no shipped ability carries it yet.
+  effect loads since M8-5 (Schema gap G5, built) and ships on Shadow-step (D44).
 - **Summon Wraiths:** `kind` `summon`, no `range` and no `radius` (a summon whose effects are all `spawn`), `castTime` 1.0,
   `cooldown` 50, no `affects` (`own_units`), `requires` `["shadow_wraith_binding"]`, one effect
   `{ "kind": "spawn", "unit": "shadow_wraith", "count": 3, "lifetime": 20 }` and `autocast` false: exactly docs/03 "For the
@@ -167,7 +168,7 @@ In `abilities.json`, as the schema holds them today:
   Sorcerer's own data `sight` of it (the type's sight, not one a tech raised), on Easy, Normal and Hard alike (every
   difficulty has `useAbilities`).
 
-**Shadow-step as built** (M8-5, and M8-6 for the shots in flight; on test data only; docs/03 "Implementation (M8-5)" and
+**Shadow-step as built** (M8-5, and M8-6 for the shots in flight; shipped by D44; docs/03 "Implementation (M8-5)" and
 "Implementation (M8-6)" D, docs/01 "2026-11-28 (b)" (2), "2026-11-28 (c)" (1) and "2026-11-28 (f)" (2)). In plain words:
 
 - **Who goes:** the caster always, whatever its slot, and every live unit of the caster's own player whose centre is
@@ -224,8 +225,9 @@ the buildings are drawn at the template's size (`scale` absent, 1).
 The faction upgrade is the only faction-specific tech, at docs/02's faction-upgrade price (200 G / 150 W, 45 s). Its one
 effect, an ability granted to a unit, is not a tech `stat` (those are `attack`, `armor`, `range`, `hp`, `abilityCooldown`
 and `statusDuration`); since M8-6 the ability carries it instead: Summon Wraiths' `requires` `["shadow_wraith_binding"]`
-(Schema gap G7, built). So the tech's own `effects` list is empty; how the Effects cell and the faction upgrade line are
-read against an empty list is "Questions for the Producer (D43)" Q1. The common techs are every faction's: Age II at the Edur Longhall,
+(Schema gap G7, built). So the tech's own `effects` list is empty, and since D44 (D43's Q1) `Content/TechContentTests` B and
+C read the Effects cell and the faction upgrade line as "<unit> gains <ability>" for every ability whose `requires` names
+the tech (the unit the one whose `abilities` list carries it), both ways. The common techs are every faction's: Age II at the Edur Longhall,
 and the six shared Forge upgrades at the Blackwood Forge ([02-game-design.md "Forge upgrades"](../02-game-design.md#forge-upgrades)).
 
 ## Strengths and weaknesses
@@ -245,15 +247,16 @@ or limit forest stealth to units that are standing still.
 ## AI build order (Normal)
 
 The AI opponent's `game/data/factions/shadow/ai.json` (docs/03 "For the data track (M5-1)" and "Implementation
-(M5-8a)") will hold one **opening**, read the same way as malazan.md "AI build order (Normal)" (steps run side by side,
+(M5-8a)") holds one **opening**, read the same way as malazan.md "AI build order (Normal)" (steps run side by side,
 one command per step per think, in this order; **Count** is the `train` commands the step queues over its life). Easy,
 Normal and Hard all play it, since there is one. The name and description below are what the player may read. The AI
-starts with 5 Thralls, 3 on gold and 2 on wood, and keeps 20 workers in Age I and 28 in Age II (the sketch's). Not
-measured: no opening is played before the roster lands, so every number below is the sketch's or the template rule's.
+starts with 5 Thralls, 3 on gold and 2 on wood, and keeps 20 workers in Age I and 28 in Age II (the sketch's). The steps,
+the mix and the wave are the sketch's and the template rule's; how they play is measured in "First measurement of the
+computer player (D44, 2026-11-30)" below "Difficulty".
 
 | # | Id | Name (shown to the player) | Description (shown to the player) |
 | --- | --- | --- | --- |
-| 1 | `standard` | Forest ambush | Warrior Lodge, Archer's Shade and Shadow Kennels first; a wave at 18 army pop, then Age II brings K'risnan Sorcerers and Hounds. |
+| 1 | `standard` | Forest ambush | Warrior Lodge, Archer's Shade and Shadow Kennels first, then a wave at 18 army pop. |
 
 Not in the file, because the schema has no field for it (Schema gaps G9-G13): the raid at about 5:00 (three Aptorian
 Stalkers on the enemy wood line, falling back when an army appears), the Archers' ambush posts in forests on the enemy's
@@ -273,7 +276,8 @@ G8, built by M8-6; "Abilities" above), on every difficulty.
   (`rules.json` `startingResources` `high` `aiSpendAbove`) it brings its next timed step forward, trains at every
   producer and leans its gatherers toward the kind it holds less of; Standard has no threshold, so it plays exactly as
   before. Not measured for the Shadow (not pinned): `standard` at High.
-- **Defense** (the shared rule in Shadow names; docs/02 "AI opponent", docs/03 "Implementation (M5-4b)" and "(M5-4f)"): a
+- **Defense** (the shared rule in Shadow names; docs/02 "AI opponent", docs/03 "Implementation (M5-4b)" and "(M5-4f)", as
+  re-worded in D20, 2026-10-17): a
   threat starts when an own building (a site too) within the defend radius of the Edur Longhall is hit, or an enemy
   soldier (not a worker) is seen within it (`rules.json` `ai.defendRadius` 48 m; the threat holds `ai.defendFor` 20 s
   after the last sign). The AI answers with defenders worth `ai.defendRatio` 1.5 times the intruders' gold + wood cost, at
@@ -291,7 +295,8 @@ G8, built by M8-6; "Abilities" above), on every difficulty.
 
 Three rules sit on top of every opening above, the counter shift, the starved charge and the far expansion, and two
 notes go with the first: what answers what, and where the shift doesn't show (docs/02 "AI opponent"; docs/03
-"Implementation (M5-9a)" and "(M5-9b)").
+"Implementation (M5-9a)" and "(M5-9b)"). `Content/AiAdaptsContentTests` pins every number and name in the five
+bullets to `ai.json`, `rules.json` and `buildings.json`, both ways (since D44, when the Shadow's files shipped).
 
 - **Counter shift:** the AI remembers how many enemy soldiers of each slot it has seen at once (workers never count, and
   it sees only what its own fog of war shows), and that memory fades to nothing over `rules.json` `ai.counterMemory`
@@ -319,7 +324,7 @@ notes go with the first: what answers what, and where the shift doesn't show (do
   nothing, since no opening's Age I mix lists a K'risnan Sorcerer or an Edur Ram.
 
 "What answers what" is the shared rule applied to the Shadow units. The data track's proposal for Shadow-only answers is
-under "Owner review (D-R38, proposed)" at the end of this page.
+under "Owner review (D44, shipped)" at the end of this page.
 
 ### Opening 1: `standard` (Forest ambush)
 
@@ -358,8 +363,8 @@ them: two early, then one every 7 pop from pop 20, twelve in all.
 **Army composition (`compositions`), weights by pop.** Age I lists only the units the Age I steps can train (the Hound
 waits for Age II, the K'risnan Sorcerer and the Edur Ram for their halls), so its weights sum to 65. Hounds at 20% of an
 army of 70 pop are about 5 (15 pop), under the limit of 7 (`maxAlive`, G4, built by M8-4). At the limit the computer player
-trains the other units of the Age II mix instead (it never waits on the Hound), so the army goes on growing; not measured
-for the Shadow.
+trains the other units of the Age II mix instead (it never waits on the Hound), so the army goes on growing. The first
+measurement (D44) never reached the limit: at most 4 Hounds were alive at once in any of its 32 matches.
 
 | Unit | Age I | Age II |
 | --- | --- | --- |
@@ -377,6 +382,15 @@ for the Shadow.
   forests; Shadow-steps onto enemy casters and siege; disengages if losing and re-hides (none of the three is in the file:
   G10, G12, G13).
 
+**Spending on the menu's map (D44, 2026-11-30, gathering gold 0.85 / wood 0.75 a second; `Content/AiSpendingReportTests.GeneratedNormal_Spending_Report`).**
+Against an idle seat, 12 forests and 8 mines (the menu's), 20 minutes. Normal, seed 1 (the smallest seed in 1-50 whose Normal pick is this opening): the idle base falls at 488 s; in hand at 5 min 40 gold / 35 wood; the first wave at 372 s; Age II in at 540 s. Easy, seed 1 (Easy always plays the first opening): the idle base falls at 524 s; in hand at 5 min 200 gold / 145 wood; the first wave at 376 s; Age II in at 576 s.
+
+**Houses at the cap (D44, 2026-11-30, measured on the shipped files;
+`QA/Content/AiHouseRuleReportTests.MenuMapNormal_HouseSources_Report` and `MenuMapNormal_TwelfthHouse_Report`).**
+Since M5-4f the executor skips a house step once the population cap is the hard cap (100): the step is done with no
+command sent and no Hearth-house placed. On the menu's map (20 minutes, the other seat idle): Normal, seed 1: the cap reaches 100 at 1008 s; the last Hearth-house step (step 17) is done at a cap of 100; skipped at the hard cap: step 17; 11 Hearth-houses stand at 20:00, 0 past the cap. As on the other
+pages, the 12th Hearth-house step measured taken out: without the 12th Hearth-house step (step 17) on the same seed, the cap reaches 100 at 1008 s, and 11 Hearth-houses stand at 20:00, 0 past the cap. The step stays: it is skipped at the hard cap on this seed, and costs nothing there.
+
 ## Difficulty
 
 The `difficulties` block of the same `game/data/factions/shadow/ai.json` (docs/02 "AI opponent", docs/03 "For the data
@@ -390,6 +404,80 @@ bonus** is extra gather rate (docs/02: Hard's 40%); **expands after** is the ear
 | Easy | 2 | 30 | 0.6 | 0% | no | no | yes | 900 |
 | Normal | 1 | 5 | 1 | 0% | no | no | yes | 480 |
 | Hard | 0.5 | 0 | 1.25 | 40% | yes | yes | yes | 300 |
+
+## First measurement of the computer player (D44, 2026-11-30)
+
+The Shadow shipped (D44), so its `standard` was played for the first time (`Content/ShadowShippedAiReportTests`, a Stress
+report: run it by name). Seat 0 is the Shadow computer player, seat 1 the opponent's `standard` (a copy of the data keeps
+only that opening in the other factions' files; the Shadow's file has one). Normal against Normal on Vathar Crossing, Pale
+Hills and Raraku, seeds 1 and 2, to 15:00; one Easy and one Hard match against each faction (both seats at that
+difficulty, Vathar Crossing, seed 1); and three of the Normal matches (seed 1: the Malazan on Vathar Crossing, the
+Whirlwind on Pale Hills, the Teblor on Raraku) played on to their end or 72,000 ticks. **Units** are the Shadow seat's alive
+at that time (T Thrall, W Edur Warrior, A Shadow Archer, S Aptorian Stalker, K K'risnan Sorcerer, H Hound of Shadow, R Edur
+Ram, Wr Wraith); **army** its army pop. **Hounds** is the most alive at once (every tick), and in brackets the most the
+limit counted (alive plus queued). **Summon casts** are the resolved casts (Wraiths made). **Short** is the seconds between
+3:00 and the last tick with under 100 gold / under 100 wood in the bank; **starved** the seconds in the computer player's
+own starved state; **idle** the longest stretch, in ticks, the seat sent no command while it held 100 gold and a worker.
+The played-out matches' summon, short, starved and idle columns run to their end.
+
+| Opp. | Map | Seed | Diff. | Age II | 1st wave (army pop) | Waves by 15:00 | Units 10:00 | Army 10:00 | Units 15:00 | Army 15:00 | Hounds | Wraith-binding | Summon casts (Wraiths) | Short (s): gold / wood | Starved (s) | Idle (ticks) | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| malazan | vathar_crossing | 1 | Normal | 13:07 | 6:23 (20) | 3 | T27 W4 A10 S2 K0 H0 R0 Wr0 | 18 | T26 W4 A8 S1 K0 H0 R0 Wr0 | 14 | 0 (0) | never | 0 (0) | 754 / 236 | 0 | 259 | Shadow lost 21:31 |
+| malazan | vathar_crossing | 2 | Normal | 13:07 | 6:23 (20) | 3 | T27 W4 A10 S2 K0 H0 R0 Wr0 | 18 | T26 W4 A8 S1 K0 H0 R0 Wr0 | 14 | 0 (0) | never | 0 (0) | 389 / 236 | 0 | 259 | standing at 15:00 |
+| malazan | pale_hills | 1 | Normal | 13:59 | 7:07 (18) | 2 | T27 W3 A1 S1 K0 H0 R0 Wr0 | 6 | T26 W6 A9 S2 K0 H0 R0 Wr0 | 19 | 0 (0) | never | 0 (0) | 73 / 609 | 0 | 339 | standing at 15:00 |
+| malazan | pale_hills | 2 | Normal | 13:59 | 7:07 (18) | 2 | T27 W3 A1 S1 K0 H0 R0 Wr0 | 6 | T26 W6 A9 S2 K0 H0 R0 Wr0 | 19 | 0 (0) | never | 0 (0) | 73 / 609 | 0 | 339 | standing at 15:00 |
+| malazan | raraku | 1 | Normal | never | 6:19 (19) | 1 | T4 W0 A0 S0 K0 H0 R0 Wr0 | 0 | T0 W0 A0 S0 K0 H0 R0 Wr0 | 0 | 0 (0) | never | 0 (0) | 643 / 309 | 0 | 79 | Shadow lost 13:50 |
+| malazan | raraku | 2 | Normal | never | 6:19 (19) | 1 | T4 W0 A0 S0 K0 H0 R0 Wr0 | 0 | T0 W0 A0 S0 K0 H0 R0 Wr0 | 0 | 0 (0) | never | 0 (0) | 643 / 309 | 0 | 79 | Shadow lost 13:50 |
+| whirlwind | vathar_crossing | 1 | Normal | 8:54 | 6:28 (20) | 2 | T10 W10 A4 S0 K0 H0 R0 Wr0 | 14 | T13 W4 A6 S1 K0 H0 R0 Wr0 | 12 | 0 (1) | never | 0 (0) | 428 / 356 | 0 | 299 | standing at 15:00 |
+| whirlwind | vathar_crossing | 2 | Normal | 8:54 | 6:28 (20) | 2 | T10 W10 A4 S0 K0 H0 R0 Wr0 | 14 | T13 W4 A6 S1 K0 H0 R0 Wr0 | 12 | 0 (1) | never | 0 (0) | 428 / 356 | 0 | 299 | standing at 15:00 |
+| whirlwind | pale_hills | 1 | Normal | 10:46 | 6:32 (18) | 3 | T28 W8 A8 S2 K0 H0 R0 Wr0 | 20 | T28 W5 A4 S1 K1 H1 R0 Wr0 | 16 | 3 (4) | 13:16 | 14 (42) | 479 / 1322 | 26 | 339 | Shadow lost 32:46 |
+| whirlwind | pale_hills | 2 | Normal | 10:46 | 6:32 (18) | 3 | T28 W8 A8 S2 K0 H0 R0 Wr0 | 20 | T28 W5 A4 S1 K1 H1 R0 Wr0 | 16 | 1 (1) | 13:16 | 1 (3) | 227 / 541 | 0 | 299 | standing at 15:00 |
+| whirlwind | raraku | 1 | Normal | never | 6:17 (19) | 3 | T28 W4 A4 S3 K0 H0 R0 Wr0 | 14 | T28 W5 A11 S2 K0 H0 R0 Wr0 | 20 | 0 (0) | never | 0 (0) | 562 / 69 | 0 | 169 | standing at 15:00 |
+| whirlwind | raraku | 2 | Normal | never | 6:17 (19) | 3 | T28 W4 A4 S3 K0 H0 R0 Wr0 | 14 | T28 W5 A11 S2 K0 H0 R0 Wr0 | 20 | 0 (0) | never | 0 (0) | 562 / 69 | 0 | 169 | standing at 15:00 |
+| teblor | vathar_crossing | 1 | Normal | 10:57 | 6:29 (20) | 3 | T28 W7 A8 S3 K0 H0 R0 Wr0 | 21 | T27 W5 A10 S2 K3 H2 R1 Wr0 | 34 | 2 (3) | 13:02 | 0 (0) | 331 / 450 | 0 | 319 | standing at 15:00 |
+| teblor | vathar_crossing | 2 | Normal | 10:57 | 6:29 (20) | 3 | T28 W7 A8 S3 K0 H0 R0 Wr0 | 21 | T27 W5 A10 S2 K3 H2 R1 Wr0 | 34 | 2 (3) | 13:02 | 0 (0) | 331 / 450 | 0 | 319 | standing at 15:00 |
+| teblor | pale_hills | 1 | Normal | 11:37 | 6:36 (18) | 3 | T28 W10 A6 S2 K0 H0 R0 Wr0 | 20 | T28 W5 A9 S2 K1 H1 R1 Wr0 | 26 | 1 (1) | 12:56 | 0 (0) | 79 / 625 | 0 | 359 | standing at 15:00 |
+| teblor | pale_hills | 2 | Normal | 11:37 | 6:36 (18) | 3 | T28 W10 A6 S2 K0 H0 R0 Wr0 | 20 | T28 W5 A9 S2 K1 H1 R1 Wr0 | 26 | 1 (1) | 12:56 | 0 (0) | 79 / 625 | 0 | 359 | standing at 15:00 |
+| teblor | raraku | 1 | Normal | 11:41 | 6:19 (19) | 3 | T28 W3 A11 S2 K0 H0 R0 Wr0 | 18 | T28 W7 A15 S2 K1 H2 R0 Wr0 | 34 | 4 (4) | 13:15 | 0 (0) | 456 / 584 | 0 | 579 | Shadow won 18:36 |
+| teblor | raraku | 2 | Normal | 11:41 | 6:19 (19) | 3 | T28 W3 A11 S2 K0 H0 R0 Wr0 | 18 | T28 W7 A15 S2 K1 H2 R0 Wr0 | 34 | 2 (2) | 13:15 | 0 (0) | 456 / 368 | 0 | 359 | standing at 15:00 |
+| shadow | vathar_crossing | 1 | Normal | 9:04 | 6:20 (20) | 3 | T23 W11 A2 S2 K0 H0 R0 Wr0 | 17 | T27 W5 A8 S1 K3 H1 R1 Wr0 | 27 | 1 (2) | 11:57 | 1 (3) | 391 / 298 | 0 | 278 | standing at 15:00 |
+| shadow | vathar_crossing | 2 | Normal | 9:04 | 6:20 (20) | 3 | T23 W11 A2 S2 K0 H0 R0 Wr0 | 17 | T27 W5 A8 S1 K3 H1 R1 Wr0 | 27 | 1 (2) | 11:57 | 1 (3) | 391 / 298 | 0 | 278 | standing at 15:00 |
+| shadow | pale_hills | 1 | Normal | 11:52 | 6:48 (18) | 3 | T27 W9 A3 S4 K0 H0 R0 Wr0 | 20 | T25 W4 A6 S1 K1 H1 R0 Wr0 | 17 | 1 (1) | 13:14 | 1 (3) | 125 / 624 | 0 | 359 | standing at 15:00 |
+| shadow | pale_hills | 2 | Normal | 11:52 | 6:48 (18) | 3 | T27 W9 A3 S4 K0 H0 R0 Wr0 | 20 | T25 W4 A6 S1 K1 H1 R0 Wr0 | 17 | 1 (1) | 13:14 | 1 (3) | 125 / 624 | 0 | 359 | standing at 15:00 |
+| shadow | raraku | 1 | Normal | 12:09 | 6:19 (19) | 4 | T28 W2 A10 S2 K0 H0 R0 Wr0 | 16 | T12 W2 A12 S1 K0 H0 R0 Wr0 | 16 | 1 (1) | never | 0 (0) | 606 / 206 | 0 | 219 | standing at 15:00 |
+| shadow | raraku | 2 | Normal | 12:09 | 6:19 (19) | 4 | T28 W2 A10 S2 K0 H0 R0 Wr0 | 16 | T12 W2 A12 S1 K0 H0 R0 Wr0 | 16 | 1 (1) | never | 0 (0) | 606 / 206 | 0 | 219 | standing at 15:00 |
+| malazan | vathar_crossing | 1 | Easy | 10:07 | 6:00 (11) | 5 | T26 W5 A5 S1 K0 H0 R0 Wr0 | 12 | T24 W0 A2 S1 K1 H1 R1 Wr0 | 12 | 2 (2) | 13:33 | 1 (3) | 378 / 332 | 0 | 319 | standing at 15:00 |
+| whirlwind | vathar_crossing | 1 | Easy | 9:28 | 6:10 (11) | 4 | T22 W7 A4 S0 K0 H0 R0 Wr0 | 11 | T28 W5 A5 S1 K2 H0 R1 Wr0 | 19 | 2 (2) | 12:01 | 2 (6) | 386 / 351 | 0 | 359 | standing at 15:00 |
+| teblor | vathar_crossing | 1 | Easy | 9:18 | 5:56 (11) | 3 | T22 W7 A5 S0 K0 H0 R0 Wr0 | 12 | T20 W1 A2 S0 K1 H0 R0 Wr0 | 5 | 1 (1) | 13:11 | 1 (3) | 335 / 364 | 0 | 359 | standing at 15:00 |
+| shadow | vathar_crossing | 1 | Easy | 10:12 | 6:00 (12) | 3 | T27 W6 A8 S2 K0 H0 R0 Wr0 | 18 | T27 W5 A6 S1 K2 H1 R1 Wr0 | 23 | 2 (2) | 11:57 | 0 (0) | 408 / 305 | 0 | 399 | standing at 15:00 |
+| malazan | vathar_crossing | 1 | Hard | 8:22 | 6:11 (24) | 2 | T28 W10 A7 S4 K0 H1 R0 Wr0 | 28 | T0 W0 A0 S0 K0 H0 R0 Wr0 | 0 | 2 (2) | never | 0 (0) | 390 / 129 | 0 | 219 | standing at 15:00 |
+| whirlwind | vathar_crossing | 1 | Hard | 8:22 | 6:08 (25) | 2 | T26 W12 A5 S0 K0 H0 R0 Wr0 | 17 | T8 W5 A0 S1 K1 H1 R1 Wr0 | 15 | 1 (1) | 12:09 | 0 (0) | 416 / 110 | 0 | 209 | standing at 15:00 |
+| teblor | vathar_crossing | 1 | Hard | 8:21 | 6:10 (26) | 3 | T28 W7 A8 S3 K0 H0 R0 Wr0 | 21 | T26 W11 A15 S3 K5 H3 R2 Wr0 | 57 | 3 (4) | 11:26 | 4 (12) | 251 / 327 | 0 | 189 | standing at 15:00 |
+| shadow | vathar_crossing | 1 | Hard | 11:10 | 6:11 (24) | 2 | T28 W11 A12 S5 K0 H0 R0 Wr0 | 33 | T0 W6 A7 S1 K1 H1 R0 Wr0 | 20 | 1 (1) | never | 0 (0) | 362 / 320 | 0 | 229 | standing at 15:00 |
+
+What it shows, on Normal (24 matches):
+
+- **Seeds 1 and 2 play the same match** on each named map (every seat has one opening, so the seed picks nothing): the
+  table's pairs agree to 15:00, and only the played-out seed-1 rows run on.
+- **The wave at 18 army pop holds:** the first wave leaves at 6:17-7:07 with 18-20 army pop in every match.
+- **Age II is late:** the plan researches it at 7:00; the seat finished it at 8:54-13:59, and never on Raraku against the
+  Malazan or the Whirlwind (4 of 24). Gold is the bank that runs short (under 100 gold for 73-643 of the 720 seconds from 3:00
+  to 15:00). Filed for the balance pass (BUG-2020); the plan stays the page's.
+- **The Age II army:** a K'risnan Sorcerer or a Hound alive at 15:00 in 12 of 24 (never against the Malazan); Wraith-binding
+  researched by 15:00 in 12 of 24 (11:57-13:16); Summon Wraiths cast by 15:00 in 6 of 24 (once each).
+- **Hounds never over 7:** at most 4 alive at once in any match (the limit never reached).
+- **The three played-out matches:** the Shadow lost to the Malazan on Vathar Crossing at 21:31 and to the Whirlwind on Pale
+  Hills at 32:46, and beat the Teblor on Raraku at 18:36.
+- **Criterion 9:** no exception and no invariant failure in any of the 32 matches; every one stands or properly ended at its
+  last tick; no Shadow seat sat still (the longest stretch without a command while holding 100 gold and a worker was 579
+  ticks).
+
+Easy (4) reached Age II at 9:18-10:12 and waved at 5:56-6:10 with 11-12 army pop (18 × 0.6); Hard (4) at 8:21-11:10, waving
+at 6:08-6:11 with 24-26 army pop. On Hard against the Malazan the seat had no unit left at 15:00 but still stood (its
+buildings); against the Shadow it had lost every Thrall.
+
+**The data hash moved once (D44):** 4A5DDEA4C39B9623 -> 10627DEC81E3A374 (the golden replay's header, `cross_map_seed1.replay`, regenerated;
+its `k` lines are unchanged, since it plays no Shadow unit). Older saves and recordings stop loading (`DataMismatch`).
 
 ## Art notes
 
@@ -419,7 +507,7 @@ bonus** is extra gather rate (docs/02: Hard's 40%); **expands after** is the ear
 ## Schema gaps (D-R38)
 
 What each mechanic on this page needs from the loader on `main` (2026-11-14; G1 re-read 2026-11-18 by D34: built by
-M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4; G5 re-read 2026-11-28 by D41: built by M8-5; G6, G7 and G8 re-read 2026-11-29 by D43: built by M8-6). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
+M8-2; G2 and G3 re-read 2026-11-24 by D35: built by M8-3; G4 re-read 2026-11-26 by D39: built by M8-4; G5 re-read 2026-11-28 by D41: built by M8-5; G6, G7 and G8 re-read 2026-11-29 by D43: built by M8-6; G1-G8 shipped 2026-11-30 by D44, G9-G14 still open). Every mechanic of the faction bonus, the unit notes, the summoned unit, the abilities, the techs and the AI
 sketch is listed once: either the field that holds it today,
 or a gap row below with the field the data track would want (a proposal; the sim track names the real one).
 
@@ -449,14 +537,14 @@ or a gap row below with the field the data track would want (a proposal; the sim
 
 | Gap | Mechanic | Why no field holds it | Field wanted (proposal) |
 | --- | --- | --- | --- |
-| G1 | Shadow Archer: Stealthed after 3 s without moving or attacking, anywhere | **Built (M8-2, 2026-11-17):** the field is on `main` (docs/03 "Implementation (M8-2)"), on test data only; no shipped unit carries it. Before M8-2, `forestStealth` was faction-wide and needed a tree, and no unit field gave a stealth | `units.json` `stillStealth { "status": "stealthed", "delay": 3 }` (docs/03 "For the data track (M8-2)"): held while the unit has not moved, attacked or cast, or lost hp for `delay`; the Archer's row carries it when the roster lands |
-| G2 | Shadow Archer: the first shot from stealth deals +50% | **Built (M8-3, 2026-11-20):** the field is on `main` (docs/03 "Implementation (M8-3)"), on test data only; no shipped unit carries it. Before M8-3 no attack field read the attacker's stealth (`damageBonus` was a status's, frenzied kind) | `units.json` `shadow_archer` `"attack": { "fromStealthBonus": 0.5 }`, beside its other attack fields (docs/03 "For the data track (M8-3)"): a hit whose attacker is Stealthed, and not Revealed, when its damage is worked out (an arrow when it lands) deals ×1.5, from any stealth; the Archer's row carries it when the roster lands |
-| G3 | Pack Hunter: +10% damage per other Hound within 8 m, max +30% | **Built (M8-3, 2026-11-20):** the trigger is on `main` (docs/03 "Implementation (M8-3)"), on test data only; no shipped unit carries it. Before M8-3 the passive triggers were `whenBelowHp`, `onDeath`, `onHit`, and nothing counted nearby friends | `units.json` `shadow_hound` `"passives": [{ "trigger": "nearbyOwn", "units": ["shadow_hound"], "radius": 8, "damageBonus": 0.1, "maxStacks": 3 }]` (docs/03 "For the data track (M8-3)"; the page proposed `nearbyAllies`): the owner's other live Hounds whose centre is within 8 m, counted when the hit's damage is worked out, at most 3; the Hound's row carries it when the roster lands |
-| G4 | At most 7 Hounds alive at once | **Built (M8-4, 2026-11-26):** the field is on `main` (docs/03 "Implementation (M8-4)"), on test data only; no shipped unit carries it. Before M8-4 there was no per-type limit, and only the population cap limited training | `units.json` `shadow_hound` `"maxAlive": 7`, beside its other fields (docs/03 "For the data track (M8-4)"): the player's live Hounds, however made (a summon included), plus those its queued items will spawn (a pack item counts its whole pack; the Hound's `spawnCount` is 1); a Train that would pass 7 is refused, nothing paid (the button reads "Limit reached"). Training only: a summon is never refused. The computer player trains the other units of its mix at the limit, and a `train` step of Hounds counts as done there. The Hound's row carries it when the roster lands |
-| G5 | Shadow-step: the caster and own non-siege units within 4 m move to the point, keeping their formation; blocked cells snap to the nearest free one | **Built (M8-5, 2026-11-28):** the effect is on `main` (docs/03 "Implementation (M8-5)"), on test data only; no shipped ability carries it. Before M8-5 `teleport` was a planned effect kind the loader turned away, and no effect field named the slots a group ability leaves behind | effect `{ "kind": "teleport", "exceptSlots": ["siege"] }` on a `targetGround` ability with `affects` `own_units` (docs/03 "For the data track (M8-5)"): its `radius` the gather radius (4), its `range` the farthest cast point (12); the caster goes whatever its slot, own units only, and the kept formation and the snap (3 rings of cells) are the rule, not fields; the K'risnan Sorcerer's Shadow-step carries it when the roster lands |
-| G6 | The Wraith as a unit type with no slot, no producer, no cost or train time | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped unit carries it. Before M8-6 `units.json` took exactly one unit per template slot and every unit needed `trainedAt`, `cost`, `pop` and `trainTime` | `"slot": "summoned"` (docs/03 "For the data track (M8-6)"): any number of such rows beside the seven template units; `trainedAt`, `cost`, `pop`, `trainTime`, `requires` and `maxAlive` are each a load error on it; a `spawn` effect of its own faction must name it, and no `ai.json` train step or army mix may; the Wraith's row carries it when the roster lands |
-| G7 | Wraith-binding: K'risnan Sorcerers gain Summon Wraiths | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped ability carries it. Before M8-6 an ability had no `requires`, and no tech `stat` (`attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration`) grants an ability | `abilities.json` `requires` `["shadow_wraith_binding"]` (docs/03 "For the data track (M8-6)"): read as a unit's `requires` (techs, own finished buildings), tested when a cast starts and never after; until met the order is turned down with nothing spent and the computer player leaves the ability alone; Summon Wraiths carries it when the roster lands |
-| G8 | The AI casts Summon Wraiths | **Built (M8-6, 2026-11-29):** the rule is on `main` (docs/03 "Implementation (M8-6)"), on test data only; no shipped ability carries it. Before M8-6 the computer player sent a summon only when `ai.castMinTargets` enemies stood within its `radius`, and a spawn-only summon has no `radius`, so no seat ever sent one | no new field (docs/03 "For the data track (M8-6)"): the computer player casts a spawn-only summon at the caster when `ai.castMinTargets` enemies it sees stand within the caster type's data `sight`, once the ability's `requires` is met, on Easy, Normal and Hard |
+| G1 | Shadow Archer: Stealthed after 3 s without moving or attacking, anywhere | **Built (M8-2, 2026-11-17):** the field is on `main` (docs/03 "Implementation (M8-2)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-2, `forestStealth` was faction-wide and needed a tree, and no unit field gave a stealth | `units.json` `stillStealth { "status": "stealthed", "delay": 3 }` (docs/03 "For the data track (M8-2)"): held while the unit has not moved, attacked or cast, or lost hp for `delay`; the Archer's row carries it (D44) |
+| G2 | Shadow Archer: the first shot from stealth deals +50% | **Built (M8-3, 2026-11-20):** the field is on `main` (docs/03 "Implementation (M8-3)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-3 no attack field read the attacker's stealth (`damageBonus` was a status's, frenzied kind) | `units.json` `shadow_archer` `"attack": { "fromStealthBonus": 0.5 }`, beside its other attack fields (docs/03 "For the data track (M8-3)"): a hit whose attacker is Stealthed, and not Revealed, when its damage is worked out (an arrow when it lands) deals ×1.5, from any stealth; the Archer's row carries it (D44) |
+| G3 | Pack Hunter: +10% damage per other Hound within 8 m, max +30% | **Built (M8-3, 2026-11-20):** the trigger is on `main` (docs/03 "Implementation (M8-3)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-3 the passive triggers were `whenBelowHp`, `onDeath`, `onHit`, and nothing counted nearby friends | `units.json` `shadow_hound` `"passives": [{ "trigger": "nearbyOwn", "units": ["shadow_hound"], "radius": 8, "damageBonus": 0.1, "maxStacks": 3 }]` (docs/03 "For the data track (M8-3)"; the page proposed `nearbyAllies`): the owner's other live Hounds whose centre is within 8 m, counted when the hit's damage is worked out, at most 3; the Hound's row carries it (D44) |
+| G4 | At most 7 Hounds alive at once | **Built (M8-4, 2026-11-26):** the field is on `main` (docs/03 "Implementation (M8-4)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-4 there was no per-type limit, and only the population cap limited training | `units.json` `shadow_hound` `"maxAlive": 7`, beside its other fields (docs/03 "For the data track (M8-4)"): the player's live Hounds, however made (a summon included), plus those its queued items will spawn (a pack item counts its whole pack; the Hound's `spawnCount` is 1); a Train that would pass 7 is refused, nothing paid (the button reads "Limit reached"). Training only: a summon is never refused. The computer player trains the other units of its mix at the limit, and a `train` step of Hounds counts as done there. The Hound's row carries it (D44) |
+| G5 | Shadow-step: the caster and own non-siege units within 4 m move to the point, keeping their formation; blocked cells snap to the nearest free one | **Built (M8-5, 2026-11-28):** the effect is on `main` (docs/03 "Implementation (M8-5)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-5 `teleport` was a planned effect kind the loader turned away, and no effect field named the slots a group ability leaves behind | effect `{ "kind": "teleport", "exceptSlots": ["siege"] }` on a `targetGround` ability with `affects` `own_units` (docs/03 "For the data track (M8-5)"): its `radius` the gather radius (4), its `range` the farthest cast point (12); the caster goes whatever its slot, own units only, and the kept formation and the snap (3 rings of cells) are the rule, not fields; the K'risnan Sorcerer's Shadow-step carries it (D44) |
+| G6 | The Wraith as a unit type with no slot, no producer, no cost or train time | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-6 `units.json` took exactly one unit per template slot and every unit needed `trainedAt`, `cost`, `pop` and `trainTime` | `"slot": "summoned"` (docs/03 "For the data track (M8-6)"): any number of such rows beside the seven template units; `trainedAt`, `cost`, `pop`, `trainTime`, `requires` and `maxAlive` are each a load error on it; a `spawn` effect of its own faction must name it, and no `ai.json` train step or army mix may; the Wraith's row carries it (D44) |
+| G7 | Wraith-binding: K'risnan Sorcerers gain Summon Wraiths | **Built (M8-6, 2026-11-29):** the field is on `main` (docs/03 "Implementation (M8-6)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-6 an ability had no `requires`, and no tech `stat` (`attack`, `armor`, `range`, `hp`, `abilityCooldown`, `statusDuration`) grants an ability | `abilities.json` `requires` `["shadow_wraith_binding"]` (docs/03 "For the data track (M8-6)"): read as a unit's `requires` (techs, own finished buildings), tested when a cast starts and never after; until met the order is turned down with nothing spent and the computer player leaves the ability alone; Summon Wraiths carries it (D44) |
+| G8 | The AI casts Summon Wraiths | **Built (M8-6, 2026-11-29):** the rule is on `main` (docs/03 "Implementation (M8-6)"); shipped by D44 (2026-11-30) in the Shadow's files. Before M8-6 the computer player sent a summon only when `ai.castMinTargets` enemies stood within its `radius`, and a spawn-only summon has no `radius`, so no seat ever sent one | no new field (docs/03 "For the data track (M8-6)"): the computer player casts a spawn-only summon at the caster when `ai.castMinTargets` enemies it sees stand within the caster type's data `sight`, once the ability's `requires` is met, on Easy, Normal and Hard |
 | G9 | Raid at ~5:00: 3 Aptorian Stalkers hit the enemy wood line and fall back when an army appears | An opening has one wave threshold and target rule; no raid party | an opening `raids: [{ "at": { "time": 300 }, "unit": "shadow_aptorian_stalker", "count": 3, "target": "wood" }]` |
 | G10 | Archers wait in forests on the enemy's likely path; the army prefers to engage near forests | The AI rallies at a point by the hall and attacks the nearest known building | a `rules.json` / opening rally preference `rallyNear: "forest"` |
 | G11 | 2nd Edur Longhall next to a forest when army ≥ 14 pop | An `expand` step fires at its trigger (time, pop or workers) near the nearest free gold mine | a step condition `armyPop`, and an expansion site preference `near: "forest"` |
@@ -464,13 +552,14 @@ or a gap row below with the field the data track would want (a proposal; the sim
 | G13 | Disengages if losing and re-hides | The retreat goes home at a loss share; it doesn't look for a forest | `retreat.to: "forest"` (fall back to the nearest forest cell instead of the hall) |
 | G14 | Hounds answer enemy Ranged and Casters | `rules.json` `ai.counters` is one rule by slot for every faction and gives the Unique slot nothing (the Teblor's same request, D-R36) | a per-faction `ai.json` `counters` override (the faction's own answer list for an enemy slot). A `unique` answer in the shared `rules.json` `ai.counters` loads today (an answer list takes any slot id), but it is not enough: the shared rule would send every faction's unique (the Sapper, the War-dog, the Zealot) against enemy Ranged and Casters too |
 
-## Owner review (D-R38, proposed)
+## Owner review (D44, shipped)
 
-The words the Shadow files would carry, for the owner to read (codenames, as the other factions' files; the release names
+The words the Shadow files carry since D44, for the owner to read (codenames, as the other factions' files; the release names
 are the table above, and none of them appears here). Each description is one or two short sentences of at most 144
 characters, names only Shadow things, and says "needs X" exactly for a building's requirements (the content pins' rules
-for every faction). The Archer's, the Hound's, the Wraith's and the two abilities' numbers are the page's; they are copied
-when the roster lands, since every schema they need exists: G1-G8 (M8-2 to M8-6). Since D35 the content checks read the two bonuses in a
+for every faction). D-R38 proposed them; D44 shipped them to the letter, with one change: the opening's description, re-read
+against the first measurement (below the table). The Archer's, the Hound's, the Wraith's and the two abilities' numbers are
+the page's, on the schemas G1-G8 (M8-2 to M8-6). Since D35 the content checks read the two bonuses in a
 unit's description: a unit with `attack.fromStealthBonus` must state it ("50% more damage" in its first-shot sentence), one
 with a `nearbyOwn` passive its per-Hound percent, its cap and its reach (`Content/UnitHitBonusText`); the Archer's and the
 Hound's sentences below pass it. Since D-H10 (BUG-1690) that check reads a percentage as a hit bonus only when the unit
@@ -489,13 +578,13 @@ once." ("are alive" or "living" after another noun reads as a count of targets, 
 unit without `maxAlive` either would pass the limit check unread; on the Hound both still read, since "Hounds" is its own
 name. A description that means a limit uses one of the three ways above. Since D-H11 the readiness check
 (`Content/PagePinReadinessTests`) holds the G4 row to the Hound's note and this sentence too. Since D41
-`Content/ShadowStepPagePinTests` loads Shadow-step's fields from the "Abilities" bullet on a copy of the data, with the
-name and description below, and holds its Abilities row and its description to the ability checks. Since D43
-`Content/ShadowSummonPagePinTests` writes the Wraith's row from "Summoned unit" and Summon Wraiths from its "Abilities"
-bullet, with the names and descriptions below, into a copy of the data with a fourth, Shadow-shaped faction
-(`Content/ShadowRosterCopy`), loads it, and holds every number of both rows to the loaded definitions and to docs/03.
-Since D-H12 (BUG-1968) it also holds every place that writes those numbers again: each field of "The row as it will be
-written" (and its "melee is 0.5 m" and "20 s lifetime") to the table row, the Targets cell to docs/03, and "gone after
+`Content/ShadowStepPagePinTests` loads Shadow-step's fields from the "Abilities" bullet, with the name and description
+below, and holds them, its Abilities row and its description to the shipped ability (D44; before, to a copy). Since D43
+`Content/ShadowSummonPagePinTests` reads the Wraith's row from "Summoned unit" and Summon Wraiths from its "Abilities"
+bullet, with the names and descriptions below, and since D44 holds every number of both rows to the shipped files and to
+docs/03 (D43 held them to a copy with a fourth, Shadow-shaped faction, `Content/ShadowRosterCopy`).
+Since D-H12 (BUG-1968) it also holds every place that writes those numbers again: each field of "The row as shipped" (D-H12's
+"The row as it will be written") (and its "melee is 0.5 m" and "20 s lifetime") to the table row, the Targets cell to docs/03, and "gone after
 20 s", the bullet's spawn lifetime, Summon Wraiths' Schema gaps row and the two descriptions below (a count before
 "Wraiths", seconds before "seconds", no other number) to the loaded definitions.
 
@@ -524,10 +613,71 @@ written" (and its "melee is 0.5 m" and "20 s lifetime") to the table row, the Ta
 | `techs.json` | `shadow_wraith_binding` | Wraith-binding | Binds the restless dead to the K'risnan: Sorcerers gain Summon Wraiths. Needs Age II. |
 | `abilities.json` | `shadow_step` | Shadow-step | Moves the caster and own soldiers within 4 m to a point up to 12 m away in an instant, keeping their formation. Siege stays behind. |
 | `abilities.json` | `summon_wraiths` | Summon Wraiths | Summons 3 Wraiths beside the caster. They fight for 20 seconds, then fade. |
-| `ai.json` opening | `standard` | Forest ambush | Warrior Lodge, Archer's Shade and Shadow Kennels first; a wave at 18 army pop, then Age II brings K'risnan Sorcerers and Hounds. |
+| `ai.json` opening | `standard` | Forest ambush | Warrior Lodge, Archer's Shade and Shadow Kennels first, then a wave at 18 army pop. |
 
-The opening's description promises only what its steps and mix make sure of (BUG-1390's lesson); it is re-read against
-the first measurement before it ships.
+The opening's description promises only what its steps and mix make sure of (BUG-1390's lesson). D-R38 proposed "...; a
+wave at 18 army pop, then Age II brings K'risnan Sorcerers and Hounds."; the first measurement (D44) shows the first half on
+Normal in every match (a wave at 6:17-7:07 of 18-20 army pop) but not the second: on Normal the seat reached Age II at 8:54-13:59
+or never (4 of 24 matches), and had a K'risnan Sorcerer or a Hound alive at 15:00 in 12 of 24, never against the Malazan.
+So the shipped description stops at the wave, the plan stays the page's, and the late Age II is filed for the balance pass
+(BUG-2020).
+
+**The shipped numbers (D44).** Every Shadow entry as `game/data/factions/shadow/` writes it (seconds as the files write
+them; the content pins hold each to the tables above). Units (the seven template rows and the summoned Wraith):
+
+| Id | HP | Armor | Class | Attack | Type | CD | Range | Windup | Targets | Speed | Sight | Radius | Cost (G/W) | Pop | Train | Other fields |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `shadow_thrall` | 40 | 0 | light | 4 | melee | 1.5 | 0.5 | 0.3 | all | 4.0 | 14 | 0.4 | 50 / 0 | 1 | 12 | trained at `shadow_longhall`; tags worker, biological |
+| `shadow_edur_warrior` | 115 | 2 | heavy | 11 | melee | 1.5 | 0.5 | 0.3 | all | 3.4 | 14 | 0.4 | 60 / 20 | 1 | 18 | `bonusVs` mounted 1.5; at `shadow_warrior_lodge`; tags infantry, biological |
+| `shadow_archer` | 50 | 0 | light | 9 | pierce | 2.0 | 15 | 0.4 | all | 3.4 | 18 | 0.4 | 45 / 50 | 1 | 22 | projectile `arrow`; `fromStealthBonus` 0.5; `stillStealth` stealthed, 3; at `shadow_archers_shade`; tags infantry, biological |
+| `shadow_aptorian_stalker` | 140 | 1 | mounted | 12 | melee | 1.6 | 0.5 | 0.3 | all | 6.4 | 20 | 0.7 | 95 / 30 | 2 | 26 | `bonusVs` light 1.5; at `shadow_kennels`; tags cavalry, biological |
+| `shadow_krisnan_sorcerer` | 60 | 0 | light | 9 | magic | 2.2 | 12 | 0.4 | all | 3.2 | 16 | 0.4 | 100 / 60 | 2 | 30 | splash 1.5; detector 10; projectile `magic_bolt`; abilities `shadow_step`, `summon_wraiths`; at `shadow_sanctum`; tags caster, biological |
+| `shadow_edur_ram` | 220 | 6 | heavy | 55 | siege | 3.0 | 0.5 | 0.3 | buildings | 2.6 | 10 | 0.9 | 150 / 120 | 3 | 36 | at `shadow_ram_shed`; tags siege, mechanical |
+| `shadow_hound` | 220 | 2 | mounted | 16 | melee | 1.4 | 0.5 | 0.3 | all | 6.8 | 18 | 0.7 | 150 / 50 | 3 | 32 | requires `age_ii`; `nearbyOwn` `shadow_hound`, 8 m, 0.1, at most 3; `maxAlive` 7; at `shadow_kennels`; tags biological |
+| `shadow_wraith` | 40 | 0 | light | 8 | magic | 1.5 | 0.5 | 0.3 | all | 4.5 | 12 | 0.4 | — | — | — | slot `summoned`; tags infantry |
+
+Every unit's `model` is `shadow/<id>` (no model file exists yet, so each is drawn as a capsule), and none sets `scale` or
+`spawnCount` (1). Buildings (the template's, as "Buildings" says):
+
+| Id | HP | Armor | Cost (G/W) | Build (s) | Footprint | Pop | Drop-off | Requires | Other fields |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `shadow_longhall` | 2400 | 2 | 275 / 275 | 90 | 4×4 | 10 | yes | — | — |
+| `shadow_hearth_house` | 500 | 1 | 0 / 50 | 20 | 2×2 | 8 | no | — | — |
+| `shadow_thrall_camp` | 600 | 1 | 0 / 75 | 25 | 2×2 | 0 | yes | — | — |
+| `shadow_warrior_lodge` | 1200 | 2 | 0 / 150 | 40 | 3×3 | 0 | no | — | — |
+| `shadow_archers_shade` | 1200 | 2 | 0 / 150 | 40 | 3×3 | 0 | no | — | — |
+| `shadow_kennels` | 1200 | 2 | 75 / 150 | 45 | 3×3 | 0 | no | `shadow_warrior_lodge` | — |
+| `shadow_blackwood_forge` | 1000 | 2 | 100 / 100 | 40 | 3×3 | 0 | no | — | — |
+| `shadow_sanctum` | 1200 | 2 | 150 / 150 | 50 | 3×3 | 0 | no | `age_ii` | — |
+| `shadow_ram_shed` | 1400 | 2 | 150 / 200 | 55 | 3×3 | 0 | no | `age_ii` | — |
+| `shadow_spire` | 800 | 2 | 50 / 125 | 35 | 2×2 | 0 | no | `age_ii` | sight 24; attack 10 pierce, cooldown 2, range 18, windup 0.4, projectile `arrow`, targets units; detector 16 |
+
+The tech and the abilities:
+
+| Id | Numbers |
+| --- | --- |
+| `shadow_wraith_binding` | researched at the `forge` slot; 200 / 150; 45 s; requires `age_ii`; `effects` `[]` |
+| `shadow_step` | `targetGround`; range 12; radius 4; cast 1.0 s; cooldown 40 s; `affects` `own_units`; `autocast` false; effect `teleport`, `exceptSlots` siege |
+| `summon_wraiths` | `summon`; cast 1.0 s; cooldown 50 s; `autocast` false; requires `shadow_wraith_binding`; effect `spawn` `shadow_wraith`, count 3, lifetime 20 |
+| faction | `forestStealth` stealthed, 3, `exceptSlots` siege; palette `#8A8C8E` / `#46505A` / `#5A4A7A` |
+
+**What the page left to the data track, decided by D44** (each the owner's to change):
+
+- **`model`:** `shadow/<id>` for all eight units; no file exists, so each is drawn as a capsule. Right for now: the art pass
+  adds the files under those names.
+- **`radius`:** by class, as the Malazan and the Whirlwind: 0.4 for the foot units (Thrall, Edur Warrior, Shadow Archer,
+  K'risnan Sorcerer, Wraith), 0.7 for the mounted Aptorian Stalker and Hound of Shadow, 0.9 for the Edur Ram.
+- **`windup`:** by attack kind: 0.3 s for every melee blow (the Ram's too, as the Battering Ram's), 0.4 s for the Archer's
+  bow and the Sorcerer's magic.
+- **`tags`:** worker / infantry / cavalry / caster / siege by slot, as the other factions; `biological` on the living,
+  `mechanical` on the Ram. The Hound is `biological` only (a beast, as the War-dog), and the Wraith `infantry` only (a
+  spirit: docs/01 2026-11-29 (c) (4)). No shipped tech applies by tag.
+- **Projectiles:** the Archer's and the Spire's `arrow` (the Whirlwind's and the Teblor's bow and tower), the Sorcerer's
+  `magic_bolt`; none added to `common/projectiles.json`.
+- **`bonusVs`:** as "Unit notes" gives it: the Edur Warrior ×1.5 vs mounted, the Aptorian Stalker ×1.5 vs light, no other
+  (the Archer carries none: its note gives the first shot, not a class bonus).
+- **`palette`:** ash grey `#8A8C8E`, slate `#46505A`, dusk violet `#5A4A7A` (primary, secondary, accent), from "Art notes";
+  the dark teal is left for a later art pass.
 
 **Counter answers (the data track's proposal, the owner's call).** The shared rule gives the Shadow the answers in "How the
 AI adapts". The proposal adds the Hound of Shadow (the Unique slot) where the design sends it, "run down anything that
@@ -561,7 +711,7 @@ order; the last is Q4. Where the page already reads that way, the line says wher
 - Shadow-step carries own units only: siege stays, Wraiths go. Already so: Abilities ("Shadow-step as built") and G5, built
   so by M8-5.
 - The faction's `displayName` is "Shadow" and its bonus "Children of Shadow" (the owner's taste: it starts like the
-  Teblor's "Children of the Mountains"). Already so: "Owner review (D-R38, proposed)".
+  Teblor's "Children of the Mountains"). Already so: "Owner review (D44, shipped)" (D-R38 proposed it).
 - The opening builds a Blackwood Forge because Wraith-binding is researched there. Already so: opening step 22.
 - (Q4) The content checks that refuse another faction's names blank out the faction's own names first ("Edur Warrior"
   and "Warrior Lodge" contain the Teblor's "Warrior"); the units keep their names. Done in D-H9: `UnitContentTests` E
@@ -638,16 +788,18 @@ D43: the Wraith's and Summon Wraiths' names and descriptions in "Owner review" a
    check's code; not run, since the copy has no typed Techs rows for the Shadow). Recommendation: the roster task teaches
    both checks to read "<unit> gains <ability>" for every ability whose `requires` names the tech (the unit being the one
    whose `abilities` list carries it), both ways, with its own rows; the page keeps its cell.
+   **Done in D44** (docs/01 2026-11-29 (c) (4)): `TechContentTests.Grants`, read by B and C, with rows of its own.
 2. **Summon Wraiths' description fails the description check, which reads no spawn effect.**
    `AbilityContentTests.DescriptionProblems` takes an ability's numbers from its range, radius, cast, cooldown, duration
    and its damage, status and zone effects; a `spawn` effect's count and lifetime are not among them. On D43's copy the
    Owner review description gives two problems: "'3' has no unit word and is none of its data numbers" and "'20 seconds'
    reads as a duration, but its data duration is none" (run on the copy). Recommendation: the roster task adds a spawn
    effect's lifetime to the duration numbers and its count to the plain numbers, with its own rows; the description stays.
+   **Done in D44:** `AbilityContentTests.DescriptionProblems` reads both, with rows of its own; the description ships as written.
 3. **The Wraith's `tags`, `model`, `windup` and `radius` are not on the page.** docs/03 leaves them to the data track.
    D43's copy uses docs/03's `model` (`shadow/shadow_wraith`), `windup` 0.3 and `radius` 0.4, and `tags` `["infantry"]`.
    No rule reads a tag of the Wraith today (no shipped tech applies by tag). Recommendation: ship those four as the
-   copy has them (a spirit, so no `biological`).
+   copy has them (a spirit, so no `biological`). **Shipped so in D44** (docs/01 2026-11-29 (c) (4)).
 4. **The Wraith takes the Forge's two Armor upgrades.** A summon has its owner's techs and `siege: false` matches a
    summoned row (docs/03 "Implementation (M8-6)" A), so a Wraith summoned after Armor I and II has armor 2, not 0; the
    weapon upgrades miss it (they apply by attack type, and it strikes with `magic`). Recommendation: keep (a Wraith lives

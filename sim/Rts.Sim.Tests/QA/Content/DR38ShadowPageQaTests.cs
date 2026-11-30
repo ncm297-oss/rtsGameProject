@@ -307,7 +307,7 @@ public class DR38ShadowPageQaTests
     public void OwnerReview_CoversEveryRow_WithinTheLimit_WithoutAReleaseName()
     {
         string[] lines = Page();
-        int h = Array.IndexOf(lines, "## Owner review (D-R38, proposed)");
+        int h = PageTables.HeadingStartingWith(lines, "## Owner review"); // "(D44, shipped)" since D44
         Assert.True(h >= 0);
         List<string[]> review = PageTables.FirstTableRows(lines, h, stripBackticks: true);
         string[] ids = review.Select(r => r[1]).ToArray();

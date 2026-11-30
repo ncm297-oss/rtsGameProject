@@ -8,9 +8,9 @@ namespace Rts.Sim.Tests.Content;
 /// <summary>
 /// D43: shadow.md's Wraith and Summon Wraiths against the rules as built (M8-6, docs/03 "Implementation (M8-6)" and "For the
 /// data track (M8-6)"). The load-and-compare row: the Wraith's <c>units.json</c> row written from the "Summoned unit" table and
-/// Summon Wraiths' entry written from its "Abilities" bullet load through the real loader on <see cref="ShadowRosterCopy"/>
-/// (a fourth, Shadow-shaped faction), and every number of the page's Wraith row and Summon Wraiths row equals the loaded
-/// definition; the page's numbers are also docs/03's. Since D-H12 (BUG-1968) it also reads every place that writes those
+/// Summon Wraiths' entry written from its "Abilities" bullet are the shipped file entries field for field (D44; until D44 they
+/// were loaded on <see cref="ShadowRosterCopy"/>, a fourth, Shadow-shaped faction), and every number of the page's Wraith row
+/// and Summon Wraiths row equals the shipped definition; the page's numbers are also docs/03's. Since D-H12 (BUG-1968) it also reads every place that writes those
 /// numbers again: "The row as it will be written" (each field pair and the inline <c>attack</c> block, held to the table row),
 /// the Targets cell (against docs/03), "gone after 20 s", the bullet's "20 s is the spawn's lifetime", Summon Wraiths'
 /// Schema gaps row and the two Owner review descriptions (held to the loaded definitions). The Summon Wraiths row passes the ability pin's every column on that
@@ -72,16 +72,19 @@ public class ShadowSummonPagePinTests
             problems.Add($"Summon Wraiths `requires`: page {Scalar(fields["requires"])}, the Techs table's faction upgrade [\"{tech}\"]");
         if (fieldProblems.Count > 0) return problems;
 
-        // The copy written from the page loads.
-        DataLoadResult r = ShadowRosterCopy.Load(shadow, null, out _);
-        if (!r.Ok)
+        // D44: the shipped files hold both rows (D43 loaded them from the page into ShadowRosterCopy). The page's rows, as the
+        // files would write them, equal the shipped file entries field for field; every number is then held to the loaded data.
+        GameData d = TestSim.Data;
+        int wi = d.FindUnit(ShadowSummonPage.WraithId), ai = d.FindAbility(ShadowSummonPage.SummonId);
+        if (wi < 0 || ai < 0)
         {
-            problems.AddRange(r.Errors.Select(e => "load: " + e));
+            problems.Add($"the shipped data has no {(wi < 0 ? ShadowSummonPage.WraithId : ShadowSummonPage.SummonId)}");
             return problems;
         }
-        GameData d = r.Data!;
-        UnitDef w = d.Units[d.FindUnit(ShadowSummonPage.WraithId)];
-        AbilityDef a = d.Abilities[d.FindAbility(ShadowSummonPage.SummonId)];
+        problems.AddRange(FileProblems("Wraith file", row, ShippedEntry("units.json", "units", ShadowSummonPage.WraithId)));
+        problems.AddRange(FileProblems("Summon Wraiths file", ShadowSummonPage.SummonEntry(shadow), ShippedEntry("abilities.json", "abilities", ShadowSummonPage.SummonId)));
+        UnitDef w = d.Units[wi];
+        AbilityDef a = d.Abilities[ai];
         AbilityEffect spawn = a.Effects.Single();
 
         // Every number of the page's Wraith row equals the loaded unit.
@@ -148,6 +151,36 @@ public class ShadowSummonPagePinTests
     }
 
     private static string Targets(JsonNode? attack) => attack?["targets"] is JsonNode t ? Scalar(t) : Scalar(JsonValue.Create("all"));
+
+    /// <summary>The shipped Shadow file's entry <paramref name="id"/> of list <paramref name="list"/>, or null.</summary>
+    private static JsonObject? ShippedEntry(string file, string list, string id) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(TestDataDir.Shipped, "factions", "shadow", file)))![list]!.AsArray()
+            .FirstOrDefault(n => (string?)n!["id"] == id)?.AsObject();
+
+    /// <summary>
+    /// D44: <paramref name="page"/> (an entry as the page writes it) against the shipped file's <paramref name="file"/>, field for
+    /// field both ways, nested objects by their JSON (numbers compared as numbers: 1.0 is 1).
+    /// </summary>
+    private static List<string> FileProblems(string what, JsonObject page, JsonObject? file)
+    {
+        var problems = new List<string>();
+        if (file == null) { problems.Add($"{what}: the shipped file has no entry"); return problems; }
+        foreach (string key in page.Select(kv => kv.Key).Union(file.Select(kv => kv.Key)))
+        {
+            string p = Canon(page[key]), f = Canon(file[key]);
+            if (p != f) problems.Add($"{what} `{key}`: page {p}, file {f}");
+        }
+        return problems;
+    }
+
+    /// <summary>A JSON value with every number written as <see cref="Scalar"/> writes it, so "1.0" and "1" agree.</summary>
+    private static string Canon(JsonNode? n) => n switch
+    {
+        null => "(absent)",
+        JsonObject o => "{" + string.Join(",", o.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + ":" + Canon(kv.Value))) + "}",
+        JsonArray a => "[" + string.Join(",", a.Select(Canon)) + "]",
+        _ => Scalar(n),
+    };
 
     private static double Num(string text) => double.Parse(text, CultureInfo.InvariantCulture);
 
@@ -235,14 +268,17 @@ public class ShadowSummonPagePinTests
         return problems;
     }
 
-    /// <summary>Criterion 2: on the page as written the Wraith's and Summon Wraiths' rows load, and every number equals the loaded definition and docs/03.</summary>
+    /// <summary>
+    /// Criterion 2: the Wraith's and Summon Wraiths' rows as the page writes them are the shipped file entries (D44; D43 loaded
+    /// them into a copy), and every number equals the loaded definition and docs/03.
+    /// </summary>
     [Fact]
     public void TheWraithAndSummonWraiths_LoadAsThePageWritesThem_EveryNumberEqual()
     {
         List<string> problems = Problems(Page(), Docs03());
         Assert.True(problems.Count == 0, "shadow.md Wraith / Summon Wraiths:\n" + string.Join("\n", problems));
-        // Not vacuous: the loaded rows are the ones the brief lists.
-        GameData d = ShadowRosterCopy.Data();
+        // Not vacuous: the shipped rows are the ones the brief lists.
+        GameData d = TestSim.Data;
         UnitDef w = d.Units[d.FindUnit(ShadowSummonPage.WraithId)];
         AbilityDef a = d.Abilities[d.FindAbility(ShadowSummonPage.SummonId)];
         int s = SimConstants.TicksPerSecond;
@@ -354,7 +390,7 @@ public class ShadowSummonPagePinTests
             {
                 int h = Array.IndexOf(lines, ShadowSummonPage.SummonedHeading);
                 int s = Array.FindIndex(lines, h, l => l.StartsWith(ShadowSummonPage.RowAsWrittenStart, StringComparison.Ordinal));
-                Assert.True(h >= 0 && s > h, "shadow.md \"Summoned unit\" has no 'The row as it will be written' paragraph");
+                Assert.True(h >= 0 && s > h, $"shadow.md \"Summoned unit\" has no '{ShadowSummonPage.RowAsWrittenStart}' paragraph");
                 int e = s;
                 while (e + 1 < lines.Length && lines[e + 1].Length > 0) e++;
                 return (s, e);
@@ -425,15 +461,16 @@ public class ShadowSummonPagePinTests
     }
 
     /// <summary>
-    /// Criterion 4: on the copy that carries Summon Wraiths (and Shadow-step) on the K'risnan Sorcerer, shadow.md's own
-    /// "Abilities" table passes <see cref="AbilityContentTests.Compare"/> in every column, the Effect cell's wording rules
-    /// included ("Spawn", "own units", "No effect on buildings"), with no pending allowance.
+    /// Criterion 4: on the shipped files (D44; D43 ran it on <see cref="ShadowRosterCopy"/>), which carry Summon Wraiths and
+    /// Shadow-step on the K'risnan Sorcerer, shadow.md's own "Abilities" table passes <see cref="AbilityContentTests.Compare"/>
+    /// in every column, the Effect cell's wording rules included ("Spawn", "own units", "No effect on buildings"), with no
+    /// pending allowance.
     /// </summary>
     [Fact]
-    public void TheAbilitiesTable_PassesTheAbilityPin_OnTheCopy_EveryColumn()
+    public void TheAbilitiesTable_PassesTheAbilityPin_OnTheShippedFiles_EveryColumn()
     {
         Assert.Empty(AbilityContentTests.PendingAbilities);
-        GameData d = ShadowRosterCopy.Data();
+        GameData d = TestSim.Data;
         AbilityContentTests.Result r = AbilityContentTests.Compare(d, d.Abilities, ShadowRosterCopy.Faction, Page());
         Assert.True(r.Problems.Count == 0, string.Join("\n", r.Problems));
         Assert.Empty(r.Reports);

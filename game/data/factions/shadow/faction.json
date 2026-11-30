@@ -1,0 +1,15 @@
+{
+  "id": "shadow",
+  "displayName": "Shadow",
+  "description": "Grey-skinned sea clans and the Hounds of their dusk realm. They hide in forests, strike from stealth and run down whoever flees.",
+  "bonus": {
+    "displayName": "Children of Shadow",
+    "description": "Units other than siege that stand in or beside a forest and have not attacked or lost hit points for 3 seconds become Stealthed."
+  },
+  "forestStealth": { "status": "stealthed", "delay": 3, "exceptSlots": ["siege"] },
+  "resources": {
+    "gold": { "displayName": "Gold" },
+    "wood": { "displayName": "Wood" }
+  },
+  "palette": { "primary": "#8A8C8E", "secondary": "#46505A", "accent": "#5A4A7A" }
+}

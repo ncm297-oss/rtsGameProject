@@ -33,6 +33,7 @@ public class D33QaTests(ITestOutputHelper output)
         dir.EditJson("factions/teblor/ai.json", root => root["openings"]![0] = D32TeblorOpeningReportTests.D32());
         D33BalanceReportTests.PutBackTheWaves(dir);
         Draw.DrawScenes.TakeOutDraw(dir); // M6-S13 (sim track, the hash move): the diff base had no draw block
+        ShadowShippedOff.Remove(dir); // D44: the diff base had no Shadow either (rule 58)
     }));
 
     /// <summary><c>main</c>'s data (the diff base), rebuilt from the shipped files.</summary>
@@ -49,8 +50,8 @@ public class D33QaTests(ITestOutputHelper output)
         // files with that block out, and D33's the D33 fixture on that copy (was TestSim.Data and a shipped copy).
         // D38 (data track, the hash move): the shipped Teblor opening is D37's three orders, so D34's data is the D34 fixture on
         // the shipped files with the draw block out (was DrawScenes.Off).
-        Assert.Equal(D34QaTests.D34Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
-        Assert.Equal(D33Hash, Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()).ContentHash());
+        Assert.Equal(D34QaTests.D34Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()).ContentHash());
+        Assert.Equal(D33Hash, ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D33Fixture()).ContentHash());
         int t = Main.FindFaction("teblor");
         Assert.Equal(26, Main.Ai[t].Openings[0].BuildOrder.Length);
         Assert.Equal(29, TestSim.Data.Ai[TestSim.Data.FindFaction("teblor")].Openings[0].BuildOrder.Length);

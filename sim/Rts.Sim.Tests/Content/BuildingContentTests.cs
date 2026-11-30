@@ -71,6 +71,20 @@ public class BuildingContentTests
             (BuildingSlot.SiegeWorks, "teblor_breakers_hall", "Breaker's Hall"),
             (BuildingSlot.WatchTower, "teblor_stone_cairn", "Stone Cairn"),
         },
+        // D44: shadow.md "Buildings".
+        ["shadow"] = new[]
+        {
+            (BuildingSlot.TownHall, "shadow_longhall", "Edur Longhall"),
+            (BuildingSlot.House, "shadow_hearth_house", "Hearth-house"),
+            (BuildingSlot.Camp, "shadow_thrall_camp", "Thrall Camp"),
+            (BuildingSlot.InfantryHall, "shadow_warrior_lodge", "Warrior Lodge"),
+            (BuildingSlot.RangedHall, "shadow_archers_shade", "Archer's Shade"),
+            (BuildingSlot.ShockHall, "shadow_kennels", "Shadow Kennels"),
+            (BuildingSlot.Forge, "shadow_blackwood_forge", "Blackwood Forge"),
+            (BuildingSlot.CasterHall, "shadow_sanctum", "K'risnan Sanctum"),
+            (BuildingSlot.SiegeWorks, "shadow_ram_shed", "Ram Shed"),
+            (BuildingSlot.WatchTower, "shadow_spire", "Shadow Spire"),
+        },
     };
 
     // docs/02 "Buildings" table plus "Economy" (pop, drop-off). Same for every faction.
@@ -105,8 +119,8 @@ public class BuildingContentTests
         ["malazan_sapper"] = BuildingSlot.SiegeWorks,
         ["whirlwind_zealot"] = BuildingSlot.InfantryHall,
         ["teblor_war_dog"] = BuildingSlot.ShockHall,
-        // D43: shadow.md "Units" (the Hound of Shadow trains at the Shadow Kennels), typed ahead of the roster so E reads a
-        // copy that carries it (ShadowRosterCopy) and the roster lands with its row.
+        // D43: shadow.md "Units" (the Hound of Shadow trains at the Shadow Kennels), typed ahead of the roster so E read a
+        // copy that carried it (ShadowRosterCopy); shipped since D44.
         ["shadow_hound"] = BuildingSlot.ShockHall,
     };
 
@@ -271,11 +285,12 @@ public class BuildingContentTests
         else Assert.Equal(new[] { $"{id} names {foreign}" }, problems);
     }
 
-    /// <summary>The Description cell of <paramref name="id"/>'s row in shadow.md's "Owner review (D-R38, proposed)" table.</summary>
+    /// <summary>The Description cell of <paramref name="id"/>'s row in shadow.md's "Owner review" table ("(D44, shipped)" since D44).</summary>
     private static string ShadowReviewDescription(string id)
     {
         string[] lines = PageTables.FactionLines("shadow");
-        int h = PageTables.Heading(lines, "## Owner review (D-R38, proposed)", "shadow.md");
+        int h = PageTables.HeadingStartingWith(lines, "## Owner review");
+        Assert.True(h >= 0, "shadow.md has no '## Owner review' section");
         return PageTables.FirstTableRows(lines, h, stripBackticks: true).Single(r => r[1] == id)[3];
     }
 

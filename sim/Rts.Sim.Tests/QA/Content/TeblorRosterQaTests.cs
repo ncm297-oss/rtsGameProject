@@ -90,10 +90,14 @@ public class TeblorRosterQaTests(ITestOutputHelper output)
         for (int i = 0; i < techs.Length; i++) Assert.Equal((techs[i], i), (techs[i], D.FindTech(techs[i])));
         for (int i = 0; i < abilities.Length; i++) Assert.Equal((abilities[i], i), (abilities[i], D.FindAbility(abilities[i])));
         Assert.Equal((0, 1, 2), (D.FindFaction("malazan"), D.FindFaction("whirlwind"), Teblor));
-        Assert.All(D.Units.Skip(units.Length), u => Assert.Equal(Teblor, u.Faction));
-        Assert.All(D.Buildings.Skip(buildings.Length), b => Assert.Equal(Teblor, b.Faction));
+        // D44: the Shadow (faction 3) is appended after the Teblor, so the Teblor ids run on to the first Shadow id.
+        Assert.All(D.Units.Skip(units.Length).Take(7), u => Assert.Equal(Teblor, u.Faction));
+        Assert.All(D.Buildings.Skip(buildings.Length).Take(10), b => Assert.Equal(Teblor, b.Faction));
+        Assert.All(D.Units.Skip(units.Length + 7), u => Assert.True(u.Faction > Teblor, $"{u.Key} after the Teblor's"));
+        Assert.All(D.Buildings.Skip(buildings.Length + 10), b => Assert.True(b.Faction > Teblor, $"{b.Key} after the Teblor's"));
         Assert.Equal((9, 3), (D.FindTech("teblor_blood_oil_anointing"), D.FindAbility("blood_oil_frenzy")));
-        Assert.Equal((21, 30, 10, 4), (D.Units.Length, D.Buildings.Length, D.Techs.Length, D.Abilities.Length));
+        Assert.Equal((21, 30, 10, 4), (D.Units.Count(u => u.Faction <= Teblor), D.Buildings.Count(b => b.Faction <= Teblor),
+            D.Techs.Count(t => t.Faction <= Teblor), D.Abilities.Count(a => a.Faction <= Teblor)));
     }
 
     /// <summary>
