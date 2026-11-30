@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (a test gap; the page is right today, no data or rule is wrong) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-29-0917, task D43 (QA focus 3: change each number on a page copy once) |
 | System | content tests (`Content/ShadowSummonPage`, `Content/ShadowSummonPagePinTests`), `docs/factions/shadow.md` "Summoned unit" |
-| Fixed by | |
+| Fixed by | D-H12: `ShadowSummonPagePinTests.Problems` reads the paragraph and the family; QA's five probes un-skipped |
 
 ## Repro
 1. Remove the `Skip` from `QA/Content/D43QaTests.ANumberChangedInTheRowAsItWillBeWritten_IsNamed`.
@@ -37,3 +37,18 @@ Smaller, same family (numbers the page writes that no row reads):
 Cheapest fix: parse the paragraph's field pairs (the same `FieldPair` regex `SummonFields` uses, plus the inline `attack`
 JSON) and compare each with the table row, or drop the numbers from the paragraph and point at the table. Not a blocker:
 every number listed in the brief is pinned in the table, the Abilities row and the bullet.
+
+## Fix (D-H12, developer)
+- `Content/ShadowSummonPage`: `RowAsWrittenText` / `RowAsWrittenFields` read the "The row as it will be written" paragraph's
+  field pairs and its inline `attack` block as JSON.
+- `Content/ShadowSummonPagePinTests.Problems`: each field of the paragraph (`id`, `slot`, `hp`, `armor`, `armorClass`,
+  `attack.value` / `type` / `cooldown` / `range` / `windup` / `targets`, `speed`, `sight`, `radius`, and any other pair it
+  writes) is held to the table row (`WraithRow`, whose `windup` and `radius` are docs/03's); its "melee is 0.5 m edge to edge"
+  to the data format's melee and its "The 20 s lifetime" to the table's Lifetime. The Targets cell is held to docs/03 (no
+  `targets` = "all"). Against the loaded definitions: "gone after 20 s", the bullet's "20 s is the spawn's `lifetime`", the
+  Schema gaps row's count, lifetime, cast and cooldown, and both Owner review descriptions (a number before "Wraiths" is the
+  spawn's count, before "seconds" its lifetime, any other number is named as unread).
+- Regression rows: `QA/Content/D43QaTests.ANumberChangedInTheRowAsItWillBeWritten_IsNamed` (5, un-skipped);
+  `Content/ShadowSummonPagePinTests.ANumberWrittenAgainOnThePage_IsNamed` (26) and two new
+  `ANumberChangedOnThePage_IsNamed` rows (Targets "ground", the bullet's spawn lifetime). Red before the fix: 32 of 50 failed
+  in the filtered run (every new row and QA's five), then green.

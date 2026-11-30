@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 (a red build on `main` if the data branch were merged as it is; blocks D43's merge only) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-29-0917, the Producer's merged build at the ACCEPT (sim `b19d14af` + view `93518738` + data `76cf2f00`) |
 | System | test helpers (`sim/Rts.Sim.Tests/Data/ShadowShapedCopy.cs`, `sim/Rts.Sim.Tests/Content/ShadowShapedCopy.cs`) |
-| Fixed by | |
+| Fixed by | D-H12: the data track's helper renamed to `ShadowRosterCopy` (`sim/Rts.Sim.Tests/Content/ShadowRosterCopy.cs`, namespace `Rts.Sim.Tests.Content`) in every file of `Content/` and `QA/Content/` and in shadow.md; the sim's `Data/ShadowShapedCopy.cs` untouched |
 
 ## Repro
 1. A clone of `studio/2026-11-29-0917-sim`; merge `origin/studio/2026-11-29-0917-view`, then

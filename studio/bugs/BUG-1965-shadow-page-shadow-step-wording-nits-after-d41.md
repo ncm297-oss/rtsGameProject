@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 (page wording; no data, no test is wrong) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-28-1607, task D41 (QA's notes, not filed by QA; filed by the Producer at the ACCEPT so they are not lost) |
 | System | docs (`docs/factions/shadow.md` "Abilities", "Schema gaps" G12, the AI section) |
-| Fixed by | |
+| Fixed by | D43 (shadow.md re-read after M8-6, QA PASS on its branch), landed on `main` by D-H12 |
 
 ## Repro
 Read `docs/factions/shadow.md` "Shadow-step as built" against docs/03 "Implementation (M8-5)" and
