@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 (docs wording; no count moves) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-29-2217, task M6-S17 (QA, tier full) |
 | System | docs/03 "Implementation (M6-S17)", T0's definition; `Stress/WinnerFinishTraceTests` (T0 sampling) |
-| Fixed by | |
+| Fixed by | The Producer at the 2026-11-29-2217 ACCEPT: the sentence in docs/03 "Implementation (M6-S17)" now says Normal thinks every 20 ticks and Hard every 10 (words only; `QA/M6S17QaTests.M3_Probe` holds the figures) |
 
 ## Repro
 1. docs/03 "Implementation (M6-S17)", the T0 paragraph: "sampled at every think tick (all seats think every 20 ticks)".

@@ -17409,8 +17409,9 @@ from the test assembly). No data byte, no save-format step, the golden replay un
 Each ends at today's tick (82,398 team 1; 105,094 seat 0; 90,357 seat 0; end hashes 23FCC5DBE1AB0A89, 64256DA2A8241836,
 4FF2B59C634CF8F7) and the class asserts that, plus the bucket sum below; everything else is printed.
 *T0* is the brief's: the first think after which the losing side's army worth (gold + wood of its live non-worker units,
-summed over the side) never again exceeds a third of the winning side's, sampled at every think tick (all seats think every
-20 ticks). It serves: in all three it falls where the last enemy army dies (M1: seat 3's 412 worth falls to 132 at 57,820;
+summed over the side) never again exceeds a third of the winning side's, sampled at every think tick of any seat (a Normal seat
+thinks every 20 ticks, a Hard seat every 10, so T0 can be a think of the losing side: M3's 41,890 is the losing Hard seat 1's,
+and the winning seat 0's first counted think is 41,900; no count changes. BUG-1995, corrected at the ACCEPT). It serves: in all three it falls where the last enemy army dies (M1: seat 3's 412 worth falls to 132 at 57,820;
 M2: 1,800 to 1,760 against 5,305; M3: 1,224 to 1,128 against 3,600). It starts before the "finishing" tail QA measured in
 M1 (about 64,000), because seat 3's last units fall between 57,820 and 64,000. *Buckets* (each think of each winning seat
 from T0 to the end in exactly one, read from the seat's board at the think's end): (1) `Board.Defending`; (2a) a wave on a
