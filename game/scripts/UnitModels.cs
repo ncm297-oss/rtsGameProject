@@ -36,6 +36,9 @@ namespace Rts.Game;
 /// and one <c>shot</c> riding it (the stone lying in the bucket, which the view hides while its shot is in the air and where the
 /// drawn shot starts). Every mesh of the file takes the type's team material. The bounds, top, contact rectangle and overhang
 /// are read from every mesh at rest, so a model split into parts measures as it did in one piece.
+/// M6-V36: a third motion, <c>hang</c> (the Ram's log, slung on ropes): the view moves the hung node along the arc of its ropes'
+/// lower ends without turning it (<see cref="Parts.HangPose"/>) and shears the rope node about the pivot so the ropes turn
+/// with it (<see cref="Parts.RopesPose"/>), on the same timing as a swing.
 /// </remarks>
 public sealed class UnitModels
 {
@@ -293,20 +296,80 @@ public sealed class UnitModels
         /// <summary>Every mesh node of the model but the body's, by path from the model's root.</summary>
         public NodePath[] Meshes { get; init; } = Array.Empty<NodePath>();
 
+        /// <summary>The hang node's path from the model's root (M6-V36: the Ram's log), or null when the file has none.</summary>
+        public NodePath? Hang { get; init; }
+
+        /// <summary>The hang node's transform under its parent at rest (its origin is the ropes' pivot).</summary>
+        public Transform3D HangRest { get; init; }
+
+        /// <summary>The hang's parent's transform in the model's frame (scale 1).</summary>
+        public Transform3D HangParentToModel { get; init; }
+
+        /// <summary>The axis the hang's ropes turn about, in its parent's frame (unit length).</summary>
+        public Vector3 HangAxis { get; init; }
+
+        /// <summary>The ropes' full turn from rest, radians (positive about +X: the hung part forward, toward -Z).</summary>
+        public float HangRadians { get; init; }
+
+        /// <summary>The ropes' length, m (scale 1): how far under the pivot the hung part is tied.</summary>
+        public float HangLength { get; init; }
+
+        /// <summary>The hang's rope node's path from the model's root (the ropes, turned with the hang), or null.</summary>
+        public NodePath? Ropes { get; init; }
+
+        /// <summary>The rope node's transform under its parent at rest (its origin at the pivot).</summary>
+        public Transform3D RopesRest { get; init; }
+
         /// <summary>The swing's transform under its parent turned by <paramref name="share"/> of its full turn (0: rest).</summary>
         public Transform3D SwingPose(float share) => new(new Basis(SwingAxis, SwingRadians * share) * SwingRest.Basis, SwingRest.Origin);
 
         /// <summary>The shot's origin in the model's frame (scale 1) with the swing turned by <paramref name="share"/> of its full turn.</summary>
         public Vector3 ShotInModel(float share) => SwingParentToModel * (SwingPose(share) * ShotOrigin);
+
+        /// <summary>
+        /// How far the hung part has moved in its parent's frame with its ropes turned by <paramref name="share"/> of their full
+        /// turn (M6-V36): the ropes' lower end turned about the axis, less where it hangs at rest. Exactly zero at 0.
+        /// </summary>
+        public Vector3 HangOffset(float share)
+        {
+            var rope = new Vector3(0f, -HangLength, 0f);
+            return new Basis(HangAxis, HangRadians * share) * rope - rope;
+        }
+
+        /// <summary>The hang's transform under its parent with its ropes turned by <paramref name="share"/> (M6-V36): moved by <see cref="HangOffset"/>, never turned (the part stays level).</summary>
+        public Transform3D HangPose(float share) => new(HangRest.Basis, HangRest.Origin + HangOffset(share));
+
+        /// <summary>
+        /// The rope node's transform under its parent with the ropes turned by <paramref name="share"/> (M6-V36): a shear about the
+        /// pivot that moves a point <see cref="HangLength"/> under it by <see cref="HangOffset"/> and keeps the pivot's height where
+        /// it is, so every rope (each tied at the pivot's height) turns about its own tie and its lower end stays on the hung part.
+        /// </summary>
+        public Transform3D RopesPose(float share)
+        {
+            Vector3 d = HangOffset(share);
+            float l = HangLength;
+            // I + d r^T / |r|^2 with r = (0, -l, 0): only the y column moves.
+            var shear = new Basis(Vector3.Right, Vector3.Up - d / l, Vector3.Back);
+            return new Transform3D(shear * RopesRest.Basis, RopesRest.Origin);
+        }
+
+        /// <summary>The centre of the hung part's rest origin in the model's frame (scale 1) with its ropes turned by <paramref name="share"/>.</summary>
+        public Vector3 HangInModel(float share) => HangParentToModel * HangPose(share).Origin;
     }
 
-    /// <summary>Type <paramref name="type"/>'s moving parts (M6-V35), or null for a type without (a figure, a capsule, the Ram).</summary>
+    /// <summary>Type <paramref name="type"/>'s moving parts (M6-V35; M6-V36: the Ram's hang), or null for a type without (a figure, a capsule).</summary>
     public Parts? PartsOf(int type) => Has(type) ? _parts[type] : null;
 
     /// <summary>Type <paramref name="type"/>'s swing's full turn in degrees (M6-V35: the Catapult's arm from rest to the stop beam); 0 without one.</summary>
     public float SwingDegrees(int type) => PartsOf(type) is Parts p && p.Swing != null ? Mathf.RadToDeg(p.SwingRadians) : 0f;
 
-    /// <summary>A rigid type's body mesh (M6-V35: the model without its moving parts, what its wreck draws), or null.</summary>
+    /// <summary>Type <paramref name="type"/>'s hang's full turn in degrees (M6-V36: the Ram's ropes from hanging straight to the log at its foremost); 0 without one.</summary>
+    public float HangDegrees(int type) => PartsOf(type) is Parts p && p.Hang != null ? Mathf.RadToDeg(p.HangRadians) : 0f;
+
+    /// <summary>
+    /// A rigid type's body mesh (M6-V35: the model without its moving parts, what its wreck draws), or null. M6-V36: with a
+    /// hang, the body with the hang and its ropes added at rest (a log has nowhere to go; the Catapult's arm is thrown clear).
+    /// </summary>
     public Mesh? BodyMesh(int type) => IsRigid(type) ? _bodyMesh[type] : null;
 
     /// <summary>The body mesh's transform in the model's frame (M6-V35; identity for a file built by the kit builder).</summary>
@@ -726,6 +789,8 @@ public sealed class UnitModels
                     meshBounds = allBounds;
                     contacts = ContactsOf(path, all, meshBounds, out overhang);
                     parts = ReadParts(probe, (MeshInstance3D)n, extras, path);
+                    // M6-V36: a hung part (the Ram's log) has nowhere to go when the machine dies: its wreck keeps it at rest.
+                    if (parts?.Hang != null) bodyMesh = WithHangAtRest(probe, (MeshInstance3D)n, parts);
                 }
                 break;
             }
@@ -880,40 +945,98 @@ public sealed class UnitModels
             if (n != body) meshes.Add(probe.GetPathTo(n));
         if (extras == null || !extras.TryGetValue(PartsKey, out Variant v) || v.Obj is not Godot.Collections.Dictionary parts)
             return meshes.Count == 0 ? null : new Parts { Meshes = meshes.ToArray() };
-        Node3D? swing = null, shot = null;
-        Vector3 axis = Vector3.Zero;
-        float radians = 0f;
+        Node3D? swing = null, shot = null, hang = null, ropes = null;
+        Vector3 axis = Vector3.Zero, hangAxis = Vector3.Zero;
+        float radians = 0f, hangRadians = 0f, length = 0f;
+        bool bad = false;
         foreach (var (key, value) in parts)
         {
             if (value.Obj is not Godot.Collections.Dictionary part || !part.TryGetValue("motion", out Variant m)) continue;
             if (probe.FindChild(key.AsString(), true, false) is not Node3D node) continue;
-            if (m.AsString() == "swing" && part.TryGetValue("axis", out Variant a) && a.Obj is Godot.Collections.Array ax && ax.Count == 3 && part.TryGetValue("degrees", out Variant d))
+            string motion = m.AsString();
+            if ((motion == "swing" || motion == "hang") && ReadTurn(part, out Vector3 ax, out float rad))
             {
-                swing = node;
-                axis = new Vector3((float)ax[0].AsDouble(), (float)ax[1].AsDouble(), (float)ax[2].AsDouble()).Normalized();
-                radians = Mathf.DegToRad((float)d.AsDouble());
+                if (motion == "swing") (swing, axis, radians) = (node, ax, rad);
+                else
+                {
+                    (hang, hangAxis, hangRadians) = (node, ax, rad);
+                    // M6-V36: the ropes' length, and the node the ropes are drawn in (none: a hang with no ropes drawn).
+                    length = part.TryGetValue("length", out Variant len) ? (float)len.AsDouble() : float.NaN;
+                    if (part.TryGetValue("ropes", out Variant r))
+                    {
+                        ropes = probe.FindChild(r.AsString(), true, false) as Node3D;
+                        bad |= ropes == null;
+                    }
+                }
             }
-            else if (m.AsString() == "shot") shot = node;
+            else if (motion == "shot") shot = node;
+            else bad = true;
         }
-        if (swing == null || !axis.IsFinite() || axis == Vector3.Zero || !float.IsFinite(radians) || (shot != null && shot.GetParent() != swing))
+        // M6-V36: a swing or a hang (or both), each with a finite turn; a hang's ropes a positive length; a shot rides the swing.
+        bad |= swing == null && hang == null;
+        bad |= swing != null && !(axis.IsFinite() && axis != Vector3.Zero && float.IsFinite(radians));
+        bad |= hang != null && !(hangAxis.IsFinite() && hangAxis != Vector3.Zero && float.IsFinite(hangRadians) && float.IsFinite(length) && length > 0f);
+        bad |= shot != null && (swing == null || shot.GetParent() != swing);
+        if (bad)
         {
             if (PartsWarned.Add(path)) GD.PushWarning($"Unit model {path}: its moving parts don't match its nodes; drawn still.");
             return new Parts { Meshes = meshes.ToArray() };
         }
-        Transform3D parentToModel = Transform3D.Identity;
-        for (Node? x = swing.GetParent(); x != null && x != probe; x = x.GetParent())
-            if (x is Node3D n3) parentToModel = n3.Transform * parentToModel;
         return new Parts
         {
-            Swing = probe.GetPathTo(swing),
-            SwingRest = swing.Transform,
-            SwingParentToModel = parentToModel,
+            Swing = swing == null ? null : probe.GetPathTo(swing),
+            SwingRest = swing?.Transform ?? Transform3D.Identity,
+            SwingParentToModel = swing == null ? Transform3D.Identity : ParentToModel(probe, swing),
             SwingAxis = axis,
             SwingRadians = radians,
             Shot = shot == null ? null : probe.GetPathTo(shot),
             ShotOrigin = shot?.Transform.Origin ?? Vector3.Zero,
+            Hang = hang == null ? null : probe.GetPathTo(hang),
+            HangRest = hang?.Transform ?? Transform3D.Identity,
+            HangParentToModel = hang == null ? Transform3D.Identity : ParentToModel(probe, hang),
+            HangAxis = hangAxis,
+            HangRadians = hangRadians,
+            HangLength = hang == null ? 0f : length,
+            Ropes = ropes == null ? null : probe.GetPathTo(ropes),
+            RopesRest = ropes?.Transform ?? Transform3D.Identity,
             Meshes = meshes.ToArray(),
         };
+    }
+
+    // M6-V36: the body's mesh with the hang and its ropes added at rest, in the body's frame: what the wreck of a machine
+    // with a hung part draws (a swing is thrown clear and left out, M6-V35). Made once per file per Bind.
+    private static Mesh WithHangAtRest(Node probe, MeshInstance3D body, Parts parts)
+    {
+        var st = new SurfaceTool();
+        for (int s = 0; s < body.Mesh.GetSurfaceCount(); s++) st.AppendFrom(body.Mesh, s, Transform3D.Identity);
+        Transform3D bodyToModel = ParentToModel(probe, body) * body.Transform;
+        foreach (NodePath? p in new[] { parts.Hang, parts.Ropes })
+        {
+            if (p == null || probe.GetNodeOrNull<MeshInstance3D>(p) is not MeshInstance3D mi || mi.Mesh == null) continue;
+            Transform3D toBody = bodyToModel.AffineInverse() * ParentToModel(probe, mi) * mi.Transform;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++) st.AppendFrom(mi.Mesh, s, toBody);
+        }
+        return st.Commit();
+    }
+
+    // A swing's or hang's extras: its axis (normalized) and its turn in radians; false when either is missing.
+    private static bool ReadTurn(Godot.Collections.Dictionary part, out Vector3 axis, out float radians)
+    {
+        axis = Vector3.Zero;
+        radians = 0f;
+        if (!part.TryGetValue("axis", out Variant a) || a.Obj is not Godot.Collections.Array ax || ax.Count != 3 || !part.TryGetValue("degrees", out Variant d)) return false;
+        axis = new Vector3((float)ax[0].AsDouble(), (float)ax[1].AsDouble(), (float)ax[2].AsDouble()).Normalized();
+        radians = Mathf.DegToRad((float)d.AsDouble());
+        return true;
+    }
+
+    // A node's parent's transform in the model's frame (the probe's).
+    private static Transform3D ParentToModel(Node probe, Node node)
+    {
+        Transform3D parentToModel = Transform3D.Identity;
+        for (Node? x = node.GetParent(); x != null && x != probe; x = x.GetParent())
+            if (x is Node3D n3) parentToModel = n3.Transform * parentToModel;
+        return parentToModel;
     }
 
     private static readonly HashSet<string> PartsWarned = new();

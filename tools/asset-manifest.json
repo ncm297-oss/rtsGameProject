@@ -1358,6 +1358,9 @@
       "team": ["cloth"],
       "teamShade": 0.8,
       "colours": { "hide": "#9c8462", "timber": "#5a4330", "wheel": "#4f3b2a", "log": "#7a5c3e", "rope": "#8a7a5a", "iron": "#8a8780", "head": "#8a8780" },
+      "movingParts": [
+        { "name": "log", "motion": "hang", "pivot": [0, 1.38, -0.05], "axis": "x", "swingDegrees": 40, "ropeLength": 0.44 }
+      ],
       "kit": [
         { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.12, 0.7, 0.7], "at": [-0.62, 0, -0.62], "role": "wheel" },
         { "shape": "cylinder", "axis": "x", "sides": 12, "size": [0.12, 0.7, 0.7], "at": [0.62, 0, -0.62], "role": "wheel" },
@@ -1383,12 +1386,12 @@
         { "shape": "box", "size": [0.86, 0.08, 0.08], "at": [0, 1.38, 0.4], "role": "timber" },
         { "shape": "ridge", "axis": "z", "size": [1.36, 0.5, 1.86], "at": [0, 1.46, 0], "role": "hide" },
         { "shape": "ridge", "axis": "z", "size": [0.72, 0.265, 1.9], "at": [0, 1.725, 0], "role": "cloth" },
-        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.34, 0.34, 2.2], "at": [0, 0.6, -0.32], "role": "log" },
-        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.38, 0.38, 0.08], "at": [0, 0.58, -1.25], "role": "iron" },
-        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.38, 0.38, 0.08], "at": [0, 0.58, 0.6], "role": "iron" },
-        { "shape": "cone", "sides": 8, "top": 0.5, "size": [0.5, 0.34, 0.5], "at": [0, 0.77, -1.42], "rotate": [-90, 0, 0], "role": "head" },
-        { "shape": "pole", "size": [0.04, 0.44, 0.04], "at": [0, 0.94, -0.5], "role": "rope" },
-        { "shape": "pole", "size": [0.04, 0.44, 0.04], "at": [0, 0.94, 0.4], "role": "rope" }
+        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.34, 0.34, 2.2], "at": [0, 0.6, -0.32], "role": "log", "part": "log" },
+        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.38, 0.38, 0.08], "at": [0, 0.58, -1.25], "role": "iron", "part": "log" },
+        { "shape": "cylinder", "axis": "z", "sides": 10, "size": [0.38, 0.38, 0.08], "at": [0, 0.58, 0.6], "role": "iron", "part": "log" },
+        { "shape": "cone", "sides": 8, "top": 0.5, "size": [0.5, 0.34, 0.5], "at": [0, 0.77, -1.42], "rotate": [-90, 0, 0], "role": "head", "part": "log" },
+        { "shape": "pole", "size": [0.04, 0.44, 0.04], "at": [0, 0.94, -0.5], "role": "rope", "part": "log", "rope": true },
+        { "shape": "pole", "size": [0.04, 0.44, 0.04], "at": [0, 0.94, 0.4], "role": "rope", "part": "log", "rope": true }
       ]
     }
   ]

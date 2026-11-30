@@ -4,17 +4,17 @@ The dashboard. The Producer rewrites it at the end of every session. **Owner: re
 you" first.** "For your review" (further down) is non-blocking: what the studio built or decided
 on its own, explained in terms of what you'd see in the game.
 
-_Last updated: 2026-11-29 22:17 (PLAN of session 2026-11-29-2217, in progress): sim **M6-S17** (what a winning computer player does with a beaten side: a trace, then one cure if it is small) · view **M6-V36** (the Ram's log swings; the Catapult's arm stays down when nothing is fired) · data **D-H12** (the Shadow page work held last session lands, renamed; two small debts). Before it, session 2026-11-29-0917: sim M6-SH4 and view M6-V35 accepted, data D43 held (BUG-1979). Your saves keep loading._
+_Last updated: 2026-11-30 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S17** accepted (the count of what a winning computer player does with a beaten side: two causes, so no cure shipped; the game plays as before) · view **M6-V36** accepted (the Ram's log swings; a rushed Catapult keeps its arm down) · data **D-H12** accepted (the held Shadow page work is in; no game data changed). Your saves keep loading._
 
 ## Waiting on you
 
 **Nothing blocks the studio.** One thing blocks **your own `git pull`**, the rest block one roadmap item each:
 
-- **Before you pull in `C:\Dev\rtsGameProject`: delete the empty file `game\tests\MachineWreckTest.cs` there** (0 bytes, left by a studio agent today by mistake, BUG-1986). Git refuses to pull over it. `del game\tests\MachineWreckTest.cs`, then `git pull`. The empty `ModelShots.cs` and the file named with a yellow circle in that folder can go too.
+- **Before you pull in `C:\Dev\rtsGameProject`: delete the empty file `game\tests\MachineWreckTest.cs` there** (0 bytes, left by a studio agent on 2026-11-29 by mistake, BUG-1986; still there when this session started). Git refuses to pull over it. `del game\tests\MachineWreckTest.cs`, then `git pull`. The empty `ModelShots.cs` and the file named with a yellow circle in that folder can go too.
 - **Your M5 playtest (20-30 min):** win a skirmish on Easy, then play a Whirlwind AI on Hard. Write "M5 play: won Easy, lost Hard" (or what happened) in the inbox; I sign M5 off that session.
 - **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`, then ".NET 10 installed" in the inbox): M6's ".NET revisit" item.
 - **Downloads (free, links in docs/04 "Asset sources"):** a horse and dog pack (or "AI models ok"), for the three mounted units and the War-dog, now the only unit types without a model **and the last thing M7 (the Teblor) waits for**; music, a font and Godot's export templates, for M6's music and export items.
-- **New, 5 minutes, not blocking:** look at the Catapult throwing and the two wrecks (`studio/review/2026-11-29-0917/`, start with `m6v35-arm-swing.png` and `m6v35-wrecks.png`) and write "machines move ok" or what to change ("wrecks: darker", "wrecks: stay longer"). And read the first For your review entry: I accepted the sim's work over QA's objection; "ai rebuild: ok" or "ai rebuild: undo" settles it. Still open: "machines ok" (`studio/review/2026-11-28-2357/`), "teblor plans ok" / "teblor bar: add an army floor", "ram ok", "catapult ok", "cadre_rush: 16" or "18", "last buildings ok", "whirlwind buildings ok".
+- **New, 5 minutes, not blocking:** look at the Ram battering (`studio/review/2026-11-29-2217/`, start with `m6v36-ram-swing-strip-20m.png` and `m6v36-ram-hit-20m.png`) and write "ram log ok" or what to change ("ram: bigger swing", "ram: reach the wall", "ram wreck: no log"). And read the first For your review entry: the two cures I plan for a winner that dawdles; "finish: ok" or "finish: leave it" settles it. Still open from last session: "machines move ok" / "wrecks: ..." (`studio/review/2026-11-29-0917/`), "ai rebuild: ok / undo", "machines ok", "teblor plans ok" / "teblor bar: add an army floor", "ram ok", "catapult ok", "cadre_rush: 16" or "18", "last buildings ok", "whirlwind buildings ok".
 - **Answers still wanted (none blocks; each is a For your review entry):** "teblor buildings ok", "buildings ok", "whirlwind colours ok", the draw notice's wording, D33 / D34 / D38's tables, the D21 opening names, "models: bigger", the sounds, Shock pass / gold share / BUG-0780 / "densest cluster". The older wording of these asks is in `git show f40cb16e:studio/STATE.md`.
 - **Housekeeping:** For your review now holds about 261 entries (0.9 MB). I never drop one you have not answered; write **"review: archive before 2026-11-15"** (or another date) and I move older entries, whole, to `studio/review-archive.md`. `CLAUDE.md`'s "Current milestone" line is stale (yours or an interactive session's to edit).
 
@@ -22,20 +22,20 @@ _Last updated: 2026-11-29 22:17 (PLAN of session 2026-11-29-2217, in progress): 
 
 | Field | Value |
 | --- | --- |
-| Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3**. Last: **M6-SH4** (ACCEPT, the clean-up, 1 fix round, QA full FAIL twice, overruled by me on severity): a beaten computer player saves for a soldier building; the test match that never ended ends at 64:45; three others got longer (BUG-1974, 1975) |
-| Sim: next task | **In progress (2026-11-29-2217): M6-S17, "a winner finishes a beaten side"** (feature, QA full): first a trace of what the winning army does in the three long test matches (BUG-1974 / 1975); a cure only if the trace shows one small cause and the cure meets a stated bar (see For your review, first entry); with BUG-1976. After it: the save-file riders (BUG-1490, Request 60) in the Shadow roster's session |
+| Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3**. Last: **M6-S17** (ACCEPT, 0 fix rounds, QA full): the count of what a winner does with a beaten side. Two causes (an attack that leaves half the army at home; a search that does not look again where the loser rebuilds), so no cure shipped and the rules are unchanged |
+| Sim: next task | **The save-file riders** (BUG-1490, Request 60, BUG-1983's bit; one save-format step, in the Shadow roster's session so your saves stop loading once). Then the two cures, one a session: an attack takes in the soldiers waiting at home; a search looks again where it last found buildings |
 | Sim: gate | **GO** |
-| View: milestone | **M6 5 / 10; M7 3 / 4.** Last: **M6-V35** (ACCEPT, 0 fix rounds, QA standard): the Catapult's arm swings from the rules' own timing, the stone leaves from the bucket, a dead machine leaves a wreck; BUG-1981 fixed; 17 of 21 unit types are models |
-| View: next task | **In progress (2026-11-29-2217): M6-V36, the Ram's log swings, and BUG-1984** (feature, QA standard): the Catapult's arm stays down and keeps its stone when no stone is fired; the log swings on the rules' own timing; the kit builder's gaps (BUG-1985). The mounted units and the War-dog wait for your packs |
+| View: milestone | **M6 5 / 10; M7 3 / 4.** Last: **M6-V36** (ACCEPT, 0 fix rounds, QA standard): the Ram's log swings on the rules' own timing and its wreck keeps the log; a Catapult whose windup fires nothing keeps its arm down and its stone (BUG-1984 fixed); 17 of 21 unit types are models |
+| View: next task | **BUG-1988 first** (a tower's shot taken for the Catapult's: one condition), then the next art item the plan finds unblocked (Shadow building models ahead of the roster, if the scenes allow it). The mounted units and the War-dog wait for your packs |
 | View: gate | **GO** |
-| Data: milestone | M3 Done; D1-D42 and D-H11 on `main`. Last: **D43** (REJECT for the merge only, QA light PASS with one S3): the Shadow page and its checks are right on their branch; merged after the sim they do not compile (BUG-1979) |
-| Data: next task | **In progress (2026-11-29-2217): D-H12, the data's clean-up** (hardening, QA light; no game data changes): D43's held work landed with its test helper renamed (BUG-1979), then BUG-1968 and the two stale Teblor sentences (BUG-1966). BUG-1977's three cells wait for the sim's task (it may move them again). Then the Shadow roster as game data (your saves stop loading once more that session) |
+| Data: milestone | M3 Done; D1-D43 and D-H12 on `main`. Last: **D-H12** (ACCEPT, 0 fix rounds, QA light): the Shadow page work held last session landed with its helper renamed (BUG-1979 fixed), the page's check reads every repeated number (BUG-1968), two Teblor sentences corrected (BUG-1966). No game data changed |
+| Data: next task | **The Shadow roster as game data** (a fourth faction's units, buildings, techs and texts; the plan rehearses it first; **your saves stop loading once more that session**), with BUG-1990 (two stale times on the Teblor page) first. BUG-1977's three cells wait until the sim's two cures are in |
 | Data: gate | **GO** |
-| Build / tests | Producer at the 2026-11-29-2217 PLAN, a scratch clone of `main` (`c4cb1cc3`): build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,482 passed / 0 failed / 19 skipped of 11,501 in 48 m 54 s (slow again: the usual run is 25 to 30 minutes; a short filter run and the smoke ran beside it)**, smoke **PASS**. D43's twelve files laid over it: 9 compile errors as they are (BUG-1979), 0 / 0 with the helper renamed (rehearsed). Last ACCEPT (the three branches merged, with a scratch alias): 11,525 passed / 0 failed / 20 skipped of 11,545 |
-| Open bugs | **S1: none. S2: one, BUG-1979** (the data branch's merge; its cure is the data track's first item). S3 37, S4 37 (`studio/bugs/README.md`). Closed: BUG-1933, 1970, 1958, 1973 (sim), 1981 (view). New open: BUG-1974, 1975 (S3 by my ruling; QA filed them S2), 1976, 1977 (S3, sim), 1978 (S4); 1984 (S3, the arm throws with no stone), 1986 (S3, the stray file), 1983, 1985 (S4, view); 1968 (S3, on the data branch) |
+| Build / tests | Producer at the 2026-11-29-2217 ACCEPT, a scratch clone with the three branches merged as they are: build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,604 passed / 0 failed / 20 skipped of 11,624 in 47 m 56 s (the Godot checks ran beside it)**, smoke **PASS**; scenes alone 16 of 16 PASS (`RamLogTest`, `NoShotArmTest`, `QaM6V30Test` to `QaM6V36Test`, `QaM6V3Test`, the three `Machine*Test`, `RigidModelTest`, `ModelViewTest`, `ProjectileViewTest`). QA: the view's scene loop 150 of 150 in a quiet window |
+| Open bugs | **S1: none. S2: none.** S3 36, S4 36 (`studio/bugs/README.md`). Closed: BUG-1979 (S2), 1976, 1984, 1966, 1968 (S3), 1985, 1965, 1995 (S4). New open: **BUG-1988** (S3, view: a tower's shot taken for the Catapult's; first next), BUG-1990 (S3, data: two stale times on the Teblor page; first next), BUG-1987 (S4, view: the log stops short of the wall). BUG-1974 / 1975 stay open until the cures |
 | Data hash / saves | Data hash **4A5DDEA4C39B9623**, save format **11**: both unchanged. Your saves and recordings keep loading |
-| Sessions today | **2026-11-29: 1 / 8 done, session 2 (2217) in progress.** Counters: **sim 0 / 4, view 1 / 4, data 4 / 4 (this session is its clean-up; D43 counted)**. Usage at the PLAN: 30 % of the week (stop at 95 %) |
-| Last session | **2026-11-29-0917** (09:17 to about 21:20, twelve hours; the sim's long suites ran for hours beside the others): log `studio/sessions/2026-11-29-0917.md` |
+| Sessions today | **2026-11-29: 2 / 8 done. 2026-11-30: 0 / 8.** Counters: **sim 1 / 4, view 2 / 4, data 0 / 4**. Usage at the start of this session: 30 % of the week (stop at 95 %) |
+| Last session | **2026-11-29-2217** (22:17 to about 03:30, about five hours; no fix round): log `studio/sessions/2026-11-29-2217.md` |
 | Tools on this PC | Godot 4.7.2 .NET, .NET SDK 8.0.425, Git 2.53 + LFS 3.7, Blender 5.2.2; `GODOT` user variable set |
 
 ## Milestone progress
@@ -43,10 +43,10 @@ _Last updated: 2026-11-29 22:17 (PLAN of session 2026-11-29-2217, in progress): 
 | Milestone | Criteria met | Status |
 | --- | --- | --- |
 | M0-M4 | all required | **Done** (2026-10-03, 10-06, 10-07, 10-08, 10-11; retros in docs/05) |
-| M5 AI opponent | **8 / 9** | Left: criterion 6, your playtest. The 20-minute AI-against-AI match ends at 19:02 (Vathar Crossing seed 1); Hard beats Normal in 31 of 42 test matches (4 lost, 7 undecided inside the hour; was 32 / 5 / 5: beaten sides now rebuild and last longer, and the next sim task makes the winner finish them) |
-| M6 Game shell and real art | **5 / 10** | Left: the art pass (all 30 building types are models; **17 of 21 unit types**: the three mounted units and the War-dog wait for packs; the Catapult now moves), music, the export script, the .NET revisit, the friend test |
+| M5 AI opponent | **8 / 9** | Left: criterion 6, your playtest. The 20-minute AI-against-AI match ends at 19:02 (Vathar Crossing seed 1); Hard beats Normal in 31 of 42 test matches (4 lost, 7 undecided inside the hour). Why a winner dawdles is now counted (two causes); the two cures come after the Shadow roster |
+| M6 Game shell and real art | **5 / 10** | Left: the art pass (all 30 building types are models; **17 of 21 unit types**: the three mounted units and the War-dog wait for packs; the Catapult and the Ram now move), music, the export script, the .NET revisit, the friend test |
 | M7 Teblor | **3 / 4** | Left for criterion 4: the Rider and War-dog models (your packs). The three computer-player plans meet every target (D42; re-run this session, unchanged); all ten Teblor buildings are models |
-| M8 Shadow | **0 / 3** | Every rule the roster needs is built on test data. The page (D43) is written and waits one session on its branch (BUG-1979); then the roster as game data; then the Shadow computer player and models |
+| M8 Shadow | **0 / 3** | Every rule the roster needs is built on test data, and the page (D43) is on `main` since this session. Next: the roster as game data; then the Shadow computer player and models |
 | M9 Tiste Andii | - | Planned |
 
 ## For your review
@@ -55,7 +55,131 @@ Non-blocking. Each entry says what was built or decided, what you'd notice in th
 to change it. To change anything, write it in `studio/inbox.md`, for example "use formations
 instead of clusters" or "make giving up take 2 seconds".
 
-### Three decisions behind today's plan: when a cure for "the winner does not finish" may ship, what a destroyed Ram leaves behind, and how the held Shadow page work lands (all tracks, planned 2026-11-29-2217; in progress)
+### I counted what a winning computer player does with a beaten side: there are two causes, so no cure shipped and the game plays exactly as before (sim track, M6-S17, 2026-11-29-2217, ACCEPTED, 0 fix rounds)
+
+**What was built.** A counting test, not a rule. Three test matches between computer players run past the
+hour since a beaten side learned to rebuild (last session). This task replays those three matches to the
+end and sorts every decision the winner makes, from the moment the loser's army is gone, into "defending",
+"attacking a building", "walking", "searching the map", "waiting between attacks" and "too few soldiers to
+attack". One small fix in the studio's own test tools came with it (BUG-1976). **Nothing in the game's
+rules or data changed; your saves and recordings keep loading.**
+
+**What you will see in the game.** Nothing new today. What the counts say about a computer player that has
+beaten an army, in plain words:
+
+- **Its attack does not grow.** In the 2v2 match on Vathar Crossing the loser's army is gone at 48 minutes
+  and the match ends at 68. For those 20 minutes the winner has one attack out, about 8 soldiers, knocking
+  down 26 buildings one at a time (one about every 46 seconds). The 9 or 10 soldiers it trains meanwhile
+  stand at the gathering point at home, because soldiers only join an attack when it starts, and this one
+  never ends. Nothing is killing them: it loses one soldier in 20 minutes.
+- **Its search does not look back.** In the two Pale Hills matches the beaten side is down to one or two
+  buildings and the winner, knowing of none, sends its army to search the map. The beaten side then
+  rebuilds on the very spot where its last Holy Camp was razed. The search had already crossed that spot
+  and comes back only on its next round of the map: 16 minutes in one match and 19 in the other with not
+  one building razed, while the winner sits at 100 of 100 population with half its army at home. Three
+  quarters of the winner's decisions in that time are "searching".
+- Not a cause in any of the three: defending its own base, waiting between attacks, or having too few
+  soldiers to start.
+
+**Producer decisions (docs/01, the 2026-11-30 (a) row).**
+- **No cure shipped, as the plan's own rule said.** The plan allowed one cure in the same session only if
+  one cause explained at least half of the time in two matches and the third did not contradict it. Two
+  matches say "searching" and the third says "attacking with half the army at home", so the rule stopped
+  the work at the counts. *The alternative:* build the search cure anyway; it could not have shortened the
+  Vathar match, which never searches.
+- **Two cures, one a session, each measured by itself.** First: once no enemy soldier has been seen for
+  two minutes (a time the game data already has), soldiers trained at home walk out and join the attack in
+  progress. You would see a winning computer player's attack on your base grow instead of staying at eight
+  men. Second: a searching army goes back now and then to the place it last found buildings. You would see
+  it return to your rebuilt camp within a few minutes instead of a quarter of an hour. Each ships only
+  if its matches end sooner, no match that ended stops ending, and Hard still beats Normal at least 31 times
+  of 42. *The alternative:* both at once, which is quicker but cannot tell which change did what; I briefed
+  a cure from a guess once this month and it cured a different match than the one traced.
+- **Not planned:** splitting a finishing attack over several buildings at once (more code for a smaller
+  gain), and the search for a side's last lone worker (an older, separate item, BUG-1116).
+- **Order:** the Shadow units as game data come first (next session), then these two cures.
+
+**Rough edges.** BUG-1974 and BUG-1975 (the three long matches) stay open until the cures. QA found one
+wrong sentence in the technical notes (BUG-1995: a Hard computer player decides twice as often as a Normal
+one, and the note said all decide equally often); I corrected it at the accept.
+
+**How to change it.** Write "finish: ok" to go ahead as above, "finish: both at once", "finish: leave it"
+(a beaten side that holds on for a long time is fine by you), or "finish: first" to have the cures before
+the Shadow units.
+
+### The Battering Ram's log swings when it batters, and a Catapult rushed by swordsmen keeps its arm down (view track, M6-V36, 2026-11-29-2217, ACCEPTED, 0 fix rounds)
+
+**What was built.** The Ram's log is now a moving part of its model, hung on two ropes under the roof, and
+it swings in time with the rules' own attack clock. A fault from last session is cured: a Catapult that
+wound up and then fired nothing no longer plays a throw. The tool that builds machine models now refuses
+twelve kinds of faulty entries with a named error instead of building something half-right.
+
+**What you will see in the game.**
+- **The Ram batters.** Build a Battering Ram and right-click an enemy building. Every three seconds the log
+  swings forward on its ropes, its iron head is at its foremost exactly when the damage lands, and it swings
+  back and hangs still before the next blow. The log stays level (it does not tip like the Catapult's arm).
+  At double speed it swings twice as fast; paused, it hangs where it was; in a recording and after loading a
+  save it is in the same place at the same moment. Order the Ram away mid-blow and the log drops back to
+  rest; order it away just after a blow and the log finishes swinging back as the Ram drives off. On a slope
+  the log leans with the Ram.
+- **A destroyed Ram's wreck keeps its log**, lying at rest in the tipped frame (the decision from the plan).
+- **A rushed Catapult no longer throws air.** Run swordsmen at a Catapult that is winding up: they get
+  inside its 6 m minimum range and nothing is fired. Before, the arm still whipped forward and the stone
+  vanished from the bucket. Now the arm settles back within 0.4 seconds and the stone stays where it is.
+  The same happens when its target walks out of range at the last moment. A Catapult that does fire looks
+  exactly as before.
+- **The Sapper** had the same fault (a throwing motion with nothing thrown) and is cured the same way.
+- Pictures: `studio/review/2026-11-29-2217/` (`m6v36-ram-swing-strip-20m.png` is one blow in six frames;
+  `m6v36-ram-hit-20m.png` the moment of the hit; `m6v36-ram-wrecks-20m.png`; `m6v36-rush-arm-down-20m.png`;
+  `m6v36-ram-ramp-foremost-20m.png`).
+
+**Producer decisions (docs/01, the 2026-11-30 (a) row), all as the developer recommended.**
+- **The swing is 40 degrees on the ropes, which moves the log 28 cm.** It reads clearly close up and is only
+  about four pixels at the farthest zoom. 30 degrees was too faint; the frame has room up to about 60. *To
+  change:* "ram: bigger swing" (one number in the model's recipe).
+- **After a blow the log finishes swinging back even if the Ram is already driving off.** *The alternative,*
+  snapping it to rest, would need the picture to remember things the rules do not.
+- **Loading a save in the few seconds after a windup that fired nothing draws one throw** (the save does not
+  record whether a stone flew). It comes right with the next save-file change (BUG-1983).
+
+**Rough edges.**
+- **BUG-1988 (S3):** if a tower happens to shoot on the very tick a Catapult's windup ends with no shot,
+  and the tower and the Catapult share the same internal number (likely early in a match, rare later), the
+  Catapult still plays the empty throw. QA found it with the exact case I asked them to try. It is one
+  missing check and is the first item of the view's next task.
+- **BUG-1987 (S4, a look):** at its foremost the log's head stops about a meter short of the drawn wall of
+  a Holy Camp, because the Ram stands half a meter off the building's ground square and the tent is drawn
+  inside that square. Visible close up (see the hit picture), a few pixels zoomed out. Not planned unless
+  you write "ram: reach the wall".
+- Frame time, measured on a quiet PC against the version before: 400 figures +0.07 ms, 40 Rams +0.13 ms;
+  200 Rams battering at once cost 0.28 ms a frame.
+
+**How to change it.** "ram log ok", "ram: bigger swing", "ram: reach the wall", "ram wreck: no log",
+"catapult: arm back slower".
+
+### The Shadow page work held last session is in, and two small debts are paid; no game data changed (data track, D-H12, the data's clean-up, 2026-11-29-2217, ACCEPTED, 0 fix rounds)
+
+**What was built.** Last session's Shadow page work (the page in step with the rules as built, and the
+studio's content checks made ready for a summoned unit) could not be merged because one of its test helpers
+had the same name as one the rules track added. Today it landed with that helper renamed, and the merged
+game builds with no error (BUG-1979, the one S2 bug that was open, is closed). Two debts with it: the check
+that compares the Shadow page with the rules now reads every place the Wraith's numbers are written a
+second time (QA changed 29 numbers on copies of the page, one at a time; all 29 were caught), and two
+sentences on the Teblor page that still gave the old time of the Normal computer player's expansion now give
+the shipped one (8:45; the Breaker's Hall at 9:30), held to the data file by a new check.
+
+**What you will see in the game.** Nothing: no unit, building, cost, time or text in the game changed, so
+there is no review table this time. Your saves keep loading.
+
+**Rough edges.** BUG-1990 (S3, words only): the Teblor page's table for the Easy computer player still
+quotes two of Normal's old times in passing ("Normal's 10:00" for the Bloodwood Carver, shipped 10:30;
+"Normal's 9:00" for the Shamans' Circle, shipped 9:30). First item of the data track's next task.
+
+**Next for this track.** The Shadow units, buildings and techs as game data: the first session in which you
+can pick the Shadow in a skirmish (as boxes and capsules at first), and one in which your saves stop
+loading once more.
+
+### Three decisions behind today's plan: when a cure for "the winner does not finish" may ship, what a destroyed Ram leaves behind, and how the held Shadow page work lands (all tracks, planned 2026-11-29-2217; **all three played out the same session: the three entries above say how each turned out; the cure's gate failed, so no cure shipped**)
 
 Decided at the plan so the three builders have one answer each. Recorded in docs/01 (the 2026-11-29 (d) row).
 One inbox line changes any of them.
@@ -130,7 +254,7 @@ side", is measured on exactly them). A side razed to its workers *before* its fi
 old way (QA counted how often that happens in 48 test seats: never). BUG-1978 (S4): while the Barracks waits
 for a free building spot, the other builds wait with it for a short while; fixed with the next
 sim task. BUG-1977: three figures on the Malazan page's Hard table moved; the data track re-measures them
-next session. BUG-1976 (S3): a gap in the studio's own match checker, not in the game.
+next session. BUG-1976 (S3): a gap in the studio's own match checker, not in the game (**fixed 2026-11-29-2217, M6-S17**).
 
 **How to change it.** There is no number to tune: it is a rule. Write in the inbox, for example "ai rebuild:
 undo", or "a beaten computer player should rebuild even before its first attack".
@@ -167,7 +291,8 @@ session.
 - **BUG-1984 (S3), you will see this one:** when a Catapult starts its swing and then cannot fire (the
   target ran inside its minimum range, as when swordsmen rush it, or walked out of range), the arm still
   throws and the stone in the bucket vanishes for a few seconds though nothing flies. First item of the
-  view's next task.
+  view's next task. **Fixed 2026-11-29-2217 (M6-V36): the arm settles back in 0.4 s and the stone stays; one
+  narrower case is left, BUG-1988.**
 - BUG-1983 (S4, rare): give a Catapult Stop in the 0.4 s of its swing, save within 5 seconds and load: the
   arm swings once with no stone. The save file does not record a swing that was given up; fixed when the
   save file next changes.
@@ -181,7 +306,7 @@ session.
 **How to change it.** Inbox, for example "wrecks: darker", "wrecks: stay 30 seconds", "wrecks: tip further",
 "stone: start small", "machines: turning wheels".
 
-### The Shadow page is finished but waits one session: merged with the sim's work it does not compile (data track, D43, 2026-11-29-0917, NOT MERGED)
+### The Shadow page is finished but waits one session: merged with the sim's work it does not compile (data track, D43, 2026-11-29-0917, NOT MERGED; **landed 2026-11-29-2217 by D-H12 with the helper renamed: see that entry above**)
 
 **What was built.** The Shadow faction's page now describes the Wraith, the Summon Wraiths spell and the
 shot that misses a teleported unit as the rules were built last session, and the page's checks are ready
@@ -197,7 +322,7 @@ builder's work. The fix is a rename.
 
 **What follows.** The data track re-lands it first thing next session with the helper renamed, together
 with two stale sentences on the Teblor page (BUG-1966), a gap QA found in one of the new checks (BUG-1968)
-and three re-measured figures on the Malazan page (BUG-1977). The Shadow units as game data move one
+and three re-measured figures on the Malazan page (BUG-1977; **these three wait until the two "finish a beaten side" cures are in, since each may move them again**). The Shadow units as game data move one
 session later than planned. The page's five questions are answered in docs/01, 2026-11-29 (c) (4); the one
 you might care about: a summoned Wraith benefits from the Forge's two armor upgrades (it lives 20 seconds,
 so I kept it simple; "wraith: no armor upgrades" in the inbox changes it).
@@ -7275,6 +7400,11 @@ What the view and data tracks need from the sim and can't add themselves (planne
 after S1 / S2 bugs). **Trimmed 2026-11-27:** requests 1-59 not listed here are done or were notes;
 their full text is in `git show f40cb16e:studio/STATE.md`. Open:
 
+- **61 (from the view, M6-V36 question 3; BUG-1983): whether a unit's last swing released a shot.** A save
+  keeps the windup and cooldown counters but not whether the swing was given up, fired nothing or fired, so
+  after a load inside that cooldown the Catapult's arm (and a given-up Ram's log) is drawn as a throw once.
+  Wanted: one saved bit per unit (or the three-way note), with a read accessor under `ViewApi/`. With the
+  sim's next save-format step (with Request 60 and BUG-1490).
 - **60 (from the view, BUG-1790): which seats stood at the draw.** A save taken after a side falls past the draw
   has no record of the order of the two events, so with three or more sides `Match.ResultFor` reads Defeat after a
   load. Wanted: saved with the `DRAW` part, which seats were undefeated on the draw tick (a mask, or the draw tick
@@ -7295,65 +7425,65 @@ their full text is in `git show f40cb16e:studio/STATE.md`. Open:
 
 ## Feature queue: sim track
 
-1. **"A winner finishes a beaten side" (next; QA full; uncertain, so a trace first):** why the winner takes
-   18,000 ticks over the last 16 buildings in BUG-1974's match and stands at 100 / 100 in BUG-1975's; a cure
-   only if the trace shows a small one (then a pin move). With BUG-1976, BUG-1978 items 3-5, and docs/03's
-   "Content tests" line (D43 question 5).
-2. The save riders BUG-1490 and Request 60, and BUG-1983's one remembered bit if the view still wants it
-   (one format step; in the Shadow roster's session, so saves stop loading once).
-3. BUG-1930 / 1931 (a short design first). BUG-1894 with the "can produce" question. Requests 54, 53 part
-   two, 51.
-4. Request 56 G9-G13: the Shadow computer player (ambush behaviour), once the roster is on `main`.
+1. **The save-file riders (next; one save-format step, in the Shadow roster's session):** BUG-1490, Request
+   60, and one remembered bit for the view ("this swing released a shot": BUG-1983 and its family). Rules
+   50 / 82: the brief names the view scenes and content rows that pin saved bytes.
+2. **"A winner finishes a beaten side", cure 1 (QA full, a pin move):** an attack in progress takes in the
+   soldiers waiting at home once no enemy army unit has been seen for `ai.huntMemory` (docs/03
+   "Implementation (M6-S17)", candidate 1; 50-80 lines). Measure: the Vathar Crossing 2v2 seed 1 match
+   (82,398). With BUG-1978 item 3.
+3. **Cure 2 (the session after, measured apart):** a hunt looks again where it last found buildings
+   (candidate 2, about 60 lines; verify `HuntFindTick`'s second meaning against `BeginHunt`'s resume, or a
+   new saved field). Measure: the two Pale Hills seed 1 tally matches (105,094; 90,357).
+4. Request 56 G9-G13: the Shadow computer player, once the roster is on `main`. BUG-1930 / 1931 (a short
+   design first). BUG-1894. Requests 54, 53 part two, 51.
 
 ## Feature queue: view track
 
-1. **The Ram's log and BUG-1984 (next; QA standard):** a third motion (`hang`: the log moves along its
-   ropes' arc without turning) with the arm's timing; the arm stays at rest and the stone stays in the
-   bucket on a windup that fires no shot (BUG-1984); the kit builder refuses two swings, two shots or no
-   body (BUG-1985).
-2. The mounted units and the War-dog once packs are on disk (owner). With the Shadow roster: the "5 / 7"
-   count on a limited unit's button, a greyed spell button, BUG-1971. BUG-1790's three-sided half and
-   BUG-1983 after the save-format step. Owner-asked only: BUG-1951, BUG-1910, "corral: add a hide tent",
-   "ram: ...", "catapult: ...", "machines: ...", "wrecks: ...".
+1. **BUG-1988 first (one condition in `UnitViews.FiredThisTick`; `QaM6V36Test -- --strict` row (T) green),**
+   then the art item the plan finds unblocked: Shadow building models ahead of the roster (the kit builder,
+   as for the Teblor and the Whirlwind) if the building scenes tolerate a model with no data row yet.
+2. With the Shadow roster on `main`: the "5 / 7" count on a limited unit's button, a greyed spell button,
+   BUG-1971, Shadow unit models. After the save-format step: BUG-1790's three-sided half and BUG-1983.
+3. The mounted units and the War-dog once packs are on disk (owner). Owner-asked only: BUG-1987 ("ram:
+   reach the wall"), "ram: bigger swing", BUG-1951, BUG-1910, "corral: add a hide tent", "catapult: ...",
+   "machines: ...", "wrecks: ...".
 
 ## Feature queue: data track (owner reviews every landed task)
 
 0. Owner review tweaks from the inbox, whenever present (before roadmap work): "cadre_rush: 16 / 18",
    "teblor bar: add an army floor", a Teblor step by name.
-1. **D43 re-landed (next; QA light, standard for BUG-1977's cells; no data byte):** start from the branch
-   `studio/2026-11-29-0917-data` merged with `main`; rename the data track's `ShadowShapedCopy` (BUG-1979);
-   BUG-1968; BUG-1966; BUG-1977 (un-skip `Content/D42CadreRushRuleReportTests`, re-print three Hard cells on
-   malazan.md) only if the sim's task that session changes no AI play.
-2. The Shadow roster as game data (a hash move; a fourth faction), with D43's questions 1-3.
-3. D-H12, the data's clean-up (at 4 / 4).
+1. **The Shadow roster as game data (next; a hash move; a fourth faction; the plan rehearses it first,
+   rules 54 / 55),** with D43's answers (docs/01 2026-11-29 (c) (4)) and a simple `ai.json`. **BUG-1990
+   first** (two cells of teblor.md; un-skip QA's row).
+2. BUG-1977 (un-skip `Content/D42CadreRushRuleReportTests`, re-print three Hard cells on malazan.md) after
+   the sim's second cure.
+3. The Shadow computer player's build orders once G9-G13 are built.
 
-## Debt backlog (all tracks; the index is `studio/bugs/README.md`: S2 1, S3 37, S4 37 open)
+## Debt backlog (all tracks; the index is `studio/bugs/README.md`: S2 none, S3 36, S4 36 open)
 
 One line per open item that a next task names; everything else open is in the index.
 
-- **Sim (counter 0 / 4):** BUG-1974, BUG-1975 (S3, three matches end past the hour since the forced
-  reserve: the next task's measure), BUG-1976 (S3, the criterion harness calls an AI command at its seat's
-  defeat tick an error), BUG-1978 (S4, items 3-5: the no-site wait under the forced reserve, two docs/03
-  wordings), BUG-1930 (S3, the blind re-scout misses a near mine), BUG-1931 (S4), BUG-1894 (S4), BUG-1490
-  (S4), BUG-1149 (S3, its strict row stays skipped), BUG-1116 / 1068 (the Pale Hills four-seat family).
-  The known gap of the forced reserve (a seat razed before its first wave): 0 of 48 seats, no cure planned.
-- **View (counter 1 / 4):** BUG-1984 (S3, the arm throws and the stone vanishes on a windup that fires no
-  shot: next task), BUG-1985 (S4, the kit builder accepts two swings / two shots / no body: next task),
-  BUG-1983 (S4, a given-up swing after a load; needs a saved bit), BUG-1982 (S3, a machine up to 0.27 m into
-  a ramp's foot off the test grid), BUG-1980 (S4), BUG-1971 (S4, latent), BUG-1951, BUG-1910 (S4, the
-  owner's to ask), BUG-1790's three-sided half (S3, waits for Request 60), BUG-1986 (S3, the stray file:
-  closed when the owner has deleted it). Notes: no quiet frame-time bench this session (1,000 figures not
-  rerun); a Frenzied machine's arm is untested (none can be); the building scenes' summary lines count by
-  file presence; playback has no seek.
-- **Data (counter 3 / 4):** **BUG-1979 (S2, D43's merge: first item)**, BUG-1968 (S3, on the branch: the
-  load-and-compare row skips one paragraph), BUG-1966 (S3, two stale Teblor sentences), BUG-1977 (S3, the
-  D42 rule report skipped: three Hard cells on malazan.md to re-measure), BUG-1967 (S3, no cure planned
-  unless the owner adds an army floor), BUG-1965 (S4, fixed on the D43 branch), BUG-1856 (S4, kept).
+- **Sim (counter 1 / 4):** BUG-1974, BUG-1975 (S3, three matches end past the hour: the measure of the two
+  cures), BUG-1978 item 3 (S4, the no-site wait under the forced reserve: with cure 1), BUG-1930 (S3, the
+  blind re-scout misses a near mine), BUG-1931 (S4), BUG-1894 (S4), BUG-1490 (S4), BUG-1149 (S3, its
+  strict row stays skipped), BUG-1116 / 1068 (the Pale Hills four-seat family; M2's last worker is this).
+- **View (counter 2 / 4):** **BUG-1988 (S3, a tower's shot taken for the Catapult's: first next)**,
+  BUG-1987 (S4, the log stops short of the wall: the owner's to ask), BUG-1983 (S4, a swing that released
+  nothing, after a load; needs a saved bit), BUG-1982 (S3, a machine up to 0.27 m into a ramp's foot off
+  the test grid), BUG-1980 (S4), BUG-1971 (S4, latent), BUG-1951, BUG-1910 (S4, the owner's to ask),
+  BUG-1790's three-sided half (S3, waits for Request 60), BUG-1986 (S3, the stray file: closed when the
+  owner has deleted it). Notes: a Frenzied machine's arm is untested (none can be); the building scenes'
+  summary lines count by file presence; playback has no seek.
+- **Data (counter 0 / 4):** **BUG-1990 (S3, two stale times on teblor.md's Easy table: first next)**,
+  BUG-1977 (S3, the D42 rule report skipped: three Hard cells on malazan.md, after the sim's cures),
+  BUG-1967 (S3, no cure planned unless the owner adds an army floor), BUG-1856 (S4, kept).
 
 ## Recent sessions
 
 | Date | Session | Tasks | Result |
 | --- | --- | --- | --- |
+| 2026-11-29 | [2026-11-29-2217](sessions/2026-11-29-2217.md) | sim **M6-S17** the count of what a winner does with a beaten side (two causes; no cure shipped; BUG-1976) · view **M6-V36** the Ram's log swings, a rushed Catapult keeps its arm down (BUG-1984) · data **D-H12** the clean-up: the held Shadow page work landed (BUG-1979), BUG-1968, BUG-1966 | ACCEPT x3 (0 / 0 / 0) |
 | 2026-11-29 | [2026-11-29-0917](sessions/2026-11-29-0917.md) | sim **M6-SH4** the clean-up (a beaten computer player saves for a soldier building, six small debts, every test match re-measured) · view **M6-V35** the Catapult's arm, the stone from the bucket, wrecks · data **D43** the Shadow page after M8-6 (held on its branch: BUG-1979) | ACCEPT (sim, over a QA FAIL; 1 fix round) / ACCEPT (view, 0) / REJECT (data, the merge only) |
 | 2026-11-28 | [2026-11-28-2357](sessions/2026-11-28-2357.md) | sim **M8-6** the Shadow's last rules on test data (the summoned slot, ability requirements, the computer player's summon, shots miss a teleported unit) · view **M6-VH11** the clean-up (machines on their wheels, the eased lean, tooling debt) · data **D42** three Teblor plans that meet the bar shipped; "Fast Age II" stays 16 (data hash moved) | ACCEPT x3 (fix rounds 1 / 0 / 0) |
 | 2026-11-28 | [2026-11-28-1607](sessions/2026-11-28-1607.md) | sim **M6-S16** three computer-player cures (no depot, a raided base during the hunt, a half-built hall) and BUG-1933 traced; every test match re-measured · view **M6-V34** the Battering Ram as a studio-made model, machines tilted to the slope · data **D41** shadow.md after the teleport rule (no data change) | ACCEPT x3 (0 / 0 / 0) |

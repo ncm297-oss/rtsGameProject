@@ -39,3 +39,13 @@ at 100 / 100. The tally reads 31 / 4 / 0 / 7 (was 32 / 5 / 0 / 5).
   stands at 100 / 100 population and does not raze it: the rule doing what was decided, and the winner not finishing. The tally
   reads 31 / 4 / 0 / 7 (was 32 / 5 / 0 / 5). These two rows and BUG-1974's are the measure for the sim task "a winner finishes a
   beaten side".
+- **Developer, M6-S17 (2026-11-29-2217, trace only; `Stress/WinnerFinishTraceTests.M2_*` / `M3_*`, Soak, Release; docs/03
+  "Implementation (M6-S17)"):** both matches end as before (105,094, hash 64256DA2A8241836; 90,357, hash 4FF2B59C634CF8F7).
+  T0 = 56,760 / 41,890. The winner hunts for 74.8 % / 77.8 % of its thinks after T0. The beaten Whirlwind seat, down to a
+  Supply Cache at (116, 382) and its workers, rebuilds on the cell its last Holy Camp stood on, (328, 404), about 60 m from
+  its start (M3 from about 54,000, M2 from about 66,000), up to 15 buildings; the hunt swept that ground at the start of its
+  pass and comes back only on the next pass (gaps between razes of 23,340 and 19,201 ticks). About half the winner's army
+  (28.0 of 54.5, 34.4 of 61.2) stays home outside the hunt. M2's last 11,310 ticks are a lone-worker hunt (no building from
+  94,000). The gate failed on g1 (M1's cause is a different one, BUG-1974's note), so no cure was built; candidate 2 of
+  docs/03's questions (a hunt looks again where the last buildings stood) is the one that would move these two. Status left
+  open.

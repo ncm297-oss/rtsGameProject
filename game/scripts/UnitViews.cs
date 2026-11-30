@@ -63,6 +63,12 @@ namespace Rts.Game;
 /// is back at rest; <see cref="ShotStart"/> is where the drawn shot starts (<see cref="ProjectileViews"/>). A swing given up
 /// before its release (a target lost mid-windup, a Stop) leaves the sim's cooldown counting as after a shot; the view notes
 /// such a swing on the tick it sees it (<see cref="SimRunner.Ticked"/> and each sync) and keeps that arm at rest.
+/// M6-V36 (BUG-1984): a ranged machine's windup that runs out with no shot (its target too near, or past range and grace, on
+/// the release tick) leaves the same cooldown as a release; the view notes on the release tick whether a shot of this unit
+/// appeared (<see cref="SwingNote"/>) and, if none, eases the arm back from the beam over <see cref="NoShotReturnSeconds"/>
+/// with the stone kept in the bucket. A machine with a hang (the Ram's log) moves it and its ropes by the same share as a
+/// swing (<see cref="UnitModels.Parts.HangPose"/>): forward on its ropes over the windup, foremost on the tick the hit lands,
+/// back over the cooldown, level all the way.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -205,6 +211,27 @@ public partial class UnitViews : Node3D
     private bool[] _shotHidden = Array.Empty<bool>();
     private int[] _givenUpGen = Array.Empty<int>();
     private int[] _givenUpStart = Array.Empty<int>();
+    // M6-V36: per slot its hang and rope nodes (the Ram's log and ropes), and what the note above says of its swing (BUG-1984:
+    // given up before the release, or released with no shot, or released with one).
+    private Node3D?[] _hang = Array.Empty<Node3D?>();
+    private Node3D?[] _ropes = Array.Empty<Node3D?>();
+    private SwingNote[] _noteKind = Array.Empty<SwingNote>();
+    // M6-V36: per type whether its swings are noted (NoteSwing): a model with a swing or a hang, or an attack clip that is a
+    // one-shot throw (the Sapper's). By type, not by the slot's nodes, so a unit noted before its slot was first drawn counts.
+    private bool[] _notedType = Array.Empty<bool>();
+
+    /// <summary>What the view noted of a unit's swing on the tick it saw it (M6-V35; M6-V36, BUG-1984: a release with no shot).</summary>
+    public enum SwingNote : byte
+    {
+        /// <summary>Nothing noted: drawn by <see cref="SwingShare"/> alone.</summary>
+        None,
+        /// <summary>Given up before its release (a target lost mid-windup, a Stop): drawn at rest.</summary>
+        GivenUp,
+        /// <summary>Its windup ran out with no shot (the target too near, or past range and grace): eased back to rest from the release (<see cref="NoShotShare"/>), the stone kept.</summary>
+        NoShot,
+        /// <summary>Released with its shot: drawn by <see cref="SwingShare"/>.</summary>
+        Fired,
+    }
 
     /// <summary>The models of the last <see cref="Bind"/>, or null when <see cref="UseModels"/> was off.</summary>
     public UnitModels? Models => _models;
@@ -235,6 +262,12 @@ public partial class UnitViews : Node3D
 
     /// <summary>The clip slot <paramref name="slot"/> plays (an index into <see cref="UnitModels.ClipNames"/>), or -1.</summary>
     public int ShownClip(int slot) => (uint)slot < (uint)_shownClip.Length ? _shownClip[slot] : -1;
+
+    /// <summary>Where slot <paramref name="slot"/>'s one-shot attack clip was last placed (M6-VH9, seconds into the clip; M6-V36 test read), or NaN when it plays none.</summary>
+    public float OneShotTimeOf(int slot) => (uint)slot < (uint)_shotLength.Length && _shotLength[slot] > 0f ? _castAt[slot] : float.NaN;
+
+    /// <summary>Slot <paramref name="slot"/>'s one-shot attack clip's length and release share (M6-VH9; 0 when it plays none).</summary>
+    public (float Length, float Release) OneShotOf(int slot) => (uint)slot < (uint)_shotLength.Length ? (_shotLength[slot], _shotRelease[slot]) : (0f, 0f);
 
     /// <summary>Hit-flash bookkeeping (M4-V1): which slots are lit and for how long.</summary>
     public HitFlash Flash { get; private set; } = new(0);
@@ -362,6 +395,12 @@ public partial class UnitViews : Node3D
         _shotHidden = new bool[unitCapacity];
         _givenUpGen = new int[unitCapacity];
         _givenUpStart = new int[unitCapacity];
+        _hang = new Node3D?[unitCapacity];
+        _ropes = new Node3D?[unitCapacity];
+        _noteKind = new SwingNote[unitCapacity];
+        _notedType = new bool[data.Units.Length];
+        for (int t = 0; t < _notedType.Length && _models != null; t++)
+            _notedType[t] = _partsOf[t]?.Swing != null || _partsOf[t]?.Hang != null || _models.OneShotRelease(t, UnitModels.Clip.Attack) > 0f;
         _tilts = new bool[data.Units.Length];
         _footprint = new Vector4[data.Units.Length];
         _overhang = new Vector3[data.Units.Length][];
@@ -609,8 +648,8 @@ public partial class UnitViews : Node3D
             view.Transform = new Transform3D(yaw, ground + new Vector3(0f, _halfHeight[type], 0f));
             // M6-V34 (BUG-1955): a rigid model lies on the ground under its footprint; its node (bars, ring, pick) stays level.
             if (_tilts[type] && _model[i] is Node3D rigid) Tilt(i, type, rigid, world.Heightmap, ground, facing, yaw, u.Generation[i], tiltTime);
-            // M6-V35: the swing (the Catapult's arm) where the sim's swing is.
-            if (_swing[i] is Node3D swing) PoseSwing(world, i, type, swing, alpha);
+            // M6-V35: the swing (the Catapult's arm) where the sim's swing is; M6-V36: the hang (the Ram's log) too.
+            if (_swing[i] != null || _hang[i] != null) PoseParts(world, i, type, alpha);
 
             UnitState tint = TintStateFor(u.State[i]);
             bool lit = Flash.IsLit(i);
@@ -640,8 +679,12 @@ public partial class UnitViews : Node3D
                 }
                 else if (_shotLength[i] > 0f)
                 {
-                    // M6-VH9 (BUG-1601): a one-shot attack clip stands where the swing is, not where the clock is.
-                    _castAt[i] = OneShotClipTime(world, i, alpha, _shotLength[i], _shotRelease[i]);
+                    // M6-VH9 (BUG-1601): a one-shot attack clip stands where the swing is, not where the clock is. M6-V36
+                    // (BUG-1984's family): a swing that threw nothing (given up, or its windup ran out with no shot) plays no
+                    // follow-through when the unit plants again inside that cooldown.
+                    NoteSwing(world, i);
+                    SwingNote note = NoteOf(world, i);
+                    _castAt[i] = OneShotClipTime(world, i, alpha, _shotLength[i], _shotRelease[i], note != SwingNote.GivenUp && note != SwingNote.NoShot);
                     _castSlots[_castCount++] = i;
                 }
             }
@@ -796,6 +839,8 @@ public partial class UnitViews : Node3D
             _anim[slot] = null;
             _swing[slot] = null;
             _shotNode[slot] = null;
+            _hang[slot] = null;
+            _ropes[slot] = null;
             _partMeshes[slot] = Array.Empty<MeshInstance3D>();
         }
         // M6-V35: a slot's next unit starts with its swing at rest and its shot in the bucket (drawn on its first sync).
@@ -827,6 +872,8 @@ public partial class UnitViews : Node3D
             {
                 _swing[slot] = parts.Swing != null ? root.GetNode<Node3D>(parts.Swing) : null;
                 _shotNode[slot] = parts.Shot != null ? root.GetNode<Node3D>(parts.Shot) : null;
+                _hang[slot] = parts.Hang != null ? root.GetNode<Node3D>(parts.Hang) : null;
+                _ropes[slot] = parts.Ropes != null ? root.GetNode<Node3D>(parts.Ropes) : null;
                 var meshes = new MeshInstance3D[parts.Meshes.Length];
                 for (int k = 0; k < meshes.Length; k++) meshes[k] = root.GetNode<MeshInstance3D>(parts.Meshes[k]);
                 _partMeshes[slot] = meshes;
@@ -1238,8 +1285,10 @@ public partial class UnitViews : Node3D
     /// shots the next swing starts when the cooldown runs out, then winds up (<c>CooldownTicks + windup - alpha</c>, a cooldown
     /// of 0 waiting one tick). After a shot the clip plays on from the release to its end (the time since the shot from the
     /// data cooldown); before the lead-in it holds its first frame, the ready pose. Reads the unit store and the data only.
+    /// M6-V36: with <paramref name="shotGone"/> false (the view noted that the last swing threw nothing) there is no
+    /// follow-through: the clip holds the ready pose until the next swing's lead-in.
     /// </summary>
-    public static float OneShotClipTime(World world, int slot, float alpha, float length, float release)
+    public static float OneShotClipTime(World world, int slot, float alpha, float length, float release, bool shotGone = true)
     {
         if (length <= 0f) return 0f;
         UnitStore u = world.Units;
@@ -1248,7 +1297,7 @@ public partial class UnitViews : Node3D
         const float tick = (float)FixedStepClock.TickSeconds;
         float releaseAt = release * length;
         int windup = u.WindupTicks[slot], cooldown = u.CooldownTicks[slot];
-        if (windup == 0)
+        if (windup == 0 && shotGone)
         {
             // The follow-through of the shot just gone (its cooldown started with the swing, a windup before the shot).
             float since = (attack.CooldownTicks - attack.WindupTicks - cooldown + a) * tick;
@@ -1313,49 +1362,125 @@ public partial class UnitViews : Node3D
     /// <summary>
     /// Notes every machine with a swing whose unit gave its swing up before the release this tick or since (M6-V35): its windup
     /// is 0 with less of the cooldown gone than a windup, which no release leaves. Run on every tick the runner runs
-    /// (<see cref="Runner"/>) and for each shown swing in <see cref="Sync"/>; allocation-free.
+    /// (<see cref="Runner"/>) and for each shown swing in <see cref="Sync"/>; allocation-free. M6-V36 (BUG-1984): also every
+    /// machine with a hang and every unit whose attack clip is a one-shot throw, and on a ranged unit's release tick whether
+    /// its shot appeared (<see cref="NoteOf"/>); so a test that ticks the sim itself calls this after every tick.
     /// </summary>
     public void NoteGivenUpSwings(World world)
     {
         UnitStore u = world.Units;
-        int n = Math.Min(u.Capacity, _swing.Length);
+        int n = Math.Min(u.Capacity, _givenUpGen.Length);
         for (int i = 0; i < n; i++)
-            if (_swing[i] != null && u.Alive[i]) NoteGivenUp(world, i);
+            if (u.Alive[i] && _notedType[u.TypeId[i]]) NoteSwing(world, i);
     }
 
-    private void NoteGivenUp(World world, int i)
+    // M6-V35: a windup that ended early (less of the cooldown gone than a windup) is a swing given up. M6-V36 (BUG-1984): on the
+    // release tick itself (exactly a windup's worth gone) a ranged machine's swing is noted once as fired or not, from the shots
+    // that appeared this tick (one with this unit as its attacker, still at its launch point: a shot fired this tick moves from
+    // the next). A melee machine (the Ram) is never noted so: its hit is applied the same tick and nothing of it is kept.
+    private void NoteSwing(World world, int i)
     {
         UnitStore u = world.Units;
         AttackDef attack = world.Data.Units[u.TypeId[i]].Attack;
         int cooldown = u.CooldownTicks[i];
-        if (u.WindupTicks[i] != 0 || cooldown <= 0 || attack.CooldownTicks - cooldown >= attack.WindupTicks) return;
-        _givenUpGen[i] = u.Generation[i];
-        _givenUpStart[i] = world.TickNumber - (attack.CooldownTicks - cooldown);
+        if (u.WindupTicks[i] != 0 || cooldown <= 0) return;
+        int gone = attack.CooldownTicks - cooldown;
+        int start = world.TickNumber - gone;
+        if (gone < attack.WindupTicks)
+        {
+            SetNote(i, u.Generation[i], start, SwingNote.GivenUp);
+            return;
+        }
+        if (gone != attack.WindupTicks || attack.ProjectileTypeId < 0) return;
+        if (_givenUpGen[i] == u.Generation[i] && _givenUpStart[i] == start && _noteKind[i] != SwingNote.None) return;
+        SetNote(i, u.Generation[i], start, FiredThisTick(world, i) ? SwingNote.Fired : SwingNote.NoShot);
+    }
+
+    private void SetNote(int i, int generation, int start, SwingNote kind)
+    {
+        _givenUpGen[i] = generation;
+        _givenUpStart[i] = start;
+        _noteKind[i] = kind;
+    }
+
+    // Whether a shot unit `i` fired this tick is in the projectile store (BUG-1984): its attacker is this unit, and it has not
+    // moved yet. One pass over the store, on a ranged machine's release tick only; allocation-free.
+    private static bool FiredThisTick(World world, int i)
+    {
+        ProjectileStore p = world.Projectiles;
+        ReadOnlySpan<bool> alive = p.Alive;
+        ReadOnlySpan<System.Numerics.Vector2> at = p.Position, prev = p.PrevPosition;
+        var self = new EntityHandle(i, world.Units.Generation[i]);
+        for (int k = 0; k < alive.Length; k++)
+            if (alive[k] && at[k] == prev[k] && ShotEnds.Of(p, k).Attacker == self) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// What the view noted of slot <paramref name="slot"/>'s unit's swing in hand (M6-V35, M6-V36): <see cref="SwingNote.None"/>
+    /// when nothing was noted or the note is of an earlier swing or unit (its cooldown over, the slot taken again).
+    /// </summary>
+    public SwingNote NoteOf(World world, int slot)
+    {
+        UnitStore u = world.Units;
+        if ((uint)slot >= (uint)_givenUpGen.Length || _givenUpGen[slot] != u.Generation[slot] || u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return SwingNote.None;
+        AttackDef attack = world.Data.Units[u.TypeId[slot]].Attack;
+        return _givenUpStart[slot] == world.TickNumber - (attack.CooldownTicks - u.CooldownTicks[slot]) ? _noteKind[slot] : SwingNote.None;
     }
 
     /// <summary>True when slot <paramref name="slot"/>'s unit is in the cooldown of a swing it gave up before the release (M6-V35), as noted on the tick it was seen.</summary>
-    public bool SwingGivenUp(World world, int slot)
+    public bool SwingGivenUp(World world, int slot) => NoteOf(world, slot) == SwingNote.GivenUp;
+
+    /// <summary>
+    /// How long a swing whose windup ran out with no shot takes to ease back to rest from the end of its swing (M6-V36,
+    /// BUG-1984), seconds of game time: a look, short enough that the arm is plainly not throwing (the brief's bound is 0.5 s).
+    /// </summary>
+    public const float NoShotReturnSeconds = 0.4f;
+
+    /// <summary>
+    /// The share of its swing slot <paramref name="slot"/>'s machine is drawn at in the cooldown of a windup that fired no shot
+    /// (M6-V36, BUG-1984): from 1 on the release tick back to 0 over <see cref="NoShotReturnSeconds"/> (no longer than
+    /// <see cref="SwingReturnTicks"/>), easing in and out, then 0. A function of the sim's counters and the frame's place
+    /// between ticks; allocation-free.
+    /// </summary>
+    public static float NoShotShare(World world, int slot, float alpha)
     {
         UnitStore u = world.Units;
-        if ((uint)slot >= (uint)_givenUpGen.Length || _givenUpGen[slot] != u.Generation[slot] || u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return false;
         AttackDef attack = world.Data.Units[u.TypeId[slot]].Attack;
-        return _givenUpStart[slot] == world.TickNumber - (attack.CooldownTicks - u.CooldownTicks[slot]);
+        float a = Math.Clamp(float.IsNaN(alpha) ? 1f : alpha, 0f, 1f);
+        if (u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return 0f;
+        float since = attack.CooldownTicks - attack.WindupTicks - u.CooldownTicks[slot] + a;
+        float span = Math.Max(1f, Math.Min(NoShotReturnSeconds * SimConstants.TicksPerSecond, SwingReturnTicks(attack.WindupTicks, attack.CooldownTicks)));
+        if (since < 0f || since >= span) return 0f;
+        float r = since / span;
+        return 1f - r * r * (3f - 2f * r);
     }
 
-    // Turns slot `slot`'s swing to where the sim's swing is (SwingShare; at rest for a swing given up) and hides its shot while
-    // it is out of the bucket. Writes only what changed, so a machine at rest writes nothing.
-    private void PoseSwing(World world, int slot, int type, Node3D swing, float alpha)
+    // Turns slot `slot`'s swing to where the sim's swing is (SwingShare; at rest for a swing given up; M6-V36, BUG-1984: eased
+    // back from the release for one that fired no shot) and hides its shot while it is out of the bucket; M6-V36: moves its hang
+    // and its ropes by the same share. Writes only what changed, so a machine at rest writes nothing.
+    private void PoseParts(World world, int slot, int type, float alpha)
     {
-        NoteGivenUp(world, slot);
+        NoteSwing(world, slot);
         float share = SwingShare(world, slot, alpha, out bool released);
-        if (share != 0f && SwingGivenUp(world, slot))
+        // Read whatever the share (SwingShare's last frame of a return can round to 0 with its stone still out).
+        SwingNote note = NoteOf(world, slot);
+        if (note == SwingNote.GivenUp)
         {
             share = 0f;
             released = false;
         }
+        else if (note == SwingNote.NoShot)
+        {
+            share = NoShotShare(world, slot, alpha);
+            released = false;
+        }
         if (share != _shownSwing[slot])
         {
-            swing.Transform = _partsOf[type]!.SwingPose(share);
+            UnitModels.Parts parts = _partsOf[type]!;
+            if (_swing[slot] is Node3D swing) swing.Transform = parts.SwingPose(share);
+            if (_hang[slot] is Node3D hang) hang.Transform = parts.HangPose(share);
+            if (_ropes[slot] is Node3D ropes) ropes.Transform = parts.RopesPose(share);
             _shownSwing[slot] = share;
         }
         if (released != _shotHidden[slot])
@@ -1365,8 +1490,14 @@ public partial class UnitViews : Node3D
         }
     }
 
-    /// <summary>The share of its swing slot <paramref name="slot"/>'s machine is drawn at (M6-V35; 0 at rest, 1 at the stop beam), or -1 without a swing or before it was drawn.</summary>
-    public float ShownSwing(int slot) => (uint)slot < (uint)_swing.Length && _swing[slot] != null ? _shownSwing[slot] : -1f;
+    /// <summary>The share of its swing slot <paramref name="slot"/>'s machine is drawn at (M6-V35; 0 at rest, 1 at the stop beam; M6-V36: a hang's too, 1 at the log's foremost), or -1 without a swing or hang or before it was drawn.</summary>
+    public float ShownSwing(int slot) => (uint)slot < (uint)_swing.Length && (_swing[slot] != null || _hang[slot] != null) ? _shownSwing[slot] : -1f;
+
+    /// <summary>Slot <paramref name="slot"/>'s hang node (M6-V36: the Ram's log), or null.</summary>
+    public Node3D? HangNodeOf(int slot) => (uint)slot < (uint)_hang.Length ? _hang[slot] : null;
+
+    /// <summary>Slot <paramref name="slot"/>'s rope node (M6-V36: the Ram's ropes), or null.</summary>
+    public Node3D? RopesNodeOf(int slot) => (uint)slot < (uint)_ropes.Length ? _ropes[slot] : null;
 
     /// <summary>The angle slot <paramref name="slot"/>'s swing is drawn at, degrees from rest (M6-V35; signed as the file's full turn), or NaN without one.</summary>
     public float ShownSwingDegrees(int slot)
