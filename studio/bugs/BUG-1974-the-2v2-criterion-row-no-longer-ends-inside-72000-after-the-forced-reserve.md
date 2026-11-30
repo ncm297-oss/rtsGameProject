@@ -62,3 +62,13 @@ clean: seed 3 (37,334, team 1); seed 2 stops on a check (BUG-1976). 2v2 seeds 1-
   (3) Rejecting A would bring back BUG-1933's sitting seats (the oracle: 2 on the base, 0 with A) for the sake of a bound on
   one seed. **What it is now:** the measure for the sim task "a winner finishes a beaten side" (handoff, sim candidates):
   that task is done when Vathar Crossing 2v2 seed 1 and BUG-1975's two rows end inside 72,000 again, or says why not.
+- **Developer, M6-S17 (2026-11-29-2217, trace only; `Stress/WinnerFinishTraceTests.M1_*`, Soak, Release; docs/03
+  "Implementation (M6-S17)"):** the match ends at 82,398 as before (hash 23FCC5DBE1AB0A89). T0 (the losing side's army worth
+  never again above a third of the winner's) = 57,820. From T0 seat 0 has one wave out (started 56,000 with 16 members) to
+  the end: 98.2 % of its 1,229 thinks in bucket (2a), a member engaged with a building; it never hunts, never defends. It
+  razes seat 3's 26 buildings at a median 927 ticks apart (most 3,116) with about 8 members, while 9.4 of its 17.7 army
+  units (mean) stand at the rally point: units trained after the wave left never join it (only a wave start makes a member,
+  and the wave never ends: its members are always busy). One unit lost after T0. Seat 2 (its ally) has no army at all. The
+  cause differs from BUG-1975's (a hunt), so the M6-S17 gate failed on g1 and no cure was built; candidate 1 of docs/03's
+  questions (reinforce a wave in progress once the enemy army is spent) is the one that would move this match. Status left
+  open.

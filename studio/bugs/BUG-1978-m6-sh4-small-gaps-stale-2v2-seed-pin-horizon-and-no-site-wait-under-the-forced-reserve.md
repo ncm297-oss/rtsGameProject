@@ -50,3 +50,7 @@ As in Repro.
   on Vathar Crossing seed 3, 37,334; Pale Hills seed 1 at 40,044). Item 2 done in fix round 1 (docs/03). Items 3 (the one-line
   skip, docs/03 question 6), 4 and 5 (docs/03 wording: the "not finishing" tail starts at about 64,000, not 41,000; question 6
   sits between 2 and 3) stay open and go with the next computer-player task, which re-measures every match anyway.
+- **Developer, M6-S17 (2026-11-29-2217):** items 4 and 5 done in docs/03 "Implementation (M6-SH4)": the BUG-1974 sentence now
+  puts the finishing tail at about 64,000-82,398 (seat 3's last 16 buildings) with QA's figures from 40,000; question 6 moved
+  after question 5 (number kept). Item 3 (the one-line skip) is stage 2 of M6-S17, not built: the gate failed on g1. Status
+  left open for item 3.
