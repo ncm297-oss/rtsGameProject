@@ -17088,6 +17088,11 @@ fillable reserve. Not held: `HallFirst` (it runs first and, when it acts or bank
 small drop-off of a seat with no finished drop-off (inside `HallFirst`, M6-S15 A2), the far expansion (`FarExpansion`
 calls `TryBuild` itself). An ordinary reserve (named in the loop because `MayReserve` is true) is unchanged: build steps
 pay from the whole bank under it. Think scratch only (`ForcedReserve` is cleared with the reserve); nothing saved.
+*The no-site wait (BUG-1978 item 3, as built):* `NameForcedReserve` does not read `Board.StepNoSiteUntil`, so while the
+named step waits out a failed site search (`NoSiteRetryThinks` thinks; the loop skips the step then) it stays named and
+the hold applies: the other build steps, the expand step and the house still pay only above its price. Unlike an ordinary
+reserve, which the loop never names on a step in that wait. Not a lock (a build goes once the bank holds both prices), and
+QA saw no forced run longer than 33 thinks on the three maps' two-seat seeds 1-8; skipping such a step is question 6 below.
 
 *One reading of the brief made exact (a question below):* the brief's named step is one "that `Reservable` says only its
 cost holds back", and `Reservable` also requires that the bank cannot pay the step now. Taken literally, at the one think
@@ -17261,9 +17266,14 @@ Per item, which rows moved (rule 43; the brief's expectation checked):
   matches in which a seat that had attacked lost every army building while it kept a worker (criterion 2's twin and the
   trace show the parting at the rule's first think). **Not as expected:** the Pale Hills two-seat seed 1 is a criterion row
   that ended before 28,000 (26,594) and moved (to 40,044, still inside its 72,000; the two lines of play part at think
-  24,240, seat 0); the 2v2 criterion row stops ending inside its bound (BUG-1974: at 72,000 team 1's seat 2 has six
-  buildings, no unit and a bank that trains nothing, seat 3 one unit and one worker; the match ends at 82,398, team 2 still
-  losing), so by rule 45 the row moves to **seed 3** (37,334, team 1, every check clean; seed 2, the nearer, stops at 27,261
+  24,240, seat 0); the 2v2 criterion row stops ending inside its bound (BUG-1974: the only seat A ever names is seat 0, the
+  base's loser and the new line's winner. Seat 0 loses its last army building at 22,440; on the base (measured with
+  `ForcedReserveOffForTests` on every seat, which plays as the base) its Barracks site goes down only at 31,400 and team 1
+  falls at 49,535; with A the forced reserve is named at 24,940, the site goes down at 26,020, and team 1 turns the match
+  (seat 1 out at 31,621). From about 41,000 seat 0 stands with 25 units and its army buildings, yet seat 3's last 12
+  buildings stand until 82,398, team 1 the winner. At 72,000 no seat is under the forced reserve: the match is held open by
+  the winner not finishing the last seat ("press the attack", out of this task's scope), not by a starved seat), so by
+  rule 45 the row moves to **seed 3** (37,334, team 1, every check clean; seed 2, the nearer, stops at 27,261
   on check (e), an AI Gather that applies the tick its seat is defeated, refused as `PlayerDefeated`, a kind the harness does
   not allow: BUG-1976; on the base that match ends clean at 43,801, so A's line of play reaches it; 2v2 seeds 1-8 on the
   final tree: none / check at 27,261 / 37,334 / 61,540 / 35,035 / 42,167 / 61,495 / 32,410; no bound raised); the tally's Pale Hills seed 1 rows, both
@@ -17294,7 +17304,7 @@ the final tree (a copy, Release, beside the scene loop and the other runs; the f
 Default loop:
 - `Ai/MatchCriterionTests` (and `HalfWay`): re-measured: yes; the literal row unchanged (Vathar Crossing seed 1, 22,840), `HalfWay` 11,420 unchanged; the M5-5 table re-printed below.
 - `StandardPresetPinQaTests`: re-measured: yes; unchanged.
-- `QA/NonHardMatchPinQaTests` (Stress-tagged): re-measured: yes; three rows moved by A (Pale Hills seed 1 Normal `59F880F0B0558BA8 36000 4758`, was `BA76E12A86E87FD6 26594 2342`; Pale Hills seed 1 Easy `13C7FC4266C24940 36000 3583`, was `9242E9E5E0EDF1FE 36000 3197`; Pale Hills seed 3 Easy `FE0E797C55B1610D 36000 3334`, was `5B8623A53F74A2CD 36000 3317`); `Data/FactionOrderTests`' row reads the Raraku and Vathar Crossing rows (unchanged, green).
+- `QA/NonHardMatchPinQaTests` (Stress-tagged): re-measured: yes; three rows moved by A (Pale Hills seed 1 Normal `59F880F0B0558BA8 36000 4758`, was `BA76E12A86E87FD6 26594 2342`: **this row no longer ends inside its 36,000 horizon** (it ended at 26,594); it is the same match as the Pale Hills seed 1 criterion row, which ends at 40,044, inside its 72,000 (BUG-1978 item 2); Pale Hills seed 1 Easy `13C7FC4266C24940 36000 3583`, was `9242E9E5E0EDF1FE 36000 3197`; Pale Hills seed 3 Easy `FE0E797C55B1610D 36000 3334`, was `5B8623A53F74A2CD 36000 3317`); `Data/FactionOrderTests`' row reads the Raraku and Vathar Crossing rows (unchanged, green).
 - `CounterCompositionTests.TheNonHardPins_*` (eight, Stress-tagged): re-measured: yes; one moved by A (Pale Hills seed 1 Normal `F9E00DE424AA3C55 25348 1875`, was `E21C622A96812B18 25319 1877`: a rule with no knob, pinned as M5-H6's were); seven unchanged.
 - `ReserveTwinTests`, `SharedVisionFfaPinTests`, `OutcomePinM73bQaTests`, `HardKnobsPinTests`, `AiVersusAiTests`, `Ai/OpeningReserveShareTests`: re-measured: yes; unchanged.
 - `Draw/DrawRuleTests`, `Draw/DrawSaveReplayTests`, `Draw/DrawCostTests`, `QA/DrawRuleQaTests`, `QA/M6Sh3DrawQaTests`: re-measured: yes; unchanged (`World.Draw*.cs` not touched).
@@ -17357,9 +17367,20 @@ Stress (rule 42: QA runs Perf alone); their other rows ran.
    only its cost could hold it back, paid when the loop reaches it, and the reserve let go once its Build is sent).
 2. **A lengthens matches and stops three rows ending inside their bounds** (BUG-1974: the 2v2 criterion row, moved to seed 3
    by rule 45; BUG-1975: the tally's Pale Hills seed 1 rows, both Hard seats, which end at 105,094 and 90,357 with the same
-   winner): a beaten seat with workers now rebuilds a soldier building and holds on with a few units. The traced match
-   itself (BUG-1933) ends. Recommendation: accept A and leave both as measurements for the next computer-player task ("press
-   the attack while the draw clock runs" is its family); no second cure here, as the brief says.
+   winner). In BUG-1975 the beaten Whirlwind seat meets the "when", rebuilds a soldier building and holds on with a few
+   units while the winner stands at 100 / 100. In BUG-1974 (fix round 1, re-traced) the forced seat is the winner: on the
+   base it lost (49,535), and with A it rebuilds its Barracks 5,380 ticks sooner and wins, but only at 82,398. Both forced
+   namings are the decided rule doing what docs/01 2026-11-29 (b) (1) asks (a seat that has attacked lost every army
+   building and kept workers); in neither is a seat starved at the bound. What holds both open is the winner not razing
+   the last buildings. The only changes inside A that could end them sooner would make A name less than the decision says
+   (a decision change). The other path, pressing the attack, is `MilitaryManager` (out of scope). The traced match itself
+   (BUG-1933) ends. Recommendation: accept A and leave both as measurements for the next computer-player task ("press the
+   attack while the draw clock runs" is its family); no second cure here, as the brief says.
+6. **The forced step during its no-site wait** (BUG-1978 item 3). It stays named and holds the other builds for
+   `NoSiteRetryThinks` thinks after a failed site search (documented in A above). A one-line skip in `NameForcedReserve`
+   (`if (ai.Now < board.StepNoSiteUntil[i]) continue;`) would match the loop and the ordinary reserve. Not made in this
+   fix round because it changes A's behaviour and would need the full pin re-measure again. Recommendation: fold it into the
+   next AI hardening with QA's staged row (a crowded base where the army building fits only far from the hall).
 3. **The re-stated oracle's "at its cap"** (C). Read as "below the current cap" it found nothing on the base: BUG-1933's seat
    stands at 9 / 0 at the bound (hall and houses razed), over a cap of 0. Read as "at the hard cap" (the cap at
    `rules.json` `popCap` and filled: the winners at 100 / 100 the old count found) it finds that seat on the base and none on
