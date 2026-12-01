@@ -7,8 +7,8 @@ public enum MatchOutcome
     None,
     /// <summary>The match is over (<c>Simulation.MatchOver</c>), not drawn, and the local player's side stands (M6-V16: the local player or an ally of it).</summary>
     Victory,
-    /// <summary>The local player's side is out (it is defeated, <c>World.IsDefeated</c>, and so is every ally of it; M6-V16), whether or not the match is over; a drawn match keeps it (M6-V29: nobody who lost is un-defeated by a draw).</summary>
+    /// <summary>The local player's side is out (it is defeated, <c>World.IsDefeated</c>, and so is every ally of it; M6-V16), whether or not the match is over; a drawn match keeps it for a side out before the draw (M6-V29: nobody who lost is un-defeated by a draw).</summary>
     Defeat,
-    /// <summary>The match is over and nobody stands (the last players fell on one tick), or (M6-V29) the match was drawn (<c>World.MatchDrawn</c>) and the local player's side stands.</summary>
+    /// <summary>The match is over and nobody stands (the last players fell on one tick), or (M6-V29) the match was drawn (<c>World.MatchDrawn</c>) and the local player's side stands, or (M6-VH12) stood at the draw (<c>World.StoodAtDraw</c>) and fell after it.</summary>
     Draw,
 }

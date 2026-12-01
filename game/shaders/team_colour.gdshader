@@ -28,7 +28,10 @@ uniform float brightness = 1.0;
 // M8-V1: a hidden unit's darkening, per instance (UnitViews.HiddenDarkness at the full hidden look; 0 everywhere else), so the
 // one material per type and player is shared by hidden and seen figures alike. Its see-through half is the instance's own
 // GeometryInstance3D.transparency.
+// M6-VH12 (BUG-2013): a team texel takes `hidden_team_dark` instead (UnitViews.HiddenTeamDarkShare of the rest's, about half),
+// so a hidden figure keeps its player colour and an own hidden unit reads apart from a found enemy's.
 instance uniform float hidden_dark = 0.0;
+instance uniform float hidden_team_dark = 0.0;
 
 void fragment() {
 	vec4 texel;
@@ -53,7 +56,7 @@ void fragment() {
 		discard;
 	}
 	float shade = clamp(texel.r * gain, 0.0, 1.0);
-	ALBEDO = mix(texel.rgb, team_colour * shade, team) * brightness * (1.0 - hidden_dark);
+	ALBEDO = mix(texel.rgb, team_colour * shade, team) * brightness * (1.0 - mix(hidden_dark, hidden_team_dark, team));
 	ROUGHNESS = mix(roughness, prop_roughness, prop);
 	METALLIC = 0.0;
 }

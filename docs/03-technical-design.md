@@ -5165,7 +5165,13 @@ tests, the import tooling, the Cairn's two model files and docs; no sim, `ViewAp
   (2)). The rule still reads only the sim's state (no view latch a load could lose), so live, a loaded save and playback
   agree. With three or more sides nothing changed: a side out in a drawn match may have fallen before the draw (Defeat,
   M6-V29) or after it, which the state does not tell; that half waits for the sim to record who stood at the draw
-  (Request 60). Teams 2v2 count as two sides.
+  (Request 60). Teams 2v2 count as two sides. *M6-VH12 (the three-sided half):* `ResultFor` now reads the sim's
+  `World.StoodAtDraw(p)` (M6-S18, saved): a drawn match is Draw for a side any of whose seats stood at the draw, whoever is
+  out now, and Defeat only for a side that is out and did not stand at it (it fell before the draw). The two-sided rule
+  above is that rule's two-sided case and is no longer a separate branch (`SidesThatBuilt` stays for the tests). A seat
+  that first builds after the draw and is not out reads Draw, as before. Rows: `QaM6V29Test`'s three-seat lines (were
+  `KNOWN BUG-1790`) and `DrawViewTest`'s three-seat match (player 0 out before the draw, player 1 out after it: Defeat,
+  Draw, Draw live, after a save past both and at the end of the recording beside it; player 1 read Defeat on the base).
 - **BUG-1792 (`DrawNotice`).** The label wraps (`AutowrapMode.WordSmart`, which also splits a word wider than the line)
   inside its 800 px, grows down from 86 px and both ways if ever wider, so a longer text (a translation, the rename pass)
   stays centred and on screen. The shipped line (594 px) is drawn exactly where it was: 800 x 30 px at (176, 86) at

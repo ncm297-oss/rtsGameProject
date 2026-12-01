@@ -232,8 +232,7 @@ public partial class QaM8V1Test : MachineSceneBase
             var m = Meshes(slot, 0.01f);
             float look = Units.ShownHiddenLook(slot), dark = Dark(slot);
             Material? overlay = Units.ViewOf(slot)!.MaterialOverlay;
-            bool darkOverlay = false;
-            for (int k = 1; k <= UnitViews.HiddenDarkLevels; k++) darkOverlay |= overlay != null && overlay == Units.DarkMaterial(k);
+            bool darkOverlay = Units.IsDarkMaterial(overlay); // M6-VH12: one set of steps a colour
             string msg = string.Create(CultureInfo.InvariantCulture, $"(U) {c.Label} in slot {slot}: Stealthed {W.IsStealthed(slot)}, look {look:F2}, darkening {dark:F2}, dark overlay {darkOverlay}, {m.Drawn} meshes drawn, {m.SeeThrough} see-through");
             GD.Print(msg);
             Check(!W.IsStealthed(slot) && look == 0f && dark == 0f && !darkOverlay && m.Drawn > 0 && m.SeeThrough == 0, msg);
