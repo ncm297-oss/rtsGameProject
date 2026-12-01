@@ -21,7 +21,7 @@ namespace Rts.Sim.Tests.QA;
 /// </summary>
 public class SwingEndQaTests(ITestOutputHelper output)
 {
-    private sealed class Oracle
+    internal sealed class Oracle
     {
         public int Checked, GivenUpSeen, ReleaseSeen;
         public readonly List<string> Wrong = new();
@@ -83,8 +83,9 @@ public class SwingEndQaTests(ITestOutputHelper output)
         {
             ProjectileStore p = world.Projectiles;
             var self = new EntityHandle(i, world.Units.Generation[i]);
+            // A tower's shot is not the unit's (unit and building handles both start at generation 1: BUG-1988's blind spot).
             for (int k = 0; k < p.Capacity; k++)
-                if (p.Alive[k] && p.Position[k] == p.PrevPosition[k] && ShotEnds.Of(p, k).Attacker == self) return true;
+                if (p.Alive[k] && p.Position[k] == p.PrevPosition[k] && !ShotEnds.Of(p, k).AttackerIsBuilding && ShotEnds.Of(p, k).Attacker == self) return true;
             return false;
         }
     }

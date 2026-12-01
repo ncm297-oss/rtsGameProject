@@ -66,3 +66,17 @@ hashed; `LastSwing` is saved, not hashed, so no golden hash or end tick moved.
   a Stop to a unit two ticks from its release (applies on the release tick); its Stops go to the loaded twin too (the new
   Stops after tick 300 exposed that the twin never got them). All four values seen; assertions unchanged.
 - docs/03 "Implementation (M6-S18)" C, "For the view track (M6-S18)" and Question 4 corrected.
+
+## QA re-check (2026-11-30-2120, fix round 1, head 0d9a03c6)
+Verified fixed. QA's two `SwingEndQaTests` rows are green and unedited (brawl: checked 268, given-up 13, release ticks 452,
+wrong 0), as are the developer's two new rows. Read against the code: every write of `WindupTicks` goes through `DropSwing`,
+phase 10's start and countdown, or `Free`. Every `Disengage` / `ClearForOrder` / `Engage` / `StartAttack` caller runs in
+phases 1-10, before the countdown (orders 1, production 3, economy 4, abilities and teleport 6, acquire 7, attack 10). Phase
+10 visits every live unit with a target and either drops or counts its windup, so a windup alive in phase 11 or 11b
+releases on a later tick, whether it started this tick or earlier. New rows in `sim/Rts.Sim.Tests/QA/SwingEndRecheckQaTests.cs`:
+a windup started and dropped in one tick; a phase-11 drop and a phase-11b drop in one tick; five seeded brawls with Stops
+and re-orders against the view's note (11 phase-11 drops, 0 wrong); a save at every tick round two phase-11 drops (71 twins,
+`Stress`). With `counted` forced off, 3 of the 4 are red; the "started this tick" row stays green by construction, because
+no shipped windup is under 6 ticks. The developer's brawl-row change is honest: `Enqueue` stamps `TickNumber + 1`, so the
+Stop sent at `WindupTicks == 2` applies in phase 1 of the release tick, a documented `ReleasedNothing` route. Routing the
+post-save Stops to the twin makes the row stronger.
