@@ -304,6 +304,121 @@ public class D44ShadowEdgesQaTests(ITestOutputHelper output)
         Assert.Empty(SummonTests.Summoned(w));
     }
 
+    // ---------- the two stealths together (QA session 2026-11-30-2120) ----------
+
+    /// <summary>
+    /// A Shadow Archer walks along a row of trees toward a far target: the move ends its stand-still stealth, but forest
+    /// stealth holds every tick it is beside a tree (moving is neither an attack nor damage), and its first arrow, loosed the
+    /// moment it is in range (well inside the stand-still delay), still carries the first-shot bonus ("from either stealth");
+    /// its second does not.
+    /// </summary>
+    [Fact]
+    public void AnArcherWalkingAlongAForestEdge_StaysHidden_AndItsFirstShot_CarriesTheBonusFromForestStealth()
+    {
+        Simulation sim = TestSim.Explored(Scene(size: 64));
+        World w = sim.World;
+        UnitStore u = w.Units;
+        UnitDef archer = D.Units[D.FindUnit(Archer)];
+        for (int x = 6; x <= 40; x++) ForestScenes.Tree(sim, x, 20);
+        EntityHandle a = Place(sim, 0, Archer, At(sim, 8, 21)); // idle, not on hold: it must walk to its target
+        for (int t = 0; t <= ForestDelay + 1; t++) sim.Tick();
+        Assert.True(w.IsStealthed(a.Index), "the Archer beside the trees is not hidden before it walks");
+
+        // Walk along the row of trees, checking every tick it moved beside one.
+        sim.Enqueue(Command.Move(0, a, At(sim, 30, 21)));
+        int lastMove = -1, besideTicks = 0, firstLanded = -1;
+        Vector2 last = u.Position[a.Index];
+        for (int t = 0; t < 1200; t++)
+        {
+            sim.Tick();
+            int now = sim.TickNumber - 1;
+            if (u.Position[a.Index] != last) (last, lastMove) = (u.Position[a.Index], now);
+            else if (lastMove >= 0) break; // arrived: the first tick it stood
+            if (lastMove == now && ForestStealthSystem.BesideTree(w, u.Position[a.Index]))
+            {
+                besideTicks++;
+                Assert.True(w.IsStealthed(a.Index), $"the walking Archer beside the trees is seen at tick {now} ({u.Position[a.Index]})");
+            }
+        }
+        Assert.True(w.IsStealthed(a.Index), "the Archer is not hidden where it stopped beside the trees");
+
+        // At once (the stand-still delay has not run), a target 14 m along the row, inside its range and sight.
+        EntityHandle target = Place(sim, 1, "malazan_laborer", At(sim, 37, 21));
+        u.Hp[target.Index] = 1_000_000;
+        u.Hold[target.Index] = true;
+        sim.World.Fog.Update();
+        sim.Enqueue(Command.Attack(0, a, target, false));
+        var hits = new List<int>();
+        for (int t = 0; t < 600 && hits.Count < 2; t++)
+        {
+            int before = u.Hp[target.Index];
+            sim.Tick();
+            if (u.Hp[target.Index] < before)
+            {
+                hits.Add(before - u.Hp[target.Index]);
+                if (firstLanded < 0) firstLanded = sim.TickNumber - 1;
+            }
+        }
+        output.WriteLine($"walked beside trees {besideTicks} ticks; last move {lastMove}; first arrow landed {firstLanded}; hits {string.Join(", ", hits)}");
+        Assert.True(besideTicks > 40, $"the Archer walked beside the trees only {besideTicks} ticks");
+        Assert.True(firstLanded - lastMove < archer.StillStealthDelayTicks,
+            "the first arrow landed after the stand-still delay: the row would measure the stand-still stealth, not the forest's");
+        UnitDef v = D.Units[D.FindUnit("malazan_laborer")];
+        int bonus = DamageCalc.Compute(D.DamageTable, archer.Attack, 0, v.ArmorClass, v.Armor, 1f + archer.Attack.FromStealthBonus);
+        int plain = DamageCalc.Compute(D.DamageTable, archer.Attack, 0, v.ArmorClass, v.Armor, 1f);
+        Assert.Equal(new[] { bonus, plain }, hits);
+    }
+
+    /// <summary>
+    /// Shadow-step carries a Warrior hidden beside one tree to the side of another, and a Shadow Archer hidden by standing still
+    /// in the open to more open ground: the Warrior is hidden every tick after the step (the step is not an attack or damage);
+    /// the Archer is seen after the step and hides again exactly its stand-still delay after it was set down.
+    /// </summary>
+    [Fact]
+    public void ShadowStep_KeepsForestStealth_ButRestartsTheArchersStandStillDelay()
+    {
+        Simulation sim = TestSim.Explored(Scene(combat: false));
+        World w = sim.World;
+        UnitStore u = w.Units;
+        float range = D.Abilities[D.FindAbility("shadow_step")].Range;
+        int step = D.Units[D.FindUnit(Sorcerer)].Abilities.IndexOf(D.FindAbility("shadow_step"));
+        int still = D.Units[D.FindUnit(Archer)].StillStealthDelayTicks;
+        int shift = (int)MathF.Floor(range / MapConstants.CellSize);
+        ForestScenes.Tree(sim, 20, 20);
+        ForestScenes.Tree(sim, 20 + shift, 20);
+        // Cells are 2 m: the Warrior 2 m from the caster and diagonal to tree A; the Archer 2.7 m from it, two cells clear of
+        // any tree; the step's shift lands the Warrior diagonal to tree B and the Archer clear of it.
+        EntityHandle caster = Place(sim, 0, Sorcerer, At(sim, 21, 22));
+        EntityHandle warrior = Place(sim, 0, Warrior, At(sim, 21, 21));
+        EntityHandle archer = Place(sim, 0, Archer, At(sim, 21, 22, 2.5f, 1.0f));
+        foreach (EntityHandle h in new[] { caster, warrior, archer }) sim.Enqueue(Command.HoldPosition(0, h));
+        for (int t = 0; t <= Math.Max(ForestDelay, still) + 2; t++) sim.Tick();
+        Assert.True(w.IsStealthed(warrior.Index), "the Warrior beside the first tree is not hidden");
+        Assert.True(w.IsStealthed(archer.Index), "the Archer standing still in the open is not hidden");
+        Assert.False(ForestStealthSystem.BesideTree(w, u.Position[archer.Index]), "the Archer is beside a tree: the row would not test the open");
+
+        Vector2 point = u.Position[caster.Index] + new Vector2(shift * MapConstants.CellSize, 0f);
+        Vector2 archerBefore = u.Position[archer.Index];
+        sim.Enqueue(Command.UseAbility(0, caster, step, point));
+        int resolved = AbilityScenes.TickOf(sim, caster, resolved: true);
+        Assert.True(Vector2.Distance(archerBefore, u.Position[archer.Index]) > range / 2f, "the Archer was not carried");
+        Assert.True(ForestStealthSystem.BesideTree(w, u.Position[warrior.Index]), $"the Warrior landed at {u.Position[warrior.Index]}, not beside the second tree");
+        Assert.False(ForestStealthSystem.BesideTree(w, u.Position[archer.Index]), "the Archer landed beside a tree");
+        // The stealth passes run before the ability pass in a tick (Simulation.Tick), so the step is read one tick later.
+        sim.Tick();
+        Assert.False(w.IsStealthed(archer.Index), "the carried Archer is still hidden the tick after it was set down");
+        Assert.True(w.IsStealthed(warrior.Index), "the carried Warrior is seen the tick after the step");
+        int back = -1;
+        for (int t = 0; t < still * 3 && back < 0; t++)
+        {
+            sim.Tick();
+            Assert.True(w.IsStealthed(warrior.Index), $"the carried Warrior is seen at tick {sim.TickNumber - 1}");
+            if (w.IsStealthed(archer.Index)) back = sim.TickNumber - 1;
+        }
+        output.WriteLine($"step resolved at {resolved}; Archer hidden again at {back}; stand-still delay {still}");
+        Assert.Equal(resolved + still, back);
+    }
+
     /// <summary>A Wraith is alive at its lifetime's last tick (second 20 minus one tick after the resolve) and gone at the next.</summary>
     [Fact]
     public void AWraith_AtSecond20_IsGoneExactlyAtItsLifetime()

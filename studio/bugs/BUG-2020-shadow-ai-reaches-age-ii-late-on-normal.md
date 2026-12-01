@@ -33,3 +33,10 @@ to what the measurement shows ("Warrior Lodge, Archer's Shade and Shadow Kennels
 Age I mix's gold weight (the Archer's 45 gold, the Stalker's 95), the wave at 18 pop and 1,516 gold + wood (it spends the
 Age II money first), and the Thrall Camp's place (step 3, wood). Seeds 1 and 2 play the same match on each named map (every
 seat has one opening), so a search wants more maps or the generated map.
+
+**QA re-check (2026-11-30-2120):** confirmed. `Content/ShadowShippedAiReportTests.TheShadowComputerPlayer_FirstMeasurement`
+re-run by name in Release on `f8d5105e` prints all 32 rows of shadow.md's table cell for cell (Age II, waves, units, Hounds,
+Wraith-binding, casts, short / starved / idle, and the three results: lost 21:31, lost 32:46, won 18:36).
+`QA/Content/D44ShadowAiQaStressTests` adds the Shadow on Hard to the end on Vathar Crossing seed 1: lost to the Malazan at
+16:34, to the Whirlwind at 18:12 and to the Shadow at 24:28, beat the Teblor at 25:23; the longest stretch with no command
+while it held 50 gold and a finished Edur Longhall was 569 ticks (no seat sat still).
