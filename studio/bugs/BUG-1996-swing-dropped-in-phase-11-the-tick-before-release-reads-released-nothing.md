@@ -1,0 +1,41 @@
+# BUG-1996: A windup dropped in phase 11 the tick before its release reads ReleasedNothing, not GivenUp
+
+| Field | Value |
+| --- | --- |
+| Severity | S2 |
+| Status | open |
+| Found | 2026-11-30-0427, task M6-S18 |
+| System | combat (`CombatSystem.DropSwing`, `UnitStore.LastSwing`, Request 61) |
+| Fixed by | |
+
+## Repro
+1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~QA.SwingEndQaTests"`
+2. `ATargetKilledInPhase11_TheTickBeforeTheRelease_ReadsGivenUp`: a Crossbowman (windup 9 ticks) mid-windup with 2 ticks
+   left between ticks; on the next tick phase 10 counts it down to 1, and another player-0 unit's blow kills its target in
+   phase 11 of that tick. `DropDeadReferences` -> `Disengage` -> `DropSwing` sees `WindupTicks == 1` and writes
+   `ReleasedNothing`.
+3. `InABrawl_TheSimsSwingEnd_IsWhatTheViewNotes_EveryTick`: the developer's brawl shape with no Stops, 700 ticks, every tick
+   compared to the view's own rule (`UnitViews.NoteSwing`): 2 of 13 given-up swings read `ReleasedNothing` (tick 235 slot
+   1, tick 271 slot 7, both "windup dropped 8 of 9 ticks in"). All 452 release ticks agree.
+
+## Expected
+The brief (item C): "given up (the windup ended before its release tick: target lost ...)". docs/03 "For the view track
+(M6-S18)": "`GivenUp` on the tick the windup is dropped (... 10 for a target gone), when that tick is before `T + W`; a drop
+on tick `T + W` itself reads `ReleasedNothing`". Here the drop is on tick `T + W - 1`, so `GivenUp`. The view's live note
+(docs/04 M6-V36; `UnitViews.NoteSwing`: a windup at 0 with less than a windup of the cooldown gone) also says given up, so
+the view track replacing its note with `LastSwing` next session would draw a no-shot (stone kept, arm eased back from the
+beam) where today it puts the arm back at rest at once.
+
+## Actual
+```
+after the kill tick: windup 0, cooldown 36 of 44 (gone 8 < windup 9), LastSwing ReleasedNothing
+```
+
+## Notes
+`DropSwing` decides by `WindupTicks == 1`, which means "this is the release tick" only before phase 10 has counted the tick
+(phases 1 and 7, and phase 10's own `Disengage` / `Blind` paths). `DropDeadReferences` runs in phase 11 (and after a
+defeated seat's collapse in phase 11b), after phase 10's decrement, where 1 means one tick still to run. A few-line fix:
+let the caller say whether this tick's phase 10 has already run for the unit (or compare against the tick count), e.g. a
+`DropSwing(u, i, afterPhase10)` used by `DropDeadReferences`. docs/03 Question 4's wording ("a target killed in the tick
+before and seen gone in phase 7 or 10 of the release tick") assumes the drop waits for the next tick, which it does not for
+a unit killed by a blow or a shot in phase 11. QA focus (4) names this case ("a target that dies on the release tick").

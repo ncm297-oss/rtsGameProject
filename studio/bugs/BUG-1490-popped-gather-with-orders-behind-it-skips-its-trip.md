@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 (filed S3 by QA; rare input, no crash, no determinism or AI effect) |
-| Status | open (Producer decision at the 2026-11-15-1536 ACCEPT, docs/01 2026-11-15 (c) item 2: the intended rule is exactly one trip for a queued Gather with orders behind it, built by the first sim task that changes the save format; until then the behaviour stands and docs/02 says so) |
+| Status | fixed (M6-S18, session 2026-11-30-0427, sim track; awaiting the Producer's ACCEPT) |
 | Found | 2026-11-15-1536, task M6-S11 |
 | System | economy / orders: the gather loop with a Shift queue (`EconomySystem.EndsForQueue`, `OrderSystem.Execute` Gather) |
-| Fixed by | |
+| Fixed by | M6-S18 (2026-11-30-0427, sim track): `UnitStore.QueuedGather`, save format 12 |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~GatherQueueTests.APoppedGather_WithOrdersBehindIt_EndsWhileWalkingOutEmpty"`
@@ -41,3 +41,16 @@ or one full trip (in reach). Not a crash or a determinism problem; the rule as t
 
 ## Producer ruling (2026-11-15-1536)
 Option (b): a saved per-unit "this loop was started from the queue" flag, so a popped Gather with orders behind it makes exactly one trip wherever the worker stands. Not worth a save-format bump of its own: it rides on the first sim task that changes the save format anyway (M8-2's stand-still stealth is the likely one). docs/02 "Queued orders (Shift)" was corrected at the ACCEPT to say what happens today. QA's pin `QA/GatherQueueQaTests.Bug1490_APoppedGatherWithOrdersBehind_RunsATripOnlyWhenItPopsInReach` and the developer's `GatherQueueTests.APoppedGather_WithOrdersBehindIt_*` are re-stated by that task.
+
+## Fix (M6-S18)
+A saved, hashed per-unit bit, `UnitStore.QueuedGather` ("this gather was started from the queue with an order behind it"),
+set by `OrderSystem.Execute` when a Gather pops with at least one order still queued and cleared when the loop ends, by any
+order that replaces the queue (a Stop included) and with the slot. With the bit, `EconomySystem.Step` does not ask M6-S11's
+early end, so the popped Gather makes exactly one trip wherever the worker stands (walk to the node, fill up, walk back,
+deliver), then the queue goes on; the node running out mid-fill delivers what is carried, the node gone with nothing carried
+goes on at once, and with no finished drop-off the worker waits with its load as any worker does. Hashed as bit 24 of the
+unit's state word (a unit without it hashes as before: no pin moved); saved in the unit store's `RIDR` part (format 12).
+Regression rows: `sim/Rts.Sim.Tests/Economy/GatherQueueTripTests.cs` (the three starts above, red on the base: the first by
+behaviour, the second and third on the bit; the edges; a save at every tick of the trip; a two-run twin). Re-stated:
+`GatherQueueTests.APoppedGather_WithOrdersBehindIt_*` and `QA/GatherQueueQaTests.Bug1490_*`. docs/02 "Queued orders
+(Shift)" and docs/03 "Implementation (M6-S18)" A say the rule.
