@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 (M8-V1 QA focus (2): "nothing of an undetected hidden enemy leaks (... a death marker when it dies unseen)"; the Producer ruled a leak with a few-line fix a FAIL) |
-| Status | open |
+| Status | fixed (M8-V1 fix round 1, QA-checked 2026-11-30-2120) |
 | Found | 2026-11-30-0427, task M8-V1 (QA) |
 | System | view: `game/scripts/CombatViews.cs` `CollectDeaths` / `ShowMarker` (death markers), with the fog's hide rule |
-| Fixed by | |
+| Fixed by | M8-V1 fix round 1 (`9e936ef6`) |
 
 ## Repro
 `game/tests/QaM8V1Test.tscn` row (D) (prints `KNOWN BUG-2010`; fails with `-- --strict`):
@@ -63,3 +63,16 @@ KNOWN BUG-2010 and failed before). `StealthViewTest` row (K): an undetected Stea
 Catapult (no wreck) and an enemy Laborer a Sandstorm hides (centre inside the storm, cell outside) killed in seen cells
 leave nothing (`unseen deaths +1` each); a detected Stealthed Heavy, a Revealed Crossbowman and an own hidden Catapult
 leave their corpse / wreck (`+0`).
+
+## QA re-check (2026-11-30-2120, fix round 1): verified, one hole filed as BUG-2012
+At `9e936ef6` (plus QA's new rows), `QaM8V1Test -- --strict` headless (PIDs 70180, 76772):
+```
+(D)  an undetected Stealthed enemy killed by splash on tick 912 in a seen cell (drawn before it died: False): its corpse marker shown 0, held back 0
+(A) ally-detected: before the kill Stealthed True, detected True, drawn True; died on tick 971 (drawn the frame before True): corpse shown 1, held back 0, unseen deaths +0
+(R) detected, then hidden again: before the kill Stealthed True, detected False, drawn False; died on tick 1026 (drawn the frame before False): corpse shown 0, held back 0, unseen deaths +1
+```
+`StealthViewTest` (K), run by QA (windowed, PID 74032): Undetected, UndetectedMachine and InStorm `shown 0, held back 0,
+new wrecks 0, unseen deaths +1`. Detected and Revealed `shown 1`. OwnHidden `shown 1, wreck 1`. So a unit the player
+did see (detected, by an ally too, Revealed, own hidden) keeps its marker. QA's row (D) is now checked always, not only
+under `--strict`. Not covered: the first frame after a load. `QaM8V1Test` (G) shows a corpse when the death falls on a tick
+the runner runs before the unit views' first sync. Filed as BUG-2012. Status: fixed for this repro; BUG-2012 tracks the hole.

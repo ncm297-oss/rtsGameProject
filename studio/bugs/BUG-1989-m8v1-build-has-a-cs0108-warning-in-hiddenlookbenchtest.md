@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 (M8-V1 acceptance criterion 12: `dotnet build RtsGame.sln --no-incremental` 0 / 0) |
-| Status | open |
+| Status | fixed (M8-V1 fix round 1, QA-checked 2026-11-30-2120) |
 | Found | 2026-11-30-0427, task M8-V1 (QA) |
 | System | view tests: `game/tests/HiddenLookBenchTest.cs` |
-| Fixed by | |
+| Fixed by | M8-V1 fix round 1 (`9e936ef6`) |
 
 ## Repro
 1. In the view worktree at `4eb61bb5`: `dotnet build RtsGame.sln --no-incremental`.
@@ -36,3 +36,8 @@ constant, the build must be 0 / 0.
 `HiddenLookBenchTest`'s constant renamed `Owner` -> `BenchOwner` (its three uses with it). `dotnet build RtsGame.sln
 --no-incremental` in the view worktree: 0 Warning(s), 0 Error(s). Regression check: the clean build itself (the warning
 was the failing case).
+
+## QA re-check (2026-11-30-2120, fix round 1): verified
+At `9e936ef6`, `dotnet build RtsGame.sln --no-incremental` in the view worktree: 0 Warning(s), 0 Error(s) (13 s). On a
+fresh clone of `studio/2026-11-30-0427-view`, `tools/qa/smoke.ps1` (which builds) printed PASS. No `Owner` constant is left
+in `HiddenLookBenchTest.cs`. Status: fixed.

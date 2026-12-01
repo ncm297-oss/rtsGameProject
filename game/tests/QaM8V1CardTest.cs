@@ -99,6 +99,21 @@ public partial class QaM8V1CardTest : Node
         bool lit = !_card.ButtonAt(cell).Disabled;
         GD.Print($"(P) after {drop} deaths: '{under}', button lit {lit}");
         Check(under == $"{count} / {limit}" && count == limit - 1 && lit, $"(P) after deaths: '{under}' ({count}), lit {lit}");
+        // (C) session 2026-11-30-2120: the population cap full as well. A queued Heavy that cannot spawn (no room) still counts
+        // against the limit (the rule counts queued items): the card shows the full count, greyed "Limit reached".
+        int laborer = _data.FindUnit("malazan_laborer");
+        var fillers = new List<EntityHandle>();
+        for (int k = 0; k < 200 && W.HalfPop[0] < W.HalfPopCap[0]; k++)
+            fillers.Add(Spawn(laborer, home + new System.Numerics.Vector2(-20f + (k % 12) * 1.6f, 6f + (k / 12) * 1.6f)));
+        bool capped = W.HalfPop[0] >= W.HalfPopCap[0];
+        _sim.Enqueue(Command.Train(0, SelectionController.SiteCenter(W, b1), heavy));
+        Tick(40);
+        W.UnitLimit(0, heavy, out count, out limit);
+        string full = Text(b1, heavy);
+        bool fullGrey = _card.ButtonAt(cell).Disabled && _card.ReasonAt(cell) == (int)TrainError.LimitReached;
+        GD.Print($"(C) population {W.HalfPop[0]} / {W.HalfPopCap[0]} (half-pop, capped {capped}), a Heavy queued 40 ticks: {count} counted against {limit}: the card '{full}', greyed {fullGrey}");
+        Check(capped && count == limit && full == $"{count} / {limit}" && fullGrey, $"(C) capped {capped}: '{full}' for {count} / {limit}, greyed {fullGrey}");
+        foreach (EntityHandle f in fillers) if (U.IsAlive(f)) U.Free(f);
         // (H) a locked spell's hotkey held (echo events) after a plain press: nothing sent, nothing armed.
         int mage = _data.FindUnit("malazan_cadre_mage"), locked = _data.FindAbility(M8TestData.LockedAbility);
         EntityHandle m = Spawn(mage, home + new System.Numerics.Vector2(0f, 4f));

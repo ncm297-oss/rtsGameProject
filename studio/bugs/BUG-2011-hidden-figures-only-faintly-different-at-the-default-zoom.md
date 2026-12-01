@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (readability; the constants are the owner's to tune) |
-| Status | open |
+| Status | fixed (M8-V1 fix round 1, QA-checked 2026-11-30-2120) |
 | Found | 2026-11-30-0427, task M8-V1 (QA) |
 | System | view: `UnitViews` hidden look (`HiddenOpacity` 0.45, `HiddenDarkness` 0.5) |
-| Fixed by | |
+| Fixed by | M8-V1 fix round 1 (`9e936ef6`) |
 
 ## Repro
 Windowed: `& $env:GODOT --path game res://tests/QaM8V1Test.tscn -- --shots <dir>` (and again with `--placeholder`). It
@@ -49,3 +49,12 @@ At zoom 60 it is acceptable to rely on the white mark. Put the new values in doc
 not paler; the own grey capsule hidden (89, 89, 83) against (126, 134, 145) seen; a hidden figure is a dark see-through
 silhouette without its team colour, (67, 57, 54) to (126, 117, 91). At zoom 60 the white mark tells them apart.
 Regression: `StealthViewTest` (O) checks the drawn transparency and darkening against the constants.
+
+## QA re-check (2026-11-30-2120, fix round 1): verified, with a cost filed as BUG-2013
+QA retook the pictures at `9e936ef6` (windowed: `StealthViewTest -- --shots`, PID 74032; `QaM8V1Test -- --shots`, PID
+62656) and measured them. At zoom 40 every hidden figure is a dark see-through silhouette that reads plainly on the sand.
+Hidden capsules go darker, not paler: Ochre's lit top is (193, 173, 128) with its shade at (135, 105, 63), against
+(227, 184, 91) seen. Crimson is (192, 149, 119) / (118, 73, 63). At zoom 60 the white mark tells them apart. So the ruling
+is met. Two costs: a hidden figure loses its team colour, so an own hidden figure and a detected enemy's look alike at
+zoom 40; and a light colour's lit half (Bone) takes the sand's colour. Both are filed as BUG-2013 (S3) for the
+Producer's call. Status: fixed.

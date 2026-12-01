@@ -28,8 +28,13 @@ namespace Rts.Game.Tests;
 /// or darkening left on any of its meshes.</item>
 /// <item>(W) 60 own Crossbowmen standing still (hidden) struck in six waves by enemies spawned beside them: every frame, past
 /// the ease since the sim's last change, the drawn look is the sim's; every mesh of a fully hidden unit is see-through.</item>
-/// <item>(D) an undetected Stealthed enemy killed in a seen cell by splash: its corpse marker must not show. Known bug BUG-2010:
-/// printed as "KNOWN BUG-2010" and failed only with <c>-- --strict</c> (so the loop stays green until it is fixed).</item>
+/// <item>(D) an undetected Stealthed enemy killed in a seen cell by splash: its corpse marker must not show (BUG-2010, fixed in
+/// M8-V1 fix round 1; checked always since session 2026-11-30-2120).</item>
+/// <item>(A) the same enemy detected by an ally's Laborer (shared vision), so drawn: its corpse shows. (R) detected by an own
+/// Laborer, then hidden again (the Laborer freed) before the kill: no corpse (BUG-2010's ruling: not drawn when it died).</item>
+/// <item>(G) the (D) set-up saved on the tick before the death and loaded into a fresh Match: the loaded match's first tick
+/// runs before its unit views' first sync (the tree's order), and the corpse must not show; a control syncs the views first.
+/// Known bug BUG-2012: printed as "KNOWN BUG-2012" and failed only with <c>-- --strict</c>.</item>
 /// <item>(L) a save with half a group hidden, loaded into a fresh Match through <c>Match.StartLoaded</c>: frame one draws
 /// each unit's look as the sim says.</item>
 /// </list>
@@ -70,6 +75,10 @@ public partial class QaM8V1Test : MachineSceneBase
                 ReuseRows();
                 WaveRow();
                 DeathRow();
+                SeenDeathRow(DeathCase.AllyDetects);
+                SeenDeathRow(DeathCase.DetectedThenLost);
+                await LoadGapRow(syncFirst: true);
+                await LoadGapRow(syncFirst: false);
                 await LoadRow();
             }
             await Stop();
@@ -353,11 +362,167 @@ public partial class QaM8V1Test : MachineSceneBase
             else markers++;
         }
         bool leak = markers > 0 && !shownBeforeDeath;
-        GD.Print($"(D) {(leak ? "KNOWN BUG-2010" : "")} an undetected Stealthed enemy killed by splash on tick {died} in a seen cell (drawn before it died: {shownBeforeDeath}): its corpse marker shown {markers}, held back {pending}");
-        if (_strict) Check(!leak, $"(D) BUG-2010: the corpse marker of an undetected Stealthed enemy shows ({markers})");
+        GD.Print($"(D) {(leak ? "BUG-2010" : "")} an undetected Stealthed enemy killed by splash on tick {died} in a seen cell (drawn before it died: {shownBeforeDeath}): its corpse marker shown {markers}, held back {pending}");
+        // BUG-2010 fixed in M8-V1 fix round 1 (session 2026-11-30-2120): checked always, not only under --strict.
+        Check(!leak, $"(D) BUG-2010: the corpse marker of an undetected Stealthed enemy shows ({markers})");
         _keepAlive.Clear();
         foreach (int k in new[] { watcher, cat, bait }) if (U.Alive[k]) U.Free(Handle(k));
         Frame(0.05);
+    }
+
+    // ---- (A) / (R): BUG-2010's fix must not hide a marker the player did see, nor keep one it did not ----
+
+    private enum DeathCase { AllyDetects, DetectedThenLost }
+
+    // The (D) set-up (a hidden enemy Heavy, an enemy Laborer bait 1 m off, the own watcher 7 m off, the own Catapult at range),
+    // plus a detector Laborer 2.4 m off (within the proximity distance): an ally's (A, shared vision: drawn, so its corpse
+    // must show), or an own one freed before the kill (R: hidden again at the last look, so no corpse, as BUG-2010's ruling).
+    private void SeenDeathRow(DeathCase kind)
+    {
+        string label = kind == DeathCase.AllyDetects ? "(A) ally-detected" : "(R) detected, then hidden again";
+        NVector2 spot = FarSpot(45f, 8);
+        Camera.SetFocus(spot.X, spot.Y);
+        float range = Data.Units[_catapult].Attack.Range;
+        float near = Math.Min(2.4f, Data.Rules.StealthProximity * 0.8f);
+        int detectorOwner = kind == DeathCase.AllyDetects ? Ally : Own;
+        int[] s = SpawnAll(new[]
+        {
+            (Enemy, _heavy, spot), (Enemy, _laborer, spot + new NVector2(1f, 0f)), (Own, _laborer, spot + new NVector2(-7f, 0f)),
+            (Own, _catapult, spot + new NVector2(-(range - 1f), 4f)), (detectorOwner, _laborer, spot + new NVector2(0f, -near)),
+        });
+        if (!Check(Array.IndexOf(s, -1) < 0, $"{label}: spawn {string.Join(",", s)}")) return;
+        int e = s[0], bait = s[1], watcher = s[2], cat = s[3], det = s[4];
+        foreach (int k in s) Sim.Enqueue(Command.HoldPosition(U.Owner[k], Handle(k)));
+        _keepAlive.AddRange(new[] { watcher, cat, bait, det });
+        for (int f = 0; f < 60 * 4 && !(W.IsStealthed(e) && Units.IsShown(e)); f++) Frame(1.0 / 60.0);
+        for (int f = 0; f < 20; f++) Frame(1.0 / 60.0);
+        string state = $"Stealthed {W.IsStealthed(e)}, detected {W.IsDetectedBy(Own, e)}, drawn {Units.IsShown(e)}";
+        if (!Check(W.IsStealthed(e) && W.IsDetectedBy(Own, e) && Units.IsShown(e), $"{label}: not detected and drawn ({state})")) return;
+        if (kind == DeathCase.DetectedThenLost)
+        {
+            _keepAlive.Remove(det);
+            U.Free(Handle(det));
+            for (int f = 0; f < 60 && Units.IsShown(e); f++) Frame(1.0 / 60.0);
+            for (int f = 0; f < 6; f++) Frame(1.0 / 60.0);
+            state = $"Stealthed {W.IsStealthed(e)}, detected {W.IsDetectedBy(Own, e)}, drawn {Units.IsShown(e)}";
+            if (!Check(W.IsStealthed(e) && !W.IsDetectedBy(Own, e) && !Units.IsShown(e), $"{label}: not hidden again ({state})")) return;
+        }
+        NVector2 at = U.Position[e];
+        EntityHandle eh = Handle(e);
+        long unseenBefore = Combat.UnseenDeaths;
+        U.Hp[e] = 1;
+        Sim.Enqueue(Command.Attack(Own, Handle(cat), Handle(bait), false));
+        int died = -1;
+        bool drawnAtDeath = false;
+        for (int f = 0; f < 60 * 20 && died < 0; f++)
+        {
+            Frame(1.0 / 60.0);
+            if (U.IsAlive(eh)) { U.Hp[e] = 1; drawnAtDeath = Units.IsShown(e); }
+            else died = W.TickNumber;
+        }
+        if (died < 0) { Check(false, $"{label}: the hidden enemy never died to the splash"); return; }
+        for (int f = 0; f < 4; f++) Frame(1.0 / 60.0);
+        var (shown, pending) = MarkersAt(Combat, at, died);
+        long unseen = Combat.UnseenDeaths - unseenBefore;
+        string msg = $"{label}: before the kill {state}; died on tick {died} (drawn the frame before {drawnAtDeath}): corpse shown {shown}, held back {pending}, unseen deaths +{unseen}";
+        GD.Print(msg);
+        if (kind == DeathCase.AllyDetects) Check(drawnAtDeath && shown == 1 && pending == 0 && unseen == 0, msg);
+        else Check(!drawnAtDeath && shown == 0 && pending == 0 && unseen == 1, msg);
+        _keepAlive.Clear();
+        foreach (int k in s) if (U.Alive[k]) U.Free(Handle(k));
+        Frame(0.05);
+    }
+
+    private (int Shown, int Pending) MarkersAt(CombatViews combat, NVector2 at, long died)
+    {
+        int shown = 0, pending = 0;
+        DeathMarkers m = combat.Markers;
+        for (int k = 0; k < m.Capacity; k++)
+        {
+            if (!m.Active[k] || m.IsBuilding[k] || m.Type[k] != _heavy || m.Owner[k] != Enemy || NVector2.Distance(m.Position[k], at) > 1.5f) continue;
+            // Only this death's marker: a later row can reuse a spot while an earlier row's corpse still lies there.
+            if (m.ExpiresAt[k] < died + DeathMarkers.UnitLifetimeTicks) continue;
+            if (combat.MarkerPending(k)) pending++;
+            else shown++;
+        }
+        return (shown, pending);
+    }
+
+    // ---- (G): the first frame after a load (BUG-2010's record is view-side, so empty until the first unit sync) ----
+
+    // The (D) set-up, saved on the tick before the hidden enemy dies, loaded into a fresh Match. Its first frame is run in the
+    // tree's order (the SimRunner is processed before World3D, so its tick and the death collection come before the unit views'
+    // first sync), or with a unit sync first (the control). No corpse should show either way.
+    private async Task LoadGapRow(bool syncFirst)
+    {
+        string label = syncFirst ? "(G) load, views synced before the first tick" : "(G) load, first tick before the first view sync (tree order)";
+        NVector2 spot = FarSpot(45f, 8);
+        Camera.SetFocus(spot.X, spot.Y);
+        float range = Data.Units[_catapult].Attack.Range;
+        int[] s = SpawnAll(new[]
+        {
+            (Enemy, _heavy, spot), (Enemy, _laborer, spot + new NVector2(1f, 0f)), (Own, _laborer, spot + new NVector2(-7f, 0f)),
+            (Own, _catapult, spot + new NVector2(-(range - 1f), 4f)),
+        });
+        if (!Check(Array.IndexOf(s, -1) < 0, $"{label}: spawn")) return;
+        int e = s[0], bait = s[1], watcher = s[2], cat = s[3];
+        foreach (int k in s) Sim.Enqueue(Command.HoldPosition(U.Owner[k], Handle(k)));
+        _keepAlive.AddRange(new[] { watcher, cat, bait });
+        for (int f = 0; f < 60 * 3 && !(W.IsStealthed(e) && !W.Fog.CanSeeUnit(Own, e)); f++) Frame(1.0 / 60.0);
+        if (!Check(W.IsStealthed(e) && !W.IsDetectedBy(Own, e) && !Units.IsShown(e), $"{label}: the enemy is not hidden")) return;
+        NVector2 at = U.Position[e];
+        EntityHandle eh = Handle(e);
+        U.Hp[e] = 1;
+        Sim.Enqueue(Command.Attack(Own, Handle(cat), Handle(bait), false));
+        byte[]? save = null;
+        long saveTick = -1;
+        int died = -1;
+        for (int f = 0; f < 60 * 20 && died < 0; f++)
+        {
+            if (W.TickNumber != saveTick)
+            {
+                using var ms = new MemoryStream();
+                if (Sim.TrySave(ms, out _)) (save, saveTick) = (ms.ToArray(), W.TickNumber);
+            }
+            Frame(1.0 / 60.0);
+            if (U.IsAlive(eh)) U.Hp[e] = 1;
+            else died = W.TickNumber;
+        }
+        _keepAlive.Clear();
+        foreach (int k in s) if (U.Alive[k]) U.Free(Handle(k));
+        Frame(0.05);
+        if (!Check(died >= 0 && save != null && saveTick == died - 1, $"{label}: no save on the tick before the death (died {died}, saved {saveTick})")) return;
+        using var stream = new MemoryStream(save!);
+        if (!Check(Simulation.TryLoad(Data, stream, out Simulation? loaded, out _) && loaded != null, $"{label}: load refused")) return;
+        var other = GD.Load<PackedScene>("res://scenes/Match.tscn").Instantiate<Match>();
+        AddChild(other);
+        other.StartLoaded(Data, loaded!, LaunchOptions.Parse(new[] { "--mute" }), "qa-m8v1-gap.rts-save");
+        var runner = other.GetNode<SimRunner>("SimRunner");
+        runner.ProcessMode = ProcessModeEnum.Disabled;
+        var views = other.GetNode<UnitViews>("World3D/UnitViews");
+        var combat = other.GetNode<CombatViews>("World3D/CombatViews");
+        bool hiddenOnLoad = loaded!.World.IsStealthed(e) && !loaded.World.IsDetectedBy(Own, e);
+        if (syncFirst) views.Sync(loaded.World, 0f, 1f / 60f);
+        runner.FixedFrameDelta = 0.05;
+        runner._Process(0.05);
+        views.Sync(loaded.World, (float)runner.Alpha, 1f / 60f);
+        combat.Sync(loaded.World, (float)runner.Alpha);
+        bool deadAfter = !loaded.World.Units.IsAlive(eh);
+        var (shown, pending) = MarkersAt(combat, at, loaded.World.TickNumber);
+        string msg = $"{label}: saved on tick {saveTick}, hidden and undetected on load {hiddenOnLoad}, died on the loaded sim's first tick {deadAfter} (tick {loaded.World.TickNumber}, live run {died}): corpse shown {shown}, held back {pending}";
+        GD.Print(msg);
+        bool staged = Check(hiddenOnLoad && deadAfter, $"{label}: not staged: {msg}");
+        if (!staged) { }
+        else if (syncFirst) Check(shown == 0 && pending == 0, msg);
+        else if (shown != 0 || pending != 0)
+        {
+            // Known: BUG-2012 (filed this session); failed only with --strict so the scene loop stays green until it is fixed.
+            GD.Print($"(G) KNOWN BUG-2012: {msg}");
+            if (_strict) Check(false, $"(G) BUG-2012: {msg}");
+        }
+        RemoveChild(other);
+        other.QueueFree();
+        await Frames(1);
     }
 
     // ---- (L): a real load with half a group hidden ----
@@ -474,6 +639,35 @@ public partial class QaM8V1Test : MachineSceneBase
             await Save($"qa-forest-zoom{zoom:0}{(_placeholder ? "-placeholder" : "")}", $"{hid} of {f2.Length} hidden at the forest edge");
         }
         foreach (int k in f2) if (k >= 0 && U.Alive[k]) U.Free(Handle(k));
+        Frame(0.05);
+        // Session 2026-11-30-2120: own hidden Heavies (left) beside enemy hidden Heavies the own ones detect (proximity, right),
+        // and one seen of each below: can the player tell own from enemy among the hidden figures at the default zoom?
+        NVector2 pair = FarSpot(30f, 10);
+        float gapX = Math.Min(2.6f, Data.Rules.StealthProximity * 0.85f);
+        var duo = new List<(int, int, NVector2)>();
+        for (int k = 0; k < 3; k++)
+        {
+            duo.Add((Own, _heavy, pair + new NVector2(-gapX / 2f, -3f + k * 2.2f)));
+            duo.Add((Enemy, _heavy, pair + new NVector2(gapX / 2f, -3f + k * 2.2f)));
+        }
+        duo.Add((Own, _heavy, pair + new NVector2(-gapX / 2f - 2f, 5f)));
+        duo.Add((Enemy, _heavy, pair + new NVector2(gapX / 2f + 2f, 5f)));
+        int[] d2 = SpawnAll(duo.ToArray());
+        for (int k = 0; k < d2.Length; k++) if (d2[k] >= 0) Sim.Enqueue(Command.HoldPosition(duo[k].Item1, Handle(d2[k])));
+        _keepAlive.AddRange(d2);
+        for (int f = 0; f < 60 * 3; f++) Frame(1.0 / 60.0);
+        for (int k = d2.Length - 2; k < d2.Length; k++) if (d2[k] >= 0) Sim.Enqueue(Command.Move(duo[k].Item1, Handle(d2[k]), U.Position[d2[k]] + new NVector2(0f, 6f)));
+        for (int f = 0; f < 20; f++) Frame(1.0 / 60.0);
+        foreach (int k in d2)
+            if (k >= 0) GD.Print(string.Create(CultureInfo.InvariantCulture, $"(pic duo) slot {k} owner {U.Owner[k]}: Stealthed {W.IsStealthed(k)}, detected by own {W.IsDetectedBy(Own, k)}, shown {Units.IsShown(k)}, look {Units.ShownHiddenLook(k):F2}"));
+        foreach (float zoom in new[] { CameraLimits.DefaultZoom, CameraLimits.MaxZoom })
+        {
+            Camera.SetZoom(zoom);
+            Camera.SetFocus(pair.X, pair.Y + 1f);
+            await Save($"qa-own-vs-enemy-hidden-zoom{zoom:0}{(_placeholder ? "-placeholder" : "")}", "own hidden Heavies left, detected enemy hidden Heavies right, one seen of each below");
+        }
+        _keepAlive.Clear();
+        foreach (int k in d2) if (k >= 0 && U.Alive[k]) U.Free(Handle(k));
         Frame(0.05);
     }
 
