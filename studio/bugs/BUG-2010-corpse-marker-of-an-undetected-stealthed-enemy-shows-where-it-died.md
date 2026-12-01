@@ -36,3 +36,16 @@ sync), drop the marker of a unit death whose point is in sight but whose unit wa
 (`UnitViews.IsShown(victim.Index)` is still the last frame's answer then; mind the fog's own `UnitShown` mask, which may
 already be refreshed for the new tick by another tick hook). Deaths in the fog keep M4-V4's hold-back. A Catapult's wreck
 is a death marker too and takes the same rule. (Check the vision-blocking zones too: a unit the zone rule hides may also die in a seen cell.)
+
+## Re-confirmed (2026-11-30-2120, resumed QA)
+At `0955f94a`, `QaM8V1Test -- --strict` (headless, Godot 4.7.2 console, PID 19144): row (D) checks before the kill
+that the enemy is Stealthed, `!IsDetectedBy(0)` and `!UnitViews.IsShown`, then:
+```
+(D) KNOWN BUG-2010 an undetected Stealthed enemy killed by splash on tick 912 in a seen cell (drawn before it died: False): its corpse marker shown 1, held back 0
+QA M8V1 TEST FAIL: (D) BUG-2010: the corpse marker of an undetected Stealthed enemy shows (1)
+```
+Producer ruling for the fix round (not "fair", wontfix rejected): nothing of an undetected hidden enemy is shown,
+including its death. No corpse marker and no wreck for a unit that was not drawn when it died in a seen cell. Deaths in
+the fog keep M4-V4's hold-back. Units hidden by vision-blocking zones take the same rule. `QaM8V1Test -- --strict` row
+(D) must be green. The re-check will also confirm that a unit the player did see keeps its marker: a detected hidden
+enemy, a Revealed one, and an own hidden unit.

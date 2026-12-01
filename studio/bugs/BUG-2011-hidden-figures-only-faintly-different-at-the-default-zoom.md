@@ -32,3 +32,11 @@ default zoom (40) and in every team colour". Rule 92 asks for the developer's ow
 Not a FAIL: every unit does change, the mark is there, and the numbers are view constants the brief asks the owner to
 judge (docs/04 "Ninth slice (M8-V1)"). Options for the owner: a lower `HiddenOpacity` (0.3) or a stronger
 `HiddenDarkness` (0.7) for figures; or a rim or outline at far zoom. The developer should retake the pictures at zoom 40.
+
+## Status at 2026-11-30-2120 (resumed QA)
+Not re-shot this round: the early gate failed. The constants are unchanged at `0955f94a`
+(`UnitViews.cs:252` `HiddenOpacity = 0.45f`, `:255` `HiddenDarkness = 0.5f`). Producer ruling: stays S3 but is folded
+into fix round 1, because criterion 3 says "plainly different at the default zoom". Retake the developer's pictures at
+zoom 40. Tune the two constants (about 0.3 opacity, about 0.7 darkness) so that, at zoom 40, a hidden figure (not only
+a capsule) reads plainly on its own in both a light and a dark team colour, and a light colour goes dark, not pale.
+At zoom 60 it is acceptable to rely on the white mark. Put the new values in docs/04.

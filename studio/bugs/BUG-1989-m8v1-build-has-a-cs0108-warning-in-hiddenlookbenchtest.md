@@ -26,3 +26,8 @@ game\tests\HiddenLookBenchTest.cs(29,23): warning CS0108: 'HiddenLookBenchTest.O
 `private const int Owner = 1;` hides Godot's `Node.Owner`. Rename the constant (for example `CrowdOwner`). It is a test
 file, so it changes nothing at run time, but the criterion is exact and the report claimed 0 / 0. An incremental build
 that did not recompile `RtsGame` would not print the warning again, which may be how the developer missed it.
+
+## Re-confirmed (2026-11-30-2120, resumed QA)
+At `0955f94a` (implement + recovered work), `dotnet build RtsGame.sln --no-incremental` in the view worktree: the same
+CS0108 at `HiddenLookBenchTest.cs(29,23)`, 1 warning, 0 errors. Producer ruling for the fix round: S2 stands; rename the
+constant, the build must be 0 / 0.
