@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (tests only: no game rule, data byte or default-loop row is wrong; but it leaves `main`'s Stress category red, so it holds D44's landing) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-30-2120, task D44 (the Producer at the ACCEPT, on the three-way merged scratch clone `prod2120-accept`: sim `6ed63557` + view `778e88a0` + data `9b0cb670`) |
 | System | content tests (`sim/Rts.Sim.Tests/QA/Content/`, the data track's folder) |
-| Fixed by | |
+| Fixed by | D44-L `94fb1c61` (data track): the three call sites now `ShadowShippedOff.TeblorOpeningBeforeDraw`; the repro command itself is the regression (verified by QA 2026-12-01-0345, see below) |
 
 ## Repro
 On a tree with the data branch `studio/2026-11-30-0427-data` merged (alone or with the sim and view branches):
@@ -41,3 +41,9 @@ each on the guard `Assert.Equal(D33QaTests.D33Hash / D34QaTests.D34Hash, data.Co
   in a Stress or Soak class, each run by name in Release.
 - Producer ruling (2026-11-30-2120 ACCEPT): D44 is not accepted with this open; the roster stays on its
   branch until the fix (the D43 precedent). Nothing else was found wrong with D44.
+
+## Fix verified (QA 2026-12-01-0345, D44-L, head 94fb1c61)
+- The repro command in Release: `Failed: 0, Passed: 8, Total: 8` (4 m 28 s). `Content/TeblorLandedShareReportTests` by name: 2 / 2.
+- The whole Stress category in Release on the branch: 1,182 passed / 0 failed / 9 skipped of 1,191 (2 h 13 m, beside the default loop).
+- `grep -rn "DrawScenes.TeblorOpeningBeforeDraw" sim/Rts.Sim.Tests/Content sim/Rts.Sim.Tests/QA/Content`: only the `<see cref>` comment in `Content/ShadowShippedOff.cs`.
+- QA's own grep of Stress/Soak classes in both folders for `ContentHash()` / `D33Hash` / `D34Hash` / `MainHash` / `DrawScenes.`: the same 13 classes as shadow.md "Landing (D44-L)"; the three that assert are the three marked so.
