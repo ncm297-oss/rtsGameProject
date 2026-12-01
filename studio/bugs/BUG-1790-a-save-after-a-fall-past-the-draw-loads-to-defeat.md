@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open (two-sided half fixed in M6-VH10; three or more sides wait for Request 60) |
+| Status | fixed (two-sided half M6-VH10; three or more sides M6-VH12, QA-verified 2026-12-01-0345) |
 | Found | 2026-11-26-0207, task M6-V29 (QA) |
 | System | HUD: match result (`Match.ResultFor`) |
-| Fixed by | M6-VH10 (2026-11-26-1847, view track): two sides only |
+| Fixed by | M6-VH10 (2026-11-26-1847, view track): two sides; M6-VH12 (2026-12-01-0345, view track): any number of sides |
 
 ## Repro
 1. `& $env:GODOT --headless --path game res://tests/QaM6V29Test.tscn` (section "fall after draw"): a two-seat dev match on a
@@ -46,6 +46,16 @@ ever built, as the sim counts them) as Draw for both, whoever is out now: the si
 two sides a side that is out fell after the draw. Read from the sim's state only, so live, a loaded save and playback agree.
 `QaM6V29Test`'s two-seat row is now a check: live, after loading the save taken after the fall, and in playback played to
 the recording's end (past the fall), `ResultFor` is Draw for both players (on the base the three fail: Defeat for player 0).
+
+## Fix (M6-VH12, three or more sides)
+`Match.ResultFor` reads `World.StoodAtDraw`. A side any of whose seats stood at the draw reads Draw, live, loaded and in
+playback. Rows: `game/tests/QaM6V29Test.cs` three-seat lines, `game/tests/DrawViewTest.cs` three-seat match. Red on the base.
+
+QA (2026-12-01-0345): `game/tests/QaM6VH12DrawTest.cs` (new, red on the base): three and four seats (free-for-all and teams
+1 1 0 0), seats out before and after the draw, saves at the draw, before and after each fall, every loaded sim and a replay
+twin compared with live on every tick (hash, `ResultFor`, `StoodAtDraw`), plus a race of 17 rows timing seat 0's fall from
+8 ticks before to 8 after the draw's tick: a fall on the would-be draw tick (401) resets the clock and reads Defeat once
+the others draw (tick 801); a fall on tick 402 reads Draw. `QaM6V29Test -- --strict` and `DrawViewTest` PASS.
 With three or more sides the scene still prints `QA M6-V29 KNOWN BUG-1790` (the result now, and the loaded save, read
 Defeat) and `-- --strict` fails it: that half needs the sim to record which seats stood at the draw (Request 60, the sim's
 next save-format change). docs/03 "Implementation (M6-V29)" Question 1's sentence about playback is corrected (Draw).
