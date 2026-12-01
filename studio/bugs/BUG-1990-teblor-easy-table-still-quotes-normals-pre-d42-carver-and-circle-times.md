@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 (words only, the same class as BUG-1966; no data or code number is wrong) |
-| Status | open |
+| Status | fixed (D44, 2026-11-30) |
 | Found | 2026-11-29-2217, task D-H12 (QA focus 3: any other undated sentence on teblor.md that the shipped `ai.json` contradicts) |
 | System | docs (`docs/factions/teblor.md` "AI build order (Normal)" > "Easy's build order" table) |
-| Fixed by | |
+| Fixed by | D44: the two cells now read "(Normal's 10:30)" and "(Normal's 9:30)"; `QA/Content/DH12QaTests.TheEasyTablesQuoteOfNormalsTime_IsTheShippedNormalTime` un-skipped, green |
 
 ## Repro
 1. Read `docs/factions/teblor.md`, the Easy table under "**Easy's build order (`buildOrders.easy` ...)**" (undated
