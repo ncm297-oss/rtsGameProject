@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 (the Producer's M8-7 QA focus: "a wrong factual claim about today's code = FAIL for one fix round") |
-| Status | open |
+| Status | fixed |
 | Found | 2026-12-01-0345, task M8-7 |
 | System | docs/03 "Design (M8-7): the Shadow computer player", G11 |
-| Fixed by | |
+| Fixed by | M8-7 fix round 1 (0da3bd2d): docs/03 G11 items 1-3 and 5-7 rewritten against BuildOrderExecutor.ExpansionMine/NearestNode/HallNear (ai.expandHallReach is the hall clearance round the mine; there is no reach from the home hall); nearReach is bounded by DataLimits.MaxAiSearchRadius; the new names are listed in the Design intro. QA re-check 2026-12-01-0345: every cited line verified (BuildOrderExecutor 415, 466, 498-527, 530; DataLoader.Ai.cs 451-453; DataLimits.MaxAiSearchRadius = 64; Cells = Ceiling; rules.json expandHallReach 40, CellSize 2) |
 
 ## Repro
 1. `git -C .claude/worktrees/studio diff 4a014464...HEAD -- docs/03-technical-design.md`, G11 items 2 and 3

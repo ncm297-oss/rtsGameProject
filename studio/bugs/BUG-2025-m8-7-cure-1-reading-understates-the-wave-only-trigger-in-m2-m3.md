@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-12-01-0345, task M8-7 |
 | System | docs/03 "Implementation (M8-7)" B reading; "Questions for the Producer (M8-7)" item 3 |
-| Fixed by | |
+| Fixed by | M8-7 fix round 1 (0da3bd2d): the docs/03 B reading gains the M2/M3 waves-only / with-hunts table as printed; the reading and Question 3 (with its recommendation) are rewritten. QA re-check 2026-12-01-0345: every run, count and most in the table matches a fresh Release run of HuntFindProbeTests.M2_ / .M3_ (end 105,094 64256DA2A8241836 / 90,357 4FF2B59C634CF8F7); a wording nit is left in BUG-2026 (S4) |
 
 ## Repro
 1. `dotnet build sim/Rts.Sim.Tests -c Release`, then
