@@ -39,3 +39,14 @@ let the caller say whether this tick's phase 10 has already run for the unit (or
 `DropSwing(u, i, afterPhase10)` used by `DropDeadReferences`. docs/03 Question 4's wording ("a target killed in the tick
 before and seen gone in phase 7 or 10 of the release tick") assumes the drop waits for the next tick, which it does not for
 a unit killed by a blow or a shot in phase 11. QA focus (4) names this case ("a target that dies on the release tick").
+
+## Re-confirmed (2026-11-30-2120, resumed QA of M6-S18)
+Reproduced on the branch head 6818ce8a (`dotnet build RtsGame.sln --no-incremental` 0/0, then the two rows above by name):
+both red with the output quoted above, unchanged (brawl: checked 268, given-up notes 13, release ticks 452, wrong 2). The test
+rows were read against the code and docs/03 and are right: the direct row's crossbow is at windup 2 between ticks, so the
+kill tick is `T + W - 1`. Every phase-11 death goes through the same path, so the case covers three routes:
+`CombatSystem.Resolve`'s melee hits and its projectiles that land (CombatSystem.cs:288, `DropDeadReferences`), and a defeated
+seat's collapse in phase 11b (World.Defeat.cs:89). Deaths in phases 1-10 are dropped in phase 7 (CombatSystem.cs:53) or at the
+top of phase 10 (CombatSystem.cs:197) before the decrement, and read correctly. The Producer's ruling (S2, one fix round)
+stands: `DropSwing` must know whether this tick's phase 10 has already counted the unit, and docs/03 Question 4 is corrected
+in the same round. The fix should keep both rows in `sim/Rts.Sim.Tests/QA/SwingEndQaTests.cs` unedited and turn them green.
