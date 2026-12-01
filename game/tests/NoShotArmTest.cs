@@ -32,7 +32,7 @@ namespace Rts.Game.Tests;
 /// <item>(H) 20 swordsmen rushing three Catapults, recorded (commands only): every release the view noted with no shot keeps
 /// its stone and is at rest within 10 ticks; then (R) the recording played back: the same arm angle and stone at every tick.</item>
 /// <item>(L) after a load inside a no-shot cooldown (3 and 20 ticks after the release): what a fresh view draws, against the
-/// live view (a save keeps the counters, not whether a stone flew: BUG-1983's family, printed as a known row).</item>
+/// live view: the same arm and stone (M6-VH12, BUG-1983: the view reads the sim's saved <c>LastSwing</c>; was a known row).</item>
 /// <item>(T) the Sapper's throw (a type whose attack clip is one-shot): after a windup with no shot, its clip never plays the
 /// throw's follow-through, in either case.</item>
 /// <item>(P) the real engine frames, the tree paused while the arm eases back: the angle and the tick stand still for 30 frames.</item>
@@ -468,10 +468,11 @@ public partial class NoShotArmTest : MachineSceneBase
                 fresh.QueueFree();
             }
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"(L) saved {after} ticks after a release with no shot (tick {W.TickNumber}) and loaded into a fresh view: live arm {live:F2} deg, stone hidden {liveHidden}; the loaded view draws the arm at {drawn:F2} deg, stone hidden {drawnHidden} (a save keeps the counters, not whether a stone flew)"));
+                $"(L) saved {after} ticks after a release with no shot (tick {W.TickNumber}) and loaded into a fresh view: live arm {live:F2} deg, stone hidden {liveHidden}; the loaded view draws the arm at {drawn:F2} deg, stone hidden {drawnHidden} (M6-VH12: from the sim's saved LastSwing)"));
             Check(loaded != null && _releaseTick >= 0, $"(L) {after}: loaded {loaded != null}, release {_releaseTick}");
-            Known(loaded != null && MathF.Abs(drawn - live) <= 2f && drawnHidden == liveHidden, "BUG-1983",
-                string.Create(CultureInfo.InvariantCulture, $"(L) {after} ticks after a no-shot release: the loaded view draws {drawn:F2} deg / stone hidden {drawnHidden}, live {live:F2} / {liveHidden}"));
+            // M6-VH12 (BUG-1983 fixed: the view reads the sim's saved LastSwing): was a KNOWN row.
+            Check(loaded != null && MathF.Abs(drawn - live) <= 2f && drawnHidden == liveHidden,
+                string.Create(CultureInfo.InvariantCulture, $"(L) BUG-1983: {after} ticks after a no-shot release: the loaded view draws {drawn:F2} deg / stone hidden {drawnHidden}, live {live:F2} / {liveHidden}"));
         }
         _forceSlot = _forceDummy = -1;
         Free(c);

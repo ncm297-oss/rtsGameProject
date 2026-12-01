@@ -870,6 +870,74 @@ tools/
        (a quarter second, once).
     5. **Many hidden figures cost the GPU** (about +1.9 ms for 500 hidden of 1,000: the transparent pass). Recommendation: keep;
        a Shadow army is not all hidden at once in view, and a cheaper look (darkening alone, no see-through) is a constant.
+- **Clean-up (M6-VH12): a hidden unit keeps its team colour (BUG-2013); the result screen and the machines' arms read the
+  sim's saved values (BUG-1790's three-sided half, BUG-1983).** Ruling docs/01 2026-12-01 (a) (2). No sim, data or save
+  change; `HiddenOpacity` (0.3) and `HiddenDarkness` (0.7) are unchanged and stay the owner's two constants.
+  - **The team colour darkened about half as much.** One new look constant beside the table above:
+
+    | Constant (`UnitViews`) | Value | What it does |
+    | --- | --- | --- |
+    | `HiddenTeamDarkShare` | 0.5 | the share of `HiddenDarkness` a hidden unit's team colour takes: team parts times 0.65 at the full look, the rest times 0.3 |
+
+    A model: `team_colour.gdshader` has a second per-instance value, `hidden_team_dark` (`look x HiddenDarkness x
+    HiddenTeamDarkShare`), used for team texels (atlas alpha 0.5) where `hidden_dark` is used for the rest; both are written
+    only when the look changes, the shared team material untouched (0 everywhere else, so a seen figure is the bytes it was).
+    A capsule (all team colour): its darkening overlays now go toward its own colour darkened, not black
+    (`UnitViews.DarkOverlayColour`: the body colour times `1 - HiddenTeamDarkShare` in linear light, at the step's alpha of
+    up to `HiddenDarkness`, so at the full look the capsule is its colour times 0.65 as a model's team part is). **Picked:
+    shared overlay materials made in `Bind`** (16 steps per colour: each player's colour, then each faction's for a match
+    without per-player colours; (players + factions) x 16 small materials, made once per match), not the capsule's own albedo:
+    the body's one material per player stays untouched, so a seen capsule draws exactly as before, the overlay slot already
+    carries the 16-step ease and gives way to the hit flash as before, and nothing is copied per unit. A capsule whose owner
+    changes takes its new colour's overlay on the next sync.
+  - **What it looks like (zoom 40, 1152 x 648).** `StealthViewTest -- --shots <dir>`: `stealth-colours-1-4.png` /
+    `-5-8.png` (sand, BUG-2011's pictures retaken), `stealth-colours-1-4-upland.png` / `-5-8-upland.png` (the green upland,
+    the map's other flat ground; it is no darker than the sand, (165, 195, 131) against (195, 182, 144)),
+    `stealth-colours-1-4-mid-ease.png` (look 0.45), `stealth-own-vs-found-enemy-{sand,upland}-{1-3,8-2}.png` (own Iron
+    beside a found Crimson, own Bone beside a found Ochre: fog on, detected by proximity), and `stealth-own-ally-zoom40/60.png`.
+    Every unit now faces the camera before it stands (a figure's team colour is mostly on its front: the old pictures showed
+    the hidden row's backs). **Read at real size:** a hidden capsule keeps its hue plainly in all eight colours on both
+    grounds (Bone on sand the palest: (213, 203, 173) on sand of (195, 182, 144)); a hidden machine keeps a tint on its
+    team panels; a hidden figure keeps only a faint tint (Iron grey-brown, Crimson and Rose warm, Cobalt and Violet cool,
+    Jade green-grey), told apart from a found enemy's of a far colour (Iron against Crimson) when looked at, not at a
+    glance, and **Bone on sand is not told apart** from the ground-coloured figures of other light colours. Every hidden
+    unit still reads plainly as hidden beside a seen one.
+  - **Mean colour drawn on each hidden unit** (the scene prints it: three shots, with each row taken out, shadows off; the
+    mean of the pixels the unit's removal changed). Sand, hidden figure / hidden capsule: Iron (141, 131, 110) / (163, 153,
+    127), Ochre (163, 144, 109) / (202, 172, 116), Crimson (161, 135, 110) / (193, 146, 116), Cobalt (149, 139, 127) / (157,
+    150, 161), Jade (138, 143, 110) / (159, 180, 129), Violet (150, 136, 128) / (171, 150, 165), Rose (161, 137, 119) /
+    (195, 153, 144), Bone (157, 146, 121) / (213, 203, 173). The full lines, the machines, the seen units and the upland are
+    in the scene's output. **Why the figures stay faint:** a hidden figure is 70% the ground behind it (`HiddenOpacity`
+    0.3) and its team part is a few pixels at zoom 40. Measured on the same scene with `HiddenTeamDarkShare` 0 (team colour
+    not darkened at all, a trial, not shipped): the hidden Crimson figure (167, 136, 112), Bone (172, 161, 135): a few
+    levels, so the darkening share is not what limits it; the see-through is (Questions, 1).
+  - **The result after a load (BUG-1790, three or more sides).** `Match.ResultFor` reads `World.StoodAtDraw` (docs/03
+    "Implementation (M6-V29)", the M6-VH12 note under BUG-1790).
+  - **A machine's arm after a load (BUG-1983).** `UnitViews.NoteOf` reads the sim's `UnitStore.LastSwing` (M6-S18,
+    saved) for the live unit in the slot, inside the cooldown of its swing: `GivenUp` draws the arm (and the Ram's log) at
+    rest, `ReleasedNothing` on a ranged machine eases it back with the stone kept (BUG-1984), `Released` throws. The view's
+    own notes (the per-slot generation, start tick and kind, the per-tick scan from the runner, the shot search on the
+    release tick) are gone, so a loaded match draws what live play drew (CLAUDE.md rule 7). A melee machine whose blow
+    released nothing (the Ram on a target gone that tick) swings fully, as before.
+  - **Tests.** `StealthViewTest` (C): per colour (eight, two four-player matches), the hidden figure's and machine's
+    `hidden_team_dark` is `HiddenTeamDarkShare` of `hidden_dark` and below it, the hidden capsule's overlay is its colour
+    darkened with the body's chroma (not grey, not black), the seen units untouched; red on the base (no team factor, a
+    black overlay). `QaM6V29Test`'s two three-seat lines (were `KNOWN BUG-1790`) and `DrawViewTest`'s three-seat match
+    (player 1 out after the draw: Defeat, Draw, Draw live, loaded and played back): red on the base.
+    `QaM6V35Test` (B) and `NoShotArmTest` (L) (were `KNOWN BUG-1983`): red on the base (-55.29 deg against -0.00;
+    -56.70 / -48.09 with the stone out against -33.82 / 0.00 with it in).
+  - **Cost** (2026-12-01, `HiddenLookBenchTest` headless, head and base (`4a014464`'s scripts and shader) alternating, three
+    rounds, the unit views' frame median): 400 none hidden head 1.166 / 1.133 / 1.127 ms, base 1.153 / 1.217 / 1.139; 400
+    with 200 hidden head 1.156 / 1.137 / 1.148, base 1.196 / 1.127 / 1.138; 1,000 with 500 hidden head 3.049 / 3.076 /
+    2.899, base 2.990 / 3.082 / 2.930. Within 0.06 ms; 0 bytes a frame in every crowd.
+  - **Questions for the Producer (rule 67), each with a recommendation:**
+    1. **Hidden figures still read their colour only faintly at zoom 40** (capsules and machines plainly). The cause is
+       the see-through (0.3), not the darkening (the share-0 trial above). Recommendation: the owner looks at the pictures;
+       if the figures should read at a glance, raise `HiddenOpacity` (say 0.45, the M8-V1 first value, with `HiddenDarkness`
+       0.7 kept so a hidden figure stays plainly darker), one constant.
+    2. **The "dark ground"** is the green upland, the only other flat ground the map has; it is about as light as the
+       sand. Recommendation: keep; a forest edge in the trees' shade is the darker real case and is in `QaM8V1Test`'s
+       `qa-forest-zoom40.png`.
 - The view: `UnitViews` draws a type whose file loads as its model, any other type as its capsule (docs/03 "Implementation
   (M6-V20)"); since M6-V33 a model with no skeleton rigid.
 

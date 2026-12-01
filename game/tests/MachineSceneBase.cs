@@ -110,7 +110,6 @@ public partial class MachineSceneBase : Node
     protected void Tick()
     {
         Sim.Tick();
-        Units.NoteGivenUpSwings(W);
         Combat.CollectDeaths(W);
         Shots.CollectTick(W);
     }

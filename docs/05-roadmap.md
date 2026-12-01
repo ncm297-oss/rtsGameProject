@@ -15,7 +15,7 @@ Status legend: **Next** = start here, **Planned** = not started, **Done** = acce
 | M5 | AI opponent | **In progress** (since 2026-10-11; 8 / 9 criteria (1, 2, 3, 4, 5, 7, 8, 9), three owner-requested criteria added 2026-10-14; left: criterion 6, the owner's playtest) | Lose to a Whirlwind AI |
 | M6 | Game shell & real art | **Started ahead** (view track since 2026-10-11; 5 / 10 criteria (1, 2, 3, 4, 7); criterion 7 ticked 2026-11-06-0326 when M6-S8's two maps landed) | A friend can play it |
 | M7 | Teblor | **Started** (2026-11-09-2226, while M5 waits on the owner's playtest and M6 on the owner's items; 3 / 4 criteria (1, 2, 3; criterion 3 since D31, 2026-11-14-0616); the Teblor roster on `main` since 2026-11-11-2256) | Third faction: scale and population systems proven |
-| M8 | Shadow | **Started** (sim track, 2026-11-14-1246, while M7 waits on the Teblor balance pass and models; 0 / 3 criteria; forest stealth built on test data, no Shadow roster yet) | Fourth faction: stealth polish, summons |
+| M8 | Shadow | **Started** (2026-11-14-1246; **2 / 3 criteria since 2026-12-01-0345: the Shadow roster is on `main`**; left: the computer player's ambush behaviour, the models, the balance pass) | Fourth faction: stealth polish, summons |
 | M9 | Tiste Andii | Planned | Fifth faction: darkness, flying, elite balance |
 
 M7-M9 order is adjustable. Teblor goes first because scale and pop cost are the simplest new
@@ -1056,7 +1056,10 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
 
 ## M8 — Shadow
 
-- [ ] Forest stealth and Shadow Archer stand-still stealth; stealth visuals for owner and enemies. **M8-V1,
+- [x] Forest stealth and Shadow Archer stand-still stealth; stealth visuals for owner and enemies. **Ticked 2026-12-01-0345: the
+      Shadow roster is on `main` (D44-L)**, so a shipped faction carries both rules (`Content/ShadowShippedPlayTests`, green in
+      the Producer's default loop on the merged tree), and the stealth visuals are on `main` since M8-V1. Open, S3: BUG-2034 (a
+      hidden figure's team colour does not read at the default zoom; a marker is the view's next task). Earlier note: **M8-V1,
       2026-11-30-2120: the stealth visuals are built** (an own or allied hidden unit drawn dark and see-through, an
       undetected enemy not at all and without a corpse, a detected one with the same look: `game/tests/StealthViewTest`,
       `QaM8V1Test`; docs/04 "Ninth slice (M8-V1)"; BUG-2013, S3, open: a hidden figure's team colour is nearly gone).
@@ -1077,7 +1080,9 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       **M8-3, 2026-11-18-0926: the Archer's first shot from stealth (+50 %) is built as a generic attack field**
       (`units.json` `attack.fromStealthBonus`), on test data only; nothing stored, formats unchanged; docs/03
       "Implementation (M8-3)". Not ticked for the same reason.
-- [ ] Hounds (pack bonus, 7-alive limit), Aptorian Stalker, Shadow-step, Summon Wraiths. **M8-V1,
+- [x] Hounds (pack bonus, 7-alive limit), Aptorian Stalker, Shadow-step, Summon Wraiths. **Ticked 2026-12-01-0345: all four ship in
+      the Shadow roster on `main` (D44-L)**, each proven on the shipped files by `Content/ShadowShippedPlayTests`; the limit
+      count and the locked spell show on the command card (M8-V1). Earlier note: **M8-V1,
       2026-11-30-2120:** a limited unit's button shows its count ("5 / 7") and a locked spell is greyed
       (`game/tests/CardLimitLockTest`, on test data). **Not ticked:** the roster that ships all four (D44; each proven
       on its files by `Content/ShadowShippedPlayTests` on the branch) is held one session (BUG-2023). History:
@@ -1106,6 +1111,9 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       (D44, 2026-11-30-2120, on its held branch: the Shadow computer player plays one simple plan on all three
       difficulties and was measured for the first time: the wave at 18 army pop holds, Age II comes late on Normal,
       BUG-2020. The ambush behaviour is Request 56 G9-G13; the models and the balance pass follow the roster.)
+      (M8-7, 2026-12-01-0345: the five ambush rules are designed, docs/03 "Design (M8-7): the Shadow computer player";
+      **G10, the army waiting hidden beside a forest, is the sim's part of this criterion** (docs/01 2026-12-01 (b) (3));
+      nothing built yet. The roster landed the same session.)
 
 ## M9 — Tiste Andii
 

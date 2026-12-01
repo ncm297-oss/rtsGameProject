@@ -32,7 +32,9 @@ namespace Rts.Game.Tests;
 /// clock it was saved with, and reaches the draw: "Draw". The recording plays back with the notice on the same ticks with the
 /// same text as live, and ends on "Draw".</item>
 /// <item>Three seats, free-for-all: the local player out before the draw reads Defeat, and still Defeat once the others draw
-/// (no second banner); a save after the draw loads to Defeat. Teams (local and an ally against one): the local player out
+/// (no second banner); M6-VH12 (BUG-1790): then player 1 falls after the draw and reads Draw (it stood at it), player 2 Draw,
+/// player 0 Defeat, live, after a save past that fall and at the end of the recording beside it; that save loads to Defeat
+/// for the local player. Teams (local and an ally against one): the local player out
 /// with its ally standing at the draw reads Draw.</item>
 /// <item>A win while the clock runs: the notice goes the tick the hall falls; Victory. Data without the draw block: a spent
 /// match never shows the notice.</item>
@@ -308,25 +310,63 @@ public partial class DrawViewTest : Node
         await Frames(3);
         Check(_ended == 1 && !_main.BannerUp && match.Outcome == MatchOutcome.Defeat && Match.ResultFor(w, 0) == MatchOutcome.Defeat && !w.IsDefeated(1) && !w.IsDefeated(2),
             $"local out, drawn: ended {_ended}, banner {_main.BannerUp}, outcome {match.Outcome}, result now {Match.ResultFor(w, 0)}");
+        // M6-VH12 (BUG-1790, three sides): a seat that stood at the draw and falls after it reads Draw (World.StoodAtDraw), the
+        // seat out before it Defeat; the same live, after a save past the fall and at the end of the recording. On the base
+        // player 1 read Defeat (with three sides the view could not tell a fall after the draw from one before it).
+        Check(!w.StoodAtDraw(0) && w.StoodAtDraw(1) && w.StoodAtDraw(2), $"local out, drawn: stood at the draw 0 {w.StoodAtDraw(0)}, 1 {w.StoodAtDraw(1)}, 2 {w.StoodAtDraw(2)} (want false, true, true)");
+        await KnockOut(sim, killer: 2, victim: 1);
+        await Until(sim, () => w.IsDefeated(1), "local out: player 1 out after the draw");
+        await Frames(3);
+        Check(_ended == 1 && match.Outcome == MatchOutcome.Defeat && Results(w) == "Defeat Draw Draw",
+            $"local out, player 1 out after the draw, live: ended {_ended}, outcome {match.Outcome}, results {Results(w)} (want Defeat Draw Draw)");
         _mon!.Finish();
         _main.PauseMatch();
         await Frames(2);
         await Click(_main.Pause!.StatsButton);
         CheckStats(match, "local out");
         _main.CloseStats();
-        // A save after the draw loads to the same answer.
+        // A save after the draw (and after player 1's fall) loads to the same answer.
         Check(_main.SaveGame() && _main.LastSavePath != null, "local out: the save after the draw was not written");
         string save = _main.LastSavePath ?? "";
+        string beside = SaveStore.ReplayPathOf(save);
         await Click(_main.Pause.QuitToMenuButton);
         await Frames(2);
         Check(_main.LoadSavedGame(save), "local out: the save after the draw did not load");
         Match loaded = Watch(_main.CurrentMatch);
         await UntilBanner(loaded.Simulation!, "local out, loaded");
+        World lw = loaded.Simulation!.World;
         Check(loaded.Outcome == MatchOutcome.Defeat && _main.Banner!.Title.Text == _ui.MatchOver(MatchOverText.Defeat) && !loaded.DrawNotice!.Shown,
             $"local out, loaded: outcome {loaded.Outcome}, banner '{_main.Banner!.Title.Text}'");
+        Check(lw.TickNumber > 0 && lw.IsDefeated(1) && Results(lw) == "Defeat Draw Draw",
+            $"local out, loaded at tick {lw.TickNumber}: player 1 out {lw.IsDefeated(1)}, results {Results(lw)} (want Defeat Draw Draw, as live)");
         _mon!.Finish();
         await Click(_main.Banner.MenuButton);
         await Frames(2);
+        // The recording beside the save, played to its end (past the draw and player 1's fall).
+        if (Check(File.Exists(beside), $"local out: no recording beside the save ({beside})"))
+        {
+            Check(_main.WatchReplay(beside), "local out: the recording did not play");
+            Match played = Watch(_main.CurrentMatch);
+            await UntilBanner(played.Simulation!, "local out, playback");
+            SimRunner runner = played.GetNode<SimRunner>("SimRunner");
+            World pw = played.Simulation!.World;
+            _main.ContinueWatching();
+            await Until(played.Simulation!, () => runner.PlaybackState != PlaybackState.Playing, "local out, playback: the recording's end");
+            await Frames(2);
+            Check(pw.MatchDrawn && pw.IsDefeated(1) && Results(pw) == "Defeat Draw Draw" && played.Outcome == MatchOutcome.Defeat && _ended == 1,
+                $"local out, playback at its end (tick {pw.TickNumber}): drawn {pw.MatchDrawn}, player 1 out {pw.IsDefeated(1)}, results {Results(pw)}, outcome {played.Outcome}, banners {_ended} (want Defeat Draw Draw)");
+            _mon!.Finish();
+            _main.QuitToMenu();
+            await Frames(2);
+        }
+    }
+
+    // Each seat's result now (Match.ResultFor), "Defeat Draw Draw" for three seats.
+    private static string Results(World w)
+    {
+        var r = new string[w.Config.PlayerCount];
+        for (int p = 0; p < r.Length; p++) r[p] = Match.ResultFor(w, p).ToString();
+        return string.Join(" ", r);
     }
 
     // ---- teams: the local player out, its ally standing at the draw ----

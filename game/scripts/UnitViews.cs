@@ -61,12 +61,12 @@ namespace Rts.Game;
 /// over the cooldown. So it follows the game speed, stands still while paused, and shows the same pose for the same tick live,
 /// after a load and in a replay. The stone lying in the bucket (the file's shot node) is hidden from the release until the arm
 /// is back at rest; <see cref="ShotStart"/> is where the drawn shot starts (<see cref="ProjectileViews"/>). A swing given up
-/// before its release (a target lost mid-windup, a Stop) leaves the sim's cooldown counting as after a shot; the view notes
-/// such a swing on the tick it sees it (<see cref="SimRunner.Ticked"/> and each sync) and keeps that arm at rest.
-/// M6-V36 (BUG-1984): a ranged machine's windup that runs out with no shot (its target too near, or past range and grace, on
-/// the release tick) leaves the same cooldown as a release; the view notes on the release tick whether a shot of this unit
-/// appeared (<see cref="SwingNote"/>) and, if none, eases the arm back from the beam over <see cref="NoShotReturnSeconds"/>
-/// with the stone kept in the bucket. A machine with a hang (the Ram's log) moves it and its ropes by the same share as a
+/// before its release (a target lost mid-windup, a Stop) leaves the sim's cooldown counting as after a shot; such an arm is
+/// kept at rest. M6-V36 (BUG-1984): a ranged machine's windup that runs out with no shot (its target too near, or past range
+/// and grace, on the release tick) leaves the same cooldown as a release; its arm eases back from the beam over
+/// <see cref="NoShotReturnSeconds"/> with the stone kept in the bucket. M6-VH12 (BUG-1983, CLAUDE.md rule 7): how the swing in
+/// hand ended is read from the sim's saved <c>UnitStore.LastSwing</c> (<see cref="NoteOf"/>), not noted by the view, so a
+/// loaded match draws what live play drew. A machine with a hang (the Ram's log) moves it and its ropes by the same share as a
 /// swing (<see cref="UnitModels.Parts.HangPose"/>): forward on its ropes over the windup, foremost on the tick the hit lands,
 /// back over the cooldown, level all the way.
 /// M8-V1 (docs/02 "Stealth and detection", docs/03 "For the view (M4-V8)"): a drawn unit that is Stealthed
@@ -79,7 +79,9 @@ namespace Rts.Game;
 /// while paused, and a unit new to the view (spawned, coming into sight, every unit after a load) shows the sim's answer at
 /// once. A model keeps its shared team material (the darkening is the team shader's per-instance <c>hidden_dark</c>); a
 /// capsule's darkening is one of <see cref="HiddenDarkLevels"/> shared overlay materials. Bars, rings, marks and order lines
-/// are other views' and unchanged.
+/// are other views' and unchanged. M6-VH12 (BUG-2013): the team colour is darkened by <see cref="HiddenTeamDarkShare"/> of the
+/// rest's (a model's team texels through the shader's <c>hidden_team_dark</c>; a capsule's overlays, one set per colour, go
+/// toward its colour darkened, <see cref="DarkOverlayColour"/>), so an own hidden unit and a found enemy's keep their colours.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -129,8 +131,8 @@ public partial class UnitViews : Node3D
     private SimRunner? _runner;
 
     /// <summary>
-    /// The runner whose sim is shown each frame; null shows nothing (tests call <see cref="Sync"/> directly). M6-V35: its every
-    /// tick is read for swings given up before their release (<see cref="NoteGivenUpSwings"/>), so no tick of a fast frame is missed.
+    /// The runner whose sim is shown each frame; null shows nothing (tests call <see cref="Sync"/> directly). M8-V1: its every
+    /// tick is read for the units' stealth (<see cref="NoteHiddenLooks"/>), so no tick of a fast frame is missed.
     /// </summary>
     public SimRunner? Runner
     {
@@ -145,11 +147,7 @@ public partial class UnitViews : Node3D
 
     public override void _ExitTree() => Runner = null;
 
-    private void OnTicked(Simulation sim)
-    {
-        NoteGivenUpSwings(sim.World);
-        NoteHiddenLooks(sim.World);
-    }
+    private void OnTicked(Simulation sim) => NoteHiddenLooks(sim.World);
 
     /// <summary>The fog whose hide rule applies (M4-V4); null shows every live unit.</summary>
     public FogOfWar? Fog { get; set; }
@@ -219,24 +217,17 @@ public partial class UnitViews : Node3D
     // The game time (s) of the last Sync, what the next one eases tilts over from; NaN before the first.
     private double _tiltClock = double.NaN;
     // M6-V35: per type its moving parts (null: none); per slot its swing and shot nodes, its other meshes (the team material
-    // and the flash go on them too), the share of the swing drawn (-1: not drawn yet), whether the shot is hidden, and the
-    // swing its unit gave up before the release (the unit's generation, 0: none, and that swing's first tick).
+    // and the flash go on them too), the share of the swing drawn (-1: not drawn yet) and whether the shot is hidden.
+    // M6-VH12 (BUG-1983): how the swing in hand ended is the sim's (UnitStore.LastSwing, saved), no longer a view note.
     private UnitModels.Parts?[] _partsOf = Array.Empty<UnitModels.Parts?>();
     private Node3D?[] _swing = Array.Empty<Node3D?>();
     private Node3D?[] _shotNode = Array.Empty<Node3D?>();
     private MeshInstance3D[][] _partMeshes = Array.Empty<MeshInstance3D[]>();
     private float[] _shownSwing = Array.Empty<float>();
     private bool[] _shotHidden = Array.Empty<bool>();
-    private int[] _givenUpGen = Array.Empty<int>();
-    private int[] _givenUpStart = Array.Empty<int>();
-    // M6-V36: per slot its hang and rope nodes (the Ram's log and ropes), and what the note above says of its swing (BUG-1984:
-    // given up before the release, or released with no shot, or released with one).
+    // M6-V36: per slot its hang and rope nodes (the Ram's log and ropes).
     private Node3D?[] _hang = Array.Empty<Node3D?>();
     private Node3D?[] _ropes = Array.Empty<Node3D?>();
-    private SwingNote[] _noteKind = Array.Empty<SwingNote>();
-    // M6-V36: per type whether its swings are noted (NoteSwing): a model with a swing or a hang, or an attack clip that is a
-    // one-shot throw (the Sapper's). By type, not by the slot's nodes, so a unit noted before its slot was first drawn counts.
-    private bool[] _notedType = Array.Empty<bool>();
     // M8-V1: the hidden look's ease per slot (drawing state only): whether the look eases toward hidden (the sim's
     // World.IsStealthed as last noted), the clock (ticks, the tick plus the frame's place) its ease started at (-infinity:
     // settled), the unit generation those belong to (0: none; a new unit, a fresh Bind after a load and a unit coming into
@@ -246,7 +237,9 @@ public partial class UnitViews : Node3D
     private int[] _hiddenGen = Array.Empty<int>();
     private float[] _shownHidden = Array.Empty<float>();
     private byte[] _shownDark = Array.Empty<byte>();
-    private StandardMaterial3D[] _darkMats = Array.Empty<StandardMaterial3D>();
+    // M6-VH12 (BUG-2013): per colour (each player's when Bind had per-player colours, then each faction's) the capsule's
+    // darkening overlays, one per step (index 0 unused), toward that colour darkened (DarkOverlayColour), not toward black.
+    private StandardMaterial3D[][] _darkMats = Array.Empty<StandardMaterial3D[]>();
 
     /// <summary>
     /// How opaque a hidden unit is drawn at the full hidden look (M8-V1, docs/02 "Stealth and detection", shadow.md "Art notes":
@@ -260,13 +253,27 @@ public partial class UnitViews : Node3D
     /// <summary>How long the hidden look takes to come or go, seconds of game time (M8-V1: no pop; paused, it stands still).</summary>
     public const float HiddenEaseSeconds = 0.25f;
 
-    /// <summary>The steps a capsule's darkening overlay takes over the ease (M8-V1): one shared material a step, so the crowd's materials are never copied per unit.</summary>
+    /// <summary>The steps a capsule's darkening overlay takes over the ease (M8-V1): one shared material a step and colour, so the crowd's materials are never copied per unit.</summary>
     public const int HiddenDarkLevels = 16;
 
-    // The team shader's per-instance darkening (team_colour.gdshader `hidden_dark`), cached so a write allocates no StringName.
-    private static readonly StringName HiddenDarkParam = "hidden_dark";
+    /// <summary>
+    /// How much of <see cref="HiddenDarkness"/> a hidden unit's team colour takes (M6-VH12, BUG-2013; docs/01 2026-12-01 (a)
+    /// (2): "about half as much"): a model's team-coloured texels are darkened by <c>HiddenDarkness * HiddenTeamDarkShare</c>
+    /// (team_colour.gdshader <c>hidden_team_dark</c>), the rest by <see cref="HiddenDarkness"/>; a capsule, all team colour, is
+    /// darkened the team's way (<see cref="DarkOverlayColour"/>). So an own hidden figure and a found enemy's keep their
+    /// colours. A look constant (docs/04 "Clean-up (M6-VH12)").
+    /// </summary>
+    public const float HiddenTeamDarkShare = 0.5f;
 
-    /// <summary>What the view noted of a unit's swing on the tick it saw it (M6-V35; M6-V36, BUG-1984: a release with no shot).</summary>
+    // The team shader's per-instance darkening (team_colour.gdshader `hidden_dark`, `hidden_team_dark`), cached so a write
+    // allocates no StringName.
+    private static readonly StringName HiddenDarkParam = HiddenDarkName;
+    private static readonly StringName HiddenTeamDarkParam = HiddenTeamDarkName;
+
+    /// <summary>The team shader's per-instance parameter names (M8-V1, M6-VH12): the rest's darkening and the team colour's.</summary>
+    public const string HiddenDarkName = "hidden_dark", HiddenTeamDarkName = "hidden_team_dark";
+
+    /// <summary>How a unit's swing in hand is drawn by how it ended (M6-V35; M6-V36, BUG-1984: a release with no shot; M6-VH12: read from the sim's <c>LastSwing</c>, <see cref="NoteFor"/>).</summary>
     public enum SwingNote : byte
     {
         /// <summary>Nothing noted: drawn by <see cref="SwingShare"/> alone.</summary>
@@ -448,22 +455,23 @@ public partial class UnitViews : Node3D
         Array.Fill(_partMeshes, Array.Empty<MeshInstance3D>());
         _shownSwing = new float[unitCapacity];
         _shotHidden = new bool[unitCapacity];
-        _givenUpGen = new int[unitCapacity];
-        _givenUpStart = new int[unitCapacity];
         _hang = new Node3D?[unitCapacity];
         _ropes = new Node3D?[unitCapacity];
-        _noteKind = new SwingNote[unitCapacity];
         _hiddenTo = new bool[unitCapacity];
         _hiddenSince = new double[unitCapacity];
         _hiddenGen = new int[unitCapacity];
         _shownHidden = new float[unitCapacity];
         Array.Fill(_shownHidden, -1f);
         _shownDark = new byte[unitCapacity];
-        _darkMats = new StandardMaterial3D[HiddenDarkLevels + 1];
-        for (int k = 1; k <= HiddenDarkLevels; k++) _darkMats[k] = Tint(new Color(0f, 0f, 0f, HiddenDarkness * k / HiddenDarkLevels));
-        _notedType = new bool[data.Units.Length];
-        for (int t = 0; t < _notedType.Length && _models != null; t++)
-            _notedType[t] = _partsOf[t]?.Swing != null || _partsOf[t]?.Hang != null || _models.OneShotRelease(t, UnitModels.Clip.Attack) > 0f;
+        // M6-VH12 (BUG-2013): per colour a capsule is drawn in (each player's, then each faction's), its steps' overlays.
+        int players = playerRgb?.Length ?? 0;
+        _darkMats = new StandardMaterial3D[players + data.Factions.Length][];
+        for (int c = 0; c < _darkMats.Length; c++)
+        {
+            Color body = ColorFromRgb(c < players ? playerRgb![c] : data.Factions[c - players].PrimaryColor);
+            _darkMats[c] = new StandardMaterial3D[HiddenDarkLevels + 1];
+            for (int k = 1; k <= HiddenDarkLevels; k++) _darkMats[c][k] = Tint(DarkOverlayColour(body, k));
+        }
         _tilts = new bool[data.Units.Length];
         _footprint = new Vector4[data.Units.Length];
         _overhang = new Vector3[data.Units.Length][];
@@ -702,6 +710,8 @@ public partial class UnitViews : Node3D
             {
                 view.MaterialOverride = (uint)owner < (uint)_playerMats.Length ? _playerMats[owner] : null;
                 _viewOwner[i] = owner;
+                // M6-VH12: a hidden capsule's overlay is in its owner's colour, so it is written again below.
+                _shownTint[i] = (UnitState)byte.MaxValue;
             }
             if (!_shown[i])
             {
@@ -739,7 +749,7 @@ public partial class UnitViews : Node3D
                     model.MaterialOverlay = lit ? _flashMat : null;
                     foreach (MeshInstance3D part in _partMeshes[i]) part.MaterialOverlay = lit ? _flashMat : null;
                 }
-                else view.MaterialOverlay = lit ? _flashMat : dark > 0 ? _darkMats[dark] : _tints[(int)tint];
+                else view.MaterialOverlay = lit ? _flashMat : dark > 0 ? _darkMats[DarkColourOf(owner, type)][dark] : _tints[(int)tint];
                 _shownTint[i] = tint;
                 _shownLit[i] = lit;
                 _shownDark[i] = dark;
@@ -759,7 +769,6 @@ public partial class UnitViews : Node3D
                     // M6-VH9 (BUG-1601): a one-shot attack clip stands where the swing is, not where the clock is. M6-V36
                     // (BUG-1984's family): a swing that threw nothing (given up, or its windup ran out with no shot) plays no
                     // follow-through when the unit plants again inside that cooldown.
-                    NoteSwing(world, i);
                     SwingNote note = NoteOf(world, i);
                     _castAt[i] = OneShotClipTime(world, i, alpha, _shotLength[i], _shotRelease[i], note != SwingNote.GivenUp && note != SwingNote.NoShot);
                     _castSlots[_castCount++] = i;
@@ -1416,7 +1425,7 @@ public partial class UnitViews : Node3D
     /// <see cref="SwingReturnTicks"/>, easing in and out, and stands at rest after. <paramref name="released"/> is true while it
     /// comes back (the stone is out of the bucket). With no swing in hand (never attacked, the cooldown over) 0. Reads the unit
     /// store and the data only; allocation-free. A swing given up before its release is not told apart here (the cooldown counts
-    /// the same): <see cref="Sync"/> keeps such an arm at rest.
+    /// the same): <see cref="Sync"/> keeps such an arm at rest (<see cref="NoteOf"/>).
     /// </summary>
     public static float SwingShare(World world, int slot, float alpha, out bool released)
     {
@@ -1441,64 +1450,6 @@ public partial class UnitViews : Node3D
     }
 
     /// <summary>
-    /// Notes every machine with a swing whose unit gave its swing up before the release this tick or since (M6-V35): its windup
-    /// is 0 with less of the cooldown gone than a windup, which no release leaves. Run on every tick the runner runs
-    /// (<see cref="Runner"/>) and for each shown swing in <see cref="Sync"/>; allocation-free. M6-V36 (BUG-1984): also every
-    /// machine with a hang and every unit whose attack clip is a one-shot throw, and on a ranged unit's release tick whether
-    /// its shot appeared (<see cref="NoteOf"/>); so a test that ticks the sim itself calls this after every tick.
-    /// </summary>
-    public void NoteGivenUpSwings(World world)
-    {
-        UnitStore u = world.Units;
-        int n = Math.Min(u.Capacity, _givenUpGen.Length);
-        for (int i = 0; i < n; i++)
-            if (u.Alive[i] && _notedType[u.TypeId[i]]) NoteSwing(world, i);
-    }
-
-    // M6-V35: a windup that ended early (less of the cooldown gone than a windup) is a swing given up. M6-V36 (BUG-1984): on the
-    // release tick itself (exactly a windup's worth gone) a ranged machine's swing is noted once as fired or not, from the shots
-    // that appeared this tick (one with this unit as its attacker, still at its launch point: a shot fired this tick moves from
-    // the next). A melee machine (the Ram) is never noted so: its hit is applied the same tick and nothing of it is kept.
-    private void NoteSwing(World world, int i)
-    {
-        UnitStore u = world.Units;
-        AttackDef attack = world.Data.Units[u.TypeId[i]].Attack;
-        int cooldown = u.CooldownTicks[i];
-        if (u.WindupTicks[i] != 0 || cooldown <= 0) return;
-        int gone = attack.CooldownTicks - cooldown;
-        int start = world.TickNumber - gone;
-        if (gone < attack.WindupTicks)
-        {
-            SetNote(i, u.Generation[i], start, SwingNote.GivenUp);
-            return;
-        }
-        if (gone != attack.WindupTicks || attack.ProjectileTypeId < 0) return;
-        if (_givenUpGen[i] == u.Generation[i] && _givenUpStart[i] == start && _noteKind[i] != SwingNote.None) return;
-        SetNote(i, u.Generation[i], start, FiredThisTick(world, i) ? SwingNote.Fired : SwingNote.NoShot);
-    }
-
-    private void SetNote(int i, int generation, int start, SwingNote kind)
-    {
-        _givenUpGen[i] = generation;
-        _givenUpStart[i] = start;
-        _noteKind[i] = kind;
-    }
-
-    // Whether a shot unit `i` fired this tick is in the projectile store (BUG-1984): its attacker is this unit, and it has not
-    // moved yet. One pass over the store, on a ranged machine's release tick only; allocation-free. BUG-1988: a building's
-    // handle can equal a unit's (the two stores both start every slot at generation 1), so a tower's shot is never this unit's.
-    private static bool FiredThisTick(World world, int i)
-    {
-        ProjectileStore p = world.Projectiles;
-        ReadOnlySpan<bool> alive = p.Alive;
-        ReadOnlySpan<System.Numerics.Vector2> at = p.Position, prev = p.PrevPosition;
-        var self = new EntityHandle(i, world.Units.Generation[i]);
-        for (int k = 0; k < alive.Length; k++)
-            if (alive[k] && at[k] == prev[k] && IsUnitsShot(ShotEnds.Of(p, k), self)) return true;
-        return false;
-    }
-
-    /// <summary>
     /// Whether shot ends <paramref name="ends"/> were fired by the unit <paramref name="unit"/> (BUG-1988): its attacker is that
     /// handle and not a building's (unit and building handles are separate stores whose slots both start at generation 1, so a
     /// tower's handle can equal a unit's).
@@ -1506,18 +1457,36 @@ public partial class UnitViews : Node3D
     public static bool IsUnitsShot(ShotEnds ends, EntityHandle unit) => ends.Live && !ends.AttackerIsBuilding && ends.Attacker == unit;
 
     /// <summary>
-    /// What the view noted of slot <paramref name="slot"/>'s unit's swing in hand (M6-V35, M6-V36): <see cref="SwingNote.None"/>
-    /// when nothing was noted or the note is of an earlier swing or unit (its cooldown over, the slot taken again).
+    /// How slot <paramref name="slot"/>'s live unit's swing in hand ended (M6-V35, M6-V36), read from the sim
+    /// (M6-VH12, BUG-1983: <c>UnitStore.LastSwing</c>, saved, so a loaded match and a replay read what live play did):
+    /// <see cref="SwingNote.None"/> outside a swing's cooldown (no slot, a dead one, a windup running, the cooldown over);
+    /// otherwise <see cref="NoteFor"/> of the value. The value belongs to the swing in hand: the sim writes it on the tick the
+    /// windup ends (released or dropped), it stays until the next swing ends, and a freed or reused slot starts at none, so
+    /// the slot's live unit is the one it speaks for. Reads the unit store and the data only; allocation-free.
     /// </summary>
     public SwingNote NoteOf(World world, int slot)
     {
         UnitStore u = world.Units;
-        if ((uint)slot >= (uint)_givenUpGen.Length || _givenUpGen[slot] != u.Generation[slot] || u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return SwingNote.None;
-        AttackDef attack = world.Data.Units[u.TypeId[slot]].Attack;
-        return _givenUpStart[slot] == world.TickNumber - (attack.CooldownTicks - u.CooldownTicks[slot]) ? _noteKind[slot] : SwingNote.None;
+        if ((uint)slot >= (uint)u.Capacity || !u.Alive[slot] || u.WindupTicks[slot] != 0 || u.CooldownTicks[slot] <= 0) return SwingNote.None;
+        return NoteFor(u.LastSwing[slot], world.Data.Units[u.TypeId[slot]].Attack.ProjectileTypeId >= 0);
     }
 
-    /// <summary>True when slot <paramref name="slot"/>'s unit is in the cooldown of a swing it gave up before the release (M6-V35), as noted on the tick it was seen.</summary>
+    /// <summary>
+    /// The drawing a swing that ended as <paramref name="end"/> gets (M6-VH12): given up before its release, at rest
+    /// (<see cref="SwingNote.GivenUp"/>); released with nothing by a <paramref name="ranged"/> attacker, eased back with the
+    /// stone kept (<see cref="SwingNote.NoShot"/>, BUG-1984); released with its shot or blow, <see cref="SwingNote.Fired"/>.
+    /// A melee swing that released nothing (the Ram's blow on a target gone that tick) keeps <see cref="SwingShare"/>'s full
+    /// swing as before M6-VH12 (<see cref="SwingNote.None"/>): the log reached its foremost on that tick either way.
+    /// </summary>
+    public static SwingNote NoteFor(Rts.Sim.Combat.SwingEnd end, bool ranged) => end switch
+    {
+        Rts.Sim.Combat.SwingEnd.GivenUp => SwingNote.GivenUp,
+        Rts.Sim.Combat.SwingEnd.ReleasedNothing => ranged ? SwingNote.NoShot : SwingNote.None,
+        Rts.Sim.Combat.SwingEnd.Released => SwingNote.Fired,
+        _ => SwingNote.None,
+    };
+
+    /// <summary>True when slot <paramref name="slot"/>'s unit is in the cooldown of a swing it gave up before the release (M6-V35; M6-VH12: the sim's <c>LastSwing</c>).</summary>
     public bool SwingGivenUp(World world, int slot) => NoteOf(world, slot) == SwingNote.GivenUp;
 
     /// <summary>
@@ -1550,7 +1519,6 @@ public partial class UnitViews : Node3D
     // and its ropes by the same share. Writes only what changed, so a machine at rest writes nothing.
     private void PoseParts(World world, int slot, int type, float alpha)
     {
-        NoteSwing(world, slot);
         float share = SwingShare(world, slot, alpha, out bool released);
         // Read whatever the share (SwingShare's last frame of a return can round to 0 with its stone still out).
         SwingNote note = NoteOf(world, slot);
@@ -1693,14 +1661,40 @@ public partial class UnitViews : Node3D
             view.Transparency = clear;
             return;
         }
-        float dark = look * HiddenDarkness;
+        float dark = look * HiddenDarkness, teamDark = dark * HiddenTeamDarkShare;
         model.Transparency = clear;
         model.SetInstanceShaderParameter(HiddenDarkParam, dark);
+        model.SetInstanceShaderParameter(HiddenTeamDarkParam, teamDark);
         foreach (MeshInstance3D part in _partMeshes[i])
         {
             part.Transparency = clear;
             part.SetInstanceShaderParameter(HiddenDarkParam, dark);
+            part.SetInstanceShaderParameter(HiddenTeamDarkParam, teamDark);
         }
+    }
+
+    /// <summary>
+    /// The colour of a capsule's darkening overlay of step <paramref name="level"/> for a body of colour <paramref name="body"/>
+    /// (M6-VH12, BUG-2013): the body's colour darkened, not black, at an alpha of <see cref="HiddenDarkness"/> times the
+    /// step's share. At the full look (alpha <see cref="HiddenDarkness"/>) the blend <c>body (1 - a) + overlay a</c> is the
+    /// body times <c>1 - HiddenDarkness * HiddenTeamDarkShare</c>, as a model's team colour is darkened; so the overlay's colour
+    /// is the body's times <c>1 - HiddenTeamDarkShare</c>, in linear light (the blend's space), written back as sRGB.
+    /// </summary>
+    public static Color DarkOverlayColour(Color body, int level)
+    {
+        Color lin = body.SrgbToLinear();
+        float keep = 1f - HiddenTeamDarkShare;
+        Color c = new Color(lin.R * keep, lin.G * keep, lin.B * keep).LinearToSrgb();
+        c.A = HiddenDarkness * Math.Clamp(level, 0, HiddenDarkLevels) / HiddenDarkLevels;
+        return c;
+    }
+
+    // The overlay colour index of a capsule of `type` owned by `owner`: the owner's own with per-player colours, else the
+    // type's faction's (as the capsule's body material).
+    private int DarkColourOf(int owner, int type)
+    {
+        int players = _playerMats.Length;
+        return (uint)owner < (uint)players ? owner : players + _factionColour[type];
     }
 
     /// <summary>The hidden look slot <paramref name="slot"/> was last drawn with (M8-V1: 0 normal, 1 the full look), or -1 before it was drawn.</summary>
@@ -1709,8 +1703,25 @@ public partial class UnitViews : Node3D
     /// <summary>The capsule darkening step slot <paramref name="slot"/> shows (M8-V1; 0 for none and for a model).</summary>
     public int ShownDarkLevel(int slot) => (uint)slot < (uint)_shownDark.Length ? _shownDark[slot] : 0;
 
-    /// <summary>The overlay material of darkening step <paramref name="level"/> (1 to <see cref="HiddenDarkLevels"/>), or null.</summary>
-    public StandardMaterial3D? DarkMaterial(int level) => level > 0 && level < _darkMats.Length ? _darkMats[level] : null;
+    /// <summary>
+    /// The overlay material of darkening step <paramref name="level"/> (1 to <see cref="HiddenDarkLevels"/>) a capsule in slot
+    /// <paramref name="slot"/> takes for its live unit's colour (M6-VH12: one shared set a colour), or null.
+    /// </summary>
+    public StandardMaterial3D? DarkMaterial(World world, int slot, int level)
+    {
+        if ((uint)slot >= (uint)world.Units.Capacity || level <= 0 || level > HiddenDarkLevels || _darkMats.Length == 0) return null;
+        int c = DarkColourOf(world.Units.Owner[slot], world.Units.TypeId[slot]);
+        return (uint)c < (uint)_darkMats.Length ? _darkMats[c][level] : null;
+    }
+
+    /// <summary>True when <paramref name="material"/> is one of the capsules' darkening overlays (any colour, any step; M8-V1, M6-VH12).</summary>
+    public bool IsDarkMaterial(Material? material)
+    {
+        if (material == null) return false;
+        foreach (StandardMaterial3D[] set in _darkMats)
+            for (int k = 1; k < set.Length; k++) if (set[k] == material) return true;
+        return false;
+    }
 
     /// <summary>Seconds of clip between neighbouring slots' start phases (M6-V20), so a crowd doesn't move in step; the cast clip has none (BUG-1530).</summary>
     public const float CrowdPhase = 0.37f;

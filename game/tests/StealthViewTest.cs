@@ -38,6 +38,11 @@ namespace Rts.Game.Tests;
 /// or wreck; a detected Stealthed enemy, a Revealed one and an own hidden machine leave theirs.</item>
 /// <item>(F) a seeded random row: own units standing, walking and striking at random, 2,000 frames of 4 to 40 ms: no unit drawn
 /// fully normal while Stealthed longer than the ease, or hidden-looking while not.</item>
+/// <item>(C) M6-VH12 (BUG-2013): every one of the eight player colours, a capsule, a figure and a machine hidden beside the same
+/// three seen: a hidden figure's and machine's team colour darkened by <see cref="UnitViews.HiddenTeamDarkShare"/> of the rest's
+/// (the shader's two per-instance factors), a hidden capsule's overlay its own colour darkened (not grey, not black); the seen
+/// ones untouched. Windowed (<c>--shots</c>): the pictures on sand and on the green upland, one halfway through the ease, the
+/// mean colour drawn on each unit printed, and own hidden units beside a found enemy's (fog on, detected by proximity).</item>
 /// </list>
 /// </remarks>
 public partial class StealthViewTest : MachineSceneBase
@@ -85,7 +90,7 @@ public partial class StealthViewTest : MachineSceneBase
             MarkerRows();
             FuzzRow();
             await EndTeamMatch();
-            if (_shots != null && DisplayServer.GetName() != "headless") await ColourPicture();
+            await ColourRows(_shots != null && DisplayServer.GetName() != "headless");
         }
         catch (Exception ex)
         {
@@ -273,23 +278,26 @@ public partial class StealthViewTest : MachineSceneBase
             if (model == null)
             {
                 Material? overlay = view.MaterialOverlay;
-                bool overlayOk = hidden ? overlay == Units.DarkMaterial(UnitViews.HiddenDarkLevels) : overlay == null || overlay != Units.DarkMaterial(UnitViews.HiddenDarkLevels);
+                bool overlayOk = hidden ? overlay == Units.DarkMaterial(W, w.Slot, UnitViews.HiddenDarkLevels) : !Units.IsDarkMaterial(overlay);
                 ok = MathF.Abs(view.Transparency - wantClear) < 1e-4f && overlayOk;
                 what = string.Create(CultureInfo.InvariantCulture, $"capsule transparency {view.Transparency:F3}, overlay step {Units.ShownDarkLevel(w.Slot)}");
             }
             else
             {
-                float dark = (float)model.GetInstanceShaderParameter("hidden_dark");
-                ok = MathF.Abs(model.Transparency - wantClear) < 1e-4f && MathF.Abs(dark - wantDark) < 1e-4f;
+                float dark = (float)model.GetInstanceShaderParameter(UnitViews.HiddenDarkName);
+                float teamDark = (float)model.GetInstanceShaderParameter(UnitViews.HiddenTeamDarkName);
+                ok = MathF.Abs(model.Transparency - wantClear) < 1e-4f && MathF.Abs(dark - wantDark) < 1e-4f
+                    && MathF.Abs(teamDark - wantDark * UnitViews.HiddenTeamDarkShare) < 1e-4f;
                 int team = Units.Models!.TeamSurface(U.TypeId[w.Slot]);
                 ok &= model.GetSurfaceOverrideMaterial(team) == Units.Models.TeamMaterial(U.TypeId[w.Slot], U.Owner[w.Slot]);
                 int parts = 0;
                 foreach (MeshInstance3D part in Units.PartMeshesOf(w.Slot))
                 {
                     parts++;
-                    ok &= MathF.Abs(part.Transparency - wantClear) < 1e-4f && MathF.Abs((float)part.GetInstanceShaderParameter("hidden_dark") - wantDark) < 1e-4f;
+                    ok &= MathF.Abs(part.Transparency - wantClear) < 1e-4f && MathF.Abs((float)part.GetInstanceShaderParameter(UnitViews.HiddenDarkName) - wantDark) < 1e-4f
+                        && MathF.Abs((float)part.GetInstanceShaderParameter(UnitViews.HiddenTeamDarkName) - wantDark * UnitViews.HiddenTeamDarkShare) < 1e-4f;
                 }
-                what = string.Create(CultureInfo.InvariantCulture, $"model transparency {model.Transparency:F3}, darkening {dark:F3}, {parts} moving parts, the shared team material {model.GetSurfaceOverrideMaterial(team) == Units.Models.TeamMaterial(U.TypeId[w.Slot], U.Owner[w.Slot])}");
+                what = string.Create(CultureInfo.InvariantCulture, $"model transparency {model.Transparency:F3}, darkening {dark:F3} (team colour {teamDark:F3}), {parts} moving parts, the shared team material {model.GetSurfaceOverrideMaterial(team) == Units.Models.TeamMaterial(U.TypeId[w.Slot], U.Owner[w.Slot])}");
             }
             GD.Print($"(O) {w.Label} {(hidden ? "hidden" : "seen")}: {what}");
             Check(ok && Units.IsShown(w.Slot), $"(O) {w.Label} {(hidden ? "hidden" : "seen")}: {what}, shown {Units.IsShown(w.Slot)}");
@@ -783,38 +791,327 @@ public partial class StealthViewTest : MachineSceneBase
         for (int f = 0; f < 60; f++) Frame(1.0 / 60.0);
     }
 
-    // Every one of the eight player colours (two four-player matches without fog, colours 1-4 then 5-8): per player a hidden
-    // capsule, figure and machine (back row) beside the same three walking, seen (front row).
-    private async Task ColourPicture()
+    // ---- (C): the eight player colours (M6-VH12, BUG-2013) ----
+
+    private record struct ColourUnit(int Player, int Kind, bool Hidden, int Slot);
+
+    private static readonly string[] KindNames = { "capsule", "figure", "machine" };
+
+    // Every one of the eight player colours (two four-player matches without fog, colours 1-4 then 5-8; player 0 the local
+    // player, the others its enemies): per player a capsule, a figure and a machine standing hidden (back row) beside the same
+    // three walking, seen (front row). Headless the row checks each colour's drawing: a figure's and a machine's team colour
+    // darkened by less than the rest (the shader's two per-instance factors), a capsule's overlay the team colour darkened, not
+    // grey. Windowed (--shots) it also saves the pictures at the default zoom on sand and on the darker green upland, one
+    // halfway through the ease, prints the mean colour drawn on each hidden and seen unit, and saves own hidden units beside a
+    // found (detected) enemy's in a fogged match.
+    private async Task ColourRows(bool pictures)
     {
-        for (int set = 0; set < 2; set++)
+        var grounds = new List<(string Name, int Level)> { ("sand", 0) };
+        if (pictures) grounds.Add(("upland", 1));
+        foreach ((string ground, int level) in grounds)
+            for (int set = 0; set < 2; set++)
+                await ColourSet(set, ground, level, pictures);
+        if (!pictures) return;
+        foreach ((string ground, int level) in grounds)
+            foreach ((int own, int enemy) in new[] { (1, 3), (8, 2) })
+                await FoundEnemyPicture(ground, level, own, enemy);
+    }
+
+    private async Task ColourSet(int set, string ground, int level, bool pictures)
+    {
+        string tag = string.Create(CultureInfo.InvariantCulture, $"(C) {ground}, colours {set * 4 + 1}-{set * 4 + 4}");
+        var extra = new List<string> { "--players", "4" };
+        for (int p = 0; p < 4; p++) extra.AddRange(new[] { "--colour", (p + 1).ToString(CultureInfo.InvariantCulture), (set * 4 + p + 1).ToString(CultureInfo.InvariantCulture) });
+        StartMatch(fog: false, combat: false, extra: extra.ToArray(), drive: true); // no fight between the colours
+        _sel = MatchNode.GetNode<SelectionController>("SelectionController");
+        _abilities = MatchNode.GetNode<AbilityViews>("World3D/AbilityViews");
+        Runner.Ticked += OnTick;
+        try
         {
-            var extra = new List<string> { "--players", "4" };
-            for (int p = 0; p < 4; p++) extra.AddRange(new[] { "--colour", (p + 1).ToString(CultureInfo.InvariantCulture), (set * 4 + p + 1).ToString(CultureInfo.InvariantCulture) });
-            StartMatch(fog: false, extra: extra.ToArray(), drive: true);
-            _sel = MatchNode.GetNode<SelectionController>("SelectionController");
-            _abilities = MatchNode.GetNode<AbilityViews>("World3D/AbilityViews");
-            Runner.Ticked += OnTick;
-            NVector2 spot = FarSpot(30f, 10);
+            NVector2? at = LevelSpot(level, 30f, 10);
+            if (!Check(at != null || level != 0, $"{tag}: no open sand spot")) return;
+            if (at == null) { GD.Print($"{tag}: the map has no open spot on level {level}; not run"); return; }
+            NVector2 spot = at.Value;
             var wanted = new List<(int, int, NVector2)>();
+            var units = new List<ColourUnit>();
             int[] types = { _lancer, _heavy, _catapult };
             for (int p = 0; p < 4; p++)
                 for (int t = 0; t < 3; t++)
                 {
-                    float x = -13f + p * 7f + t * 2.2f;
-                    wanted.Add((p, types[t], spot + new NVector2(x, -2.5f)));
-                    wanted.Add((p, types[t], spot + new NVector2(x, 1.5f)));
+                    float x = -16f + p * 9f + t * 3f;
+                    wanted.Add((p, types[t], spot + new NVector2(x, -3.5f)));
+                    wanted.Add((p, types[t], spot + new NVector2(x, 0.5f)));
                 }
             int[] s = SpawnAll(wanted.ToArray());
-            for (int k = 0; k < s.Length; k++) if (s[k] >= 0) Sim.Enqueue(Command.HoldPosition(wanted[k].Item1, Handle(s[k])));
-            for (int f = 0; f < 60; f++) Frame(1.0 / 60.0);
-            for (int k = 1; k < s.Length; k += 2) if (s[k] >= 0) Sim.Enqueue(Command.Move(wanted[k].Item1, Handle(s[k]), U.Position[s[k]] + new NVector2(0f, 6f)));
-            for (int f = 0; f < 30; f++) Frame(1.0 / 60.0);
+            for (int k = 0; k < s.Length; k++) units.Add(new ColourUnit(k / 6, k % 6 / 2, k % 2 == 0, s[k]));
+            if (!Check(Array.IndexOf(s, -1) < 0, $"{tag}: spawned {string.Join(",", s)}")) return;
+            // A metre toward the camera first, so both rows face it (a figure's team colour is mostly on its front), then hold.
+            for (int k = 0; k < s.Length; k++) Sim.Enqueue(Command.Move(wanted[k].Item1, Handle(s[k]), wanted[k].Item3 + new NVector2(0f, 1f)));
             Camera.SetZoom(CameraLimits.DefaultZoom); // BUG-2011: the default zoom, as the player sees them
             Camera.SetFocus(spot.X, spot.Y + 1f);
+            bool midShot = !(pictures && set == 0 && level == 0);
+            for (int f = 0; f < 120 || (f < 360 && !units.TrueForAll(c => Units.ShownHiddenLook(c.Slot) >= 1f)); f++)
+            {
+                if (f == 60) for (int k = 0; k < s.Length; k++) Sim.Enqueue(Command.HoldPosition(wanted[k].Item1, Handle(s[k])));
+                Frame(1.0 / 60.0);
+                // One picture halfway through the 0.25 s ease (every unit standing: both rows easing in together).
+                float look = Units.ShownHiddenLook(s[2]);
+                if (!midShot && look >= 0.42f && look <= 0.58f)
+                {
+                    midShot = true;
+                    await Save("stealth-colours-1-4-mid-ease", string.Create(CultureInfo.InvariantCulture, $"colours 1-4 on sand halfway through the ease: the figures' look {look:F2} (tick {W.TickNumber}, clock {Clock:F2})"));
+                }
+            }
+            for (int k = 1; k < s.Length; k += 2) Sim.Enqueue(Command.Move(wanted[k].Item1, Handle(s[k]), U.Position[s[k]] + new NVector2(0f, 6f)));
+            // Until the walking row is drawn seen (the moves apply over a few ticks), at most 3 s.
+            for (int f = 0; f < 30 || (f < 180 && !units.TrueForAll(c => c.Hidden ? Units.ShownHiddenLook(c.Slot) >= 1f : Units.ShownHiddenLook(c.Slot) <= 0f)); f++) Frame(1.0 / 60.0);
+            ColourChecks(tag, units);
+            if (!pictures) return;
             int hidden = 0, seen = 0;
-            for (int k = 0; k < s.Length; k++) if (s[k] >= 0) { if (Units.ShownHiddenLook(s[k]) >= 1f) hidden++; else if (Units.ShownHiddenLook(s[k]) <= 0f) seen++; }
-            await Save($"stealth-colours-{set * 4 + 1}-{set * 4 + 4}", $"colours {set * 4 + 1}-{set * 4 + 4}: {hidden} drawn hidden (back row), {seen} drawn seen (front row, walking)");
+            foreach (ColourUnit c in units) { if (Units.ShownHiddenLook(c.Slot) >= 1f) hidden++; else if (Units.ShownHiddenLook(c.Slot) <= 0f) seen++; }
+            string name = level == 0 ? $"stealth-colours-{set * 4 + 1}-{set * 4 + 4}" : $"stealth-colours-{set * 4 + 1}-{set * 4 + 4}-{ground}";
+            await Save(name, $"colours {set * 4 + 1}-{set * 4 + 4} on {ground}: {hidden} drawn hidden (back row), {seen} drawn seen (front row, walking); player 0 (left) is the local player, the others its enemies");
+            await MeanColours(tag, units);
+        }
+        finally
+        {
+            await EndTeamMatch();
+        }
+    }
+
+    // Criterion 2 (M6-VH12): per colour, the hidden figure's and machine's team colour darkened by less than the rest (the
+    // shader's two factors), the hidden capsule's overlay its own colour darkened (not grey, not black); the seen row untouched.
+    private void ColourChecks(string tag, List<ColourUnit> units)
+    {
+        UiText? ui = UiText.Shared;
+        uint[] rgbs = ColourRgbs();
+        foreach (ColourUnit c in units)
+        {
+            int colour = MatchNode.PlayerRgb.Length > c.Player ? Array.IndexOf(rgbs, MatchNode.PlayerRgb[c.Player]) : -1;
+            string label = $"{tag} {ui?.ColourName(colour) ?? "?"} (player {c.Player}) {(c.Hidden ? "hidden" : "seen")} {KindNames[c.Kind]}";
+            MeshInstance3D view = Units.ViewOf(c.Slot)!;
+            MeshInstance3D? model = Units.ModelMeshOf(c.Slot);
+            float look = Units.ShownHiddenLook(c.Slot);
+            bool ok = c.Hidden ? look >= 1f && W.IsStealthed(c.Slot) : look <= 0f;
+            string what;
+            if (model == null)
+            {
+                var overlay = view.MaterialOverlay as StandardMaterial3D;
+                Color body = Units.PlayerMaterial(c.Player)?.AlbedoColor ?? Colors.Black;
+                if (c.Hidden)
+                {
+                    Color got = overlay?.AlbedoColor ?? Colors.Transparent, want = UnitViews.DarkOverlayColour(body, UnitViews.HiddenDarkLevels);
+                    float chroma = Chroma(got), bodyChroma = Chroma(body);
+                    ok &= overlay != null && overlay == Units.DarkMaterial(W, c.Slot, UnitViews.HiddenDarkLevels)
+                        && MathF.Abs(got.R - want.R) < 1e-3f && MathF.Abs(got.G - want.G) < 1e-3f && MathF.Abs(got.B - want.B) < 1e-3f
+                        && MathF.Abs(got.A - UnitViews.HiddenDarkness) < 1e-3f && got.R + got.G + got.B > 0.05f && chroma >= bodyChroma * 0.9f && chroma > 0f;
+                    what = string.Create(CultureInfo.InvariantCulture, $"overlay ({got.R8}, {got.G8}, {got.B8}) alpha {got.A:F2} on body ({body.R8}, {body.G8}, {body.B8}): chroma {chroma:F3} (body {bodyChroma:F3})");
+                }
+                else
+                {
+                    ok &= !Units.IsDarkMaterial(view.MaterialOverlay) && view.Transparency == 0f;
+                    what = $"overlay {(view.MaterialOverlay == null ? "none" : "a tint or the flash")}";
+                }
+            }
+            else
+            {
+                float dark = (float)model.GetInstanceShaderParameter(UnitViews.HiddenDarkName);
+                float team = (float)model.GetInstanceShaderParameter(UnitViews.HiddenTeamDarkName);
+                if (c.Hidden)
+                {
+                    ok &= MathF.Abs(dark - UnitViews.HiddenDarkness) < 1e-4f && MathF.Abs(team - UnitViews.HiddenDarkness * UnitViews.HiddenTeamDarkShare) < 1e-4f && team < dark;
+                    foreach (MeshInstance3D part in Units.PartMeshesOf(c.Slot))
+                    {
+                        float pd = (float)part.GetInstanceShaderParameter(UnitViews.HiddenDarkName), pt = (float)part.GetInstanceShaderParameter(UnitViews.HiddenTeamDarkName);
+                        ok &= MathF.Abs(pd - dark) < 1e-4f && MathF.Abs(pt - team) < 1e-4f;
+                    }
+                }
+                else ok &= dark == 0f && team == 0f;
+                what = string.Create(CultureInfo.InvariantCulture, $"the rest darkened {dark:F3}, the team colour {team:F3}, {Units.PartMeshesOf(c.Slot).Length} moving parts");
+            }
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"{label}: look {look:F2}, {what}"));
+            Check(ok, string.Create(CultureInfo.InvariantCulture, $"{label}: look {look:F2}, {what}"));
+        }
+    }
+
+    private static uint[] ColourRgbs()
+    {
+        var rgb = new uint[UiText.ColourCount];
+        for (int k = 0; k < rgb.Length; k++) rgb[k] = UiText.Shared?.ColourRgb(k) ?? 0u;
+        return rgb;
+    }
+
+    // How coloured a colour is, in linear light: (max - min) / max of its channels (0 for grey or black; scaling keeps it).
+    private static float Chroma(Color c)
+    {
+        Color l = c.SrgbToLinear();
+        float max = Math.Max(l.R, Math.Max(l.G, l.B)), min = Math.Min(l.R, Math.Min(l.G, l.B));
+        return max <= 0f ? 0f : (max - min) / max;
+    }
+
+    // A flat open spot on terrain level `level` (reach cells each way passable on that level, no ramp within 12 cells), with
+    // no live unit or building within `far` m, the nearest to the map's middle; null when the map has none.
+    private NVector2? LevelSpot(int level, float far, int reach)
+    {
+        var g = W.NavGrid;
+        Rts.Sim.Map.Heightmap hm = W.Heightmap;
+        int cx = g.Width / 2, cy = g.Height / 2;
+        for (int r = 0; r < Math.Max(g.Width, g.Height); r++)
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) != r) continue;
+                    if (x < reach || y < reach || x >= g.Width - reach || y >= g.Height - reach || hm.LevelAt(x, y) != level) continue;
+                    if (UnitViews.RampDistance(hm, x, y) <= 12) continue;
+                    bool ok = true;
+                    for (int dy = -reach; dy <= reach && ok; dy++)
+                        for (int dx = -reach; dx <= reach && ok; dx++)
+                            ok = g.IsPassable(x + dx, y + dy) && hm.LevelAt(x + dx, y + dy) == level;
+                    if (!ok) continue;
+                    NVector2 p = g.CellCenter(x, y);
+                    for (int i = 0; i < U.Capacity && ok; i++)
+                        if (U.Alive[i]) ok = NVector2.Distance(U.Position[i], p) > far;
+                    for (int i = 0; i < W.Buildings.Capacity && ok; i++)
+                        if (W.Buildings.Alive[i]) ok = NVector2.Distance(g.CellCenter(W.Buildings.Cell[i] % g.Width, W.Buildings.Cell[i] / g.Width), p) > far;
+                    if (ok) return p;
+                }
+        return null;
+    }
+
+    // The mean colour drawn on each unit (criterion 1, a measure, not a pass / fail figure): a shot with every unit, one with
+    // the hidden row taken out, one with both rows out (no unit casting a shadow in the three), so a hidden unit's pixels are
+    // those its removal changed, a seen unit's likewise, and the ground is the last shot's under the hidden figure.
+    private async Task MeanColours(string tag, List<ColourUnit> units)
+    {
+        var meshes = new List<(ColourUnit Unit, GeometryInstance3D[] Parts)>();
+        foreach (ColourUnit c in units)
+        {
+            var parts = new List<GeometryInstance3D>();
+            if (Units.ModelMeshOf(c.Slot) is MeshInstance3D m) parts.Add(m); else parts.Add(Units.ViewOf(c.Slot)!);
+            foreach (MeshInstance3D part in Units.PartMeshesOf(c.Slot)) parts.Add(part);
+            meshes.Add((c, parts.ToArray()));
+        }
+        foreach (var (_, parts) in meshes) foreach (GeometryInstance3D g in parts) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        Image all = await Shot();
+        foreach (var (u, _) in meshes) if (u.Hidden) Units.ViewOf(u.Slot)!.Visible = false;
+        Image noHidden = await Shot();
+        foreach (var (u, _) in meshes) if (!u.Hidden) Units.ViewOf(u.Slot)!.Visible = false;
+        Image none = await Shot();
+        foreach (var (u, parts) in meshes)
+        {
+            Units.ViewOf(u.Slot)!.Visible = true;
+            foreach (GeometryInstance3D g in parts) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        }
+        Camera3D eye = GetViewport().GetCamera3D();
+        UiText? ui = UiText.Shared;
+        uint[] rgbs = ColourRgbs();
+        for (int p = 0; p < 4; p++)
+        {
+            int colour = Array.IndexOf(rgbs, MatchNode.PlayerRgb[p]);
+            uint rgb = rgbs[Math.Max(0, colour)];
+            var line = new System.Text.StringBuilder();
+            line.Append(CultureInfo.InvariantCulture, $"{tag} mean colour drawn, {ui?.ColourName(colour)} ({rgb >> 16 & 0xFF}, {rgb >> 8 & 0xFF}, {rgb & 0xFF}):");
+            foreach (var (u, parts) in meshes)
+            {
+                if (u.Player != p) continue;
+                Rect2I box = ScreenBox(eye, parts);
+                (Color mean, int n) = u.Hidden ? MeanWhere(all, noHidden, box, all) : MeanWhere(noHidden, none, box, noHidden);
+                line.Append(CultureInfo.InvariantCulture, $" {(u.Hidden ? "hidden" : "seen")} {KindNames[u.Kind]} ({mean.R8}, {mean.G8}, {mean.B8}) over {n} px;");
+                if (u.Hidden && u.Kind == 1)
+                {
+                    (Color g, int gn) = MeanWhere(none, none, box, none, all: true);
+                    line.Append(CultureInfo.InvariantCulture, $" the ground there ({g.R8}, {g.G8}, {g.B8}) over {gn} px;");
+                }
+            }
+            GD.Print(line.ToString());
+        }
+    }
+
+    // The screen rectangle of the meshes' world boxes (the viewport's pixels), grown by 2 px.
+    private Rect2I ScreenBox(Camera3D eye, GeometryInstance3D[] parts)
+    {
+        Vector2 lo = new(float.MaxValue, float.MaxValue), hi = new(float.MinValue, float.MinValue);
+        foreach (GeometryInstance3D g in parts)
+        {
+            Aabb box = g.GlobalTransform * g.GetAabb();
+            for (int k = 0; k < 8; k++)
+            {
+                Vector2 s = eye.UnprojectPosition(box.GetEndpoint(k));
+                lo = lo.Min(s);
+                hi = hi.Max(s);
+            }
+        }
+        var r = new Rect2I((int)lo.X - 2, (int)lo.Y - 2, (int)(hi.X - lo.X) + 5, (int)(hi.Y - lo.Y) + 5);
+        Vector2I size = (Vector2I)GetViewport().GetTexture().GetSize();
+        return r.Intersection(new Rect2I(0, 0, size.X, size.Y));
+    }
+
+    // The mean of `from`'s pixels inside `box` where `a` and `b` differ by more than 24 / 255 summed over the channels (all:
+    // every pixel), and how many.
+    private static (Color Mean, int Count) MeanWhere(Image a, Image b, Rect2I box, Image from, bool all = false)
+    {
+        double r = 0, g = 0, bl = 0;
+        int n = 0;
+        for (int y = box.Position.Y; y < box.End.Y; y++)
+            for (int x = box.Position.X; x < box.End.X; x++)
+            {
+                Color ca = a.GetPixel(x, y), cb = b.GetPixel(x, y);
+                if (!all && MathF.Abs(ca.R - cb.R) + MathF.Abs(ca.G - cb.G) + MathF.Abs(ca.B - cb.B) <= 24f / 255f) continue;
+                Color c = from.GetPixel(x, y);
+                r += c.R; g += c.G; bl += c.B;
+                n++;
+            }
+        return n == 0 ? (Colors.Black, 0) : (new Color((float)(r / n), (float)(g / n), (float)(bl / n)), n);
+    }
+
+    // Own hidden units (a Heavy, a capsule, a Heavy) beside a found enemy's (the same three, detected by the own ones'
+    // proximity, fog on), one seen of each below, in a fogged two-player match in colours `own` and `enemy` (1-based).
+    private async Task FoundEnemyPicture(string ground, int level, int own, int enemy)
+    {
+        string[] extra = { "--players", "2", "--colour", "1", own.ToString(CultureInfo.InvariantCulture), "--colour", "2", enemy.ToString(CultureInfo.InvariantCulture) };
+        StartMatch(fog: true, combat: false, extra: extra, drive: true); // no fight: only the look
+        _sel = MatchNode.GetNode<SelectionController>("SelectionController");
+        _abilities = MatchNode.GetNode<AbilityViews>("World3D/AbilityViews");
+        Runner.Ticked += OnTick;
+        try
+        {
+            NVector2? at = LevelSpot(level, 30f, 10);
+            if (at == null) { GD.Print($"(C found) no open spot on level {level}; not run"); return; }
+            NVector2 pair = at.Value;
+            float gapX = Math.Min(2.6f, Data.Rules.StealthProximity * 0.85f);
+            int[] kinds = { _heavy, _lancer, _heavy };
+            var duo = new List<(int, int, NVector2)>();
+            for (int k = 0; k < 3; k++)
+            {
+                duo.Add((0, kinds[k], pair + new NVector2(-gapX / 2f, -4f + k * 2.2f)));
+                duo.Add((1, kinds[k], pair + new NVector2(gapX / 2f, -4f + k * 2.2f)));
+            }
+            duo.Add((0, _heavy, pair + new NVector2(-gapX / 2f - 2f, 4f)));
+            duo.Add((1, _heavy, pair + new NVector2(gapX / 2f + 2f, 4f)));
+            int[] d = SpawnAll(duo.ToArray());
+            if (!Check(Array.IndexOf(d, -1) < 0, $"(C found) spawned {string.Join(",", d)}")) return;
+            // A metre toward the camera first, so every figure faces it, then hold.
+            for (int k = 0; k < d.Length; k++) Sim.Enqueue(Command.Move(duo[k].Item1, Handle(d[k]), duo[k].Item3 + new NVector2(0f, 1f)));
+            for (int f = 0; f < 60; f++) Frame(1.0 / 60.0);
+            for (int k = 0; k < d.Length; k++) Sim.Enqueue(Command.HoldPosition(duo[k].Item1, Handle(d[k])));
+            _keepAlive.AddRange(d);
+            for (int f = 0; f < 60 * 3; f++) Frame(1.0 / 60.0);
+            for (int k = d.Length - 2; k < d.Length; k++) Sim.Enqueue(Command.Move(duo[k].Item1, Handle(d[k]), U.Position[d[k]] + new NVector2(0f, 6f)));
+            for (int f = 0; f < 20; f++) Frame(1.0 / 60.0);
+            int found = 0, ownHidden = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                if (duo[k].Item1 == 1 && W.IsStealthed(d[k]) && W.IsDetectedBy(0, d[k]) && Units.IsShown(d[k]) && Units.ShownHiddenLook(d[k]) >= 1f) found++;
+                if (duo[k].Item1 == 0 && W.IsStealthed(d[k]) && Units.ShownHiddenLook(d[k]) >= 1f) ownHidden++;
+            }
+            UiText? ui = UiText.Shared;
+            Camera.SetZoom(CameraLimits.DefaultZoom);
+            Camera.SetFocus(pair.X, pair.Y + 1f);
+            await Save($"stealth-own-vs-found-enemy-{ground}-{own}-{enemy}",
+                $"on {ground}: own {ui?.ColourName(own - 1)} (left column: Heavy, capsule, Heavy), {ownHidden} of 3 hidden; the found enemy's {ui?.ColourName(enemy - 1)} (right), {found} of 3 hidden and detected; one seen of each below");
+        }
+        finally
+        {
             await EndTeamMatch();
         }
     }

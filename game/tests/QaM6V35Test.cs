@@ -36,7 +36,7 @@ namespace Rts.Game.Tests;
 /// row's bound to that brief's criterion 1, a plain check now: the stone hidden on no frame, the arm (forward on the release
 /// tick) back at rest within 10 ticks and at rest after, no more than 15 degrees between two of three frames a tick.</item>
 /// <item>(B) a swing given up (Stop mid-windup), saved a windup's time later and loaded into a fresh view: drawn as live
-/// (BUG-1983, the developer's known limit).</item>
+/// (BUG-1983; a plain check since M6-VH12, which reads the sim's saved <c>LastSwing</c>).</item>
 /// <item>(W) wrecks: a reused unit slot (the wreck stays where it was, the new machine at rest); an enemy machine dying in
 /// explored fog held back exactly as a soldier's disc beside it; 70 machine deaths past the pool through the real death
 /// hook allocate nothing; the wrecks of a match saved and loaded (what the load shows is printed).</item>
@@ -403,7 +403,8 @@ public partial class QaM6V35Test : MachineSceneBase
         }
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"(B) Stop mid-windup at tick {given}, saved {_attack.WindupTicks + 4} ticks later: live arm {live:F2} deg, the loaded view {after:F2} deg"));
         Check(given >= 0 && loaded != null, $"(B) given {given}, loaded {loaded != null}");
-        Known(MathF.Abs(after - live) <= 2f, "BUG-1983", $"(B) after a load the given-up swing is drawn at {after:F2} deg against the live {live:F2}");
+        // M6-VH12 (BUG-1983 fixed: the view reads the sim's saved LastSwing): was a KNOWN row.
+        Check(MathF.Abs(after - live) <= 2f, $"(B) BUG-1983: after a load the given-up swing is drawn at {after:F2} deg against the live {live:F2}");
         Free(c);
         Free(d);
     }

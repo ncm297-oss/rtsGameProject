@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S4 |
-| Status | open |
+| Status | fixed (M6-VH12, QA-verified 2026-12-01-0345) |
 | Found | 2026-11-29-0917, task M6-V35 (developer; latent, a known limit) |
 | System | unit views (the machines' swing, `UnitViews.SwingShare` / `NoteGivenUpSwings`) |
-| Fixed by | |
+| Fixed by | M6-VH12 (2026-12-01-0345, view track): `UnitViews.NoteOf` reads the sim's saved `UnitStore.LastSwing` |
 
 ## Repro
 1. A Catapult attacks a unit; in its 0.4 s windup the target dies (or it is told to Stop).
@@ -38,3 +38,18 @@ the cooldown, with no stone thrown.
 - The Ram's log (M6-V36 `hang`) shares the arm's timing and its given-up note, so a Ram swing given up before its hit and
   loaded inside its cooldown swings the log once. Not a separate row.
 - The exact fix stays one remembered bit in the sim, now "the swing released a shot" (it covers both).
+
+## Fix (M6-VH12)
+`UnitViews.NoteOf` reads `UnitStore.LastSwing` (GivenUp: at rest; ReleasedNothing on a ranged machine: eased back with the
+stone kept; Released: thrown). The view's own notes are removed. Rows: `game/tests/QaM6V35Test.cs` (B),
+`game/tests/NoShotArmTest.cs` (L).
+
+QA (2026-12-01-0345): `game/tests/QaM6VH12SwingTest.cs` (new, red on the base): the Catapult and the Ram, each ending
+(Released, GivenUp by a Stop mid-windup, ReleasedNothing: the target freed or a Stop landing on the release tick), saved
+after every tick from the windup's start to the cooldown's end and loaded into a fresh view: 479 loads, 0 drawn otherwise
+than live (share, angle, stone, log pose, `LastSwing`, hash); given up: at rest with the stone kept for the whole cooldown;
+released nothing on the Catapult: the stone never hidden; and a freed slot reused by a new Catapult reads no swing. On the
+base the Catapult's given-up and released-nothing rows and the Ram's given-up row draw a throw after the load (92, 91 and
+54 loads; e.g. live 0.00 deg, loaded -56.36 deg). `QaM6V35Test -- --strict` (B) -0.00 against -0.00 and `NoShotArmTest --
+--strict` (L) -33.82 / -0.00 with the stone in, as live: PASS. A Ram blow that released nothing still swings fully, as
+docs/04 says.

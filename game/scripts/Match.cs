@@ -495,17 +495,27 @@ public partial class Match : Node3D
     /// never Victory. Read from the sim's state only, so a live, a loaded and a replayed match give the same answer.
     /// M6-VH10 (BUG-1790, docs/01 2026-11-26 0207 ACCEPT (2)): a drawn match with exactly two sides is Draw for both, whoever
     /// is out now: the sim draws only while two sides stand, so with two sides a side that is out fell after the draw (a
-    /// draw is final). With three or more sides a side that is out may have fallen before the draw, which the sim's state
-    /// does not tell (Request 60), so it keeps Defeat.
+    /// draw is final).
+    /// M6-VH12 (BUG-1790, any number of sides): the sim records which seats stood at the draw (<c>World.StoodAtDraw</c>, saved,
+    /// M6-S18), so a drawn match is Draw for a side any of whose seats stood at it, whoever is out now, and Defeat only for a
+    /// side that is out and had fallen before the draw. The two-sided rule above is the same answer read from that record.
     /// </summary>
     public static MatchOutcome ResultFor(World w, int local)
     {
         bool sideOut = w.IsDefeated(local) && !AllyStands(w, local);
-        if (w.MatchDrawn) return sideOut && SidesThatBuilt(w) != 2 ? MatchOutcome.Defeat : MatchOutcome.Draw;
+        if (w.MatchDrawn) return sideOut && !SideStoodAtDraw(w, local) ? MatchOutcome.Defeat : MatchOutcome.Draw;
         bool over = w.MatchOver;
         if (over && Standing(w) == 0) return MatchOutcome.Draw;
         if (sideOut) return MatchOutcome.Defeat;
         return over ? MatchOutcome.Victory : MatchOutcome.None;
+    }
+
+    // M6-VH12 (BUG-1790): `local` or an ally of it stood at the draw (the sim's record, true for good once drawn).
+    private static bool SideStoodAtDraw(World w, int local)
+    {
+        for (int p = 0; p < w.Config.PlayerCount; p++)
+            if ((p == local || w.AreAllied(local, p)) && w.StoodAtDraw(p)) return true;
+        return false;
     }
 
     // An ally of `local` (another player on its team) that ever built and still stands: the side is not out yet.

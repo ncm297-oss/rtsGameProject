@@ -5165,7 +5165,13 @@ tests, the import tooling, the Cairn's two model files and docs; no sim, `ViewAp
   (2)). The rule still reads only the sim's state (no view latch a load could lose), so live, a loaded save and playback
   agree. With three or more sides nothing changed: a side out in a drawn match may have fallen before the draw (Defeat,
   M6-V29) or after it, which the state does not tell; that half waits for the sim to record who stood at the draw
-  (Request 60). Teams 2v2 count as two sides.
+  (Request 60). Teams 2v2 count as two sides. *M6-VH12 (the three-sided half):* `ResultFor` now reads the sim's
+  `World.StoodAtDraw(p)` (M6-S18, saved): a drawn match is Draw for a side any of whose seats stood at the draw, whoever is
+  out now, and Defeat only for a side that is out and did not stand at it (it fell before the draw). The two-sided rule
+  above is that rule's two-sided case and is no longer a separate branch (`SidesThatBuilt` stays for the tests). A seat
+  that first builds after the draw and is not out reads Draw, as before. Rows: `QaM6V29Test`'s three-seat lines (were
+  `KNOWN BUG-1790`) and `DrawViewTest`'s three-seat match (player 0 out before the draw, player 1 out after it: Defeat,
+  Draw, Draw live, after a save past both and at the end of the recording beside it; player 1 read Defeat on the base).
 - **BUG-1792 (`DrawNotice`).** The label wraps (`AutowrapMode.WordSmart`, which also splits a word wider than the line)
   inside its 800 px, grows down from 86 px and both ways if ever wider, so a longer text (a translation, the rename pass)
   stays centred and on screen. The shipped line (594 px) is drawn exactly where it was: 800 x 30 px at (176, 86) at
@@ -17697,6 +17703,436 @@ alone: PASS, printing only `QaM6V29Test`'s two known BUG-1790 three-side lines (
 5. **The second and third starts of criterion 1 are red on the base only on the bit**, not by behaviour: popped in reach,
    the base already made one trip (BUG-1490 case 2). Recommendation: accept (the first start, the edges and the twins are
    red by behaviour).
+
+### Implementation (M8-7)
+
+The premises of the two "a winner finishes" cures M6-S17 ranked, checked before either is built, and the design of the
+Shadow computer player (Request 56 G9-G13; the brief in `studio/handoff.md`, session 2026-12-01-0345). Base 4a014464.
+**Docs and a by-name probe only: nothing under `sim/Rts.Sim/`, `game/`, `tools/` or `docs/factions/` changed**, no data
+byte, no pin, no golden, no default-loop row; the save format stays 12.
+
+**The probe (`Stress/HuntFindProbeTests`, Category `Soak`: by name only, Release).** The three matches of
+`Stress/WinnerFinishTraceTests`, built the same way (M1 `CriterionMatch.Build("vathar_crossing", 1, 4, { 1, 2, 1, 2 })`;
+M2 / M3 Pale Hills seed 1, Hard in seat 0 / seat 1), each played to its end with a read-only think hook
+(`AiPlayer.ThoughtForTests`). Each ends at the trace's tick and hash (82,398 `23FCC5DBE1AB0A89`, 105,094
+`64256DA2A8241836`, 90,357 `4FF2B59C634CF8F7`), so the hook changes nothing; the class asserts only that each seat's hook
+ran. For every think of a seat that ends hunting it reads `Board.HuntFindTick` / `HuntFindPoint` (or the defense's cut
+mark, `MilitaryManager.WasCut`) and measures, **from the world's truth** (the probe asks whether the point is right, not
+what the seat knows), the distance from the find point to the footprint of every enemy building standing, and whether a
+unit of the seat on the point would see it: within its data `sight` (the seat's live army types' least and greatest: 14 m
+and 18 m for the Malazan winners) and not on a higher level unless within the lip (`VisionSystem.UnitSeesBuilding`'s
+distance and level rule; neither map has a zone). Beside it, **the cure on paper**: from the find, the first think with
+no fresh sighting more than `ai.huntMemory` (120 s, 2,400 ticks) after the stamp "fires" (the army would be sent to the
+point) and moves the stamp there. Two alternative points are measured the same way: the last building target of **any**
+wave of the seat seen gone (the probe compares the last think's target handle with the world), and the live enemies'
+start locations. Thinks are grouped into segments (consecutive hunting thinks with the same find fields); those of 50
+thinks or more are printed.
+
+**A. Cure 2's premise: does not hold for the gaps M6-S17 measured.**
+
+M2, the winning seat (as printed):
+
+```
+A: SEAT 0 (wins): hunting thinks 5704: with a find 5159, cut mark 0, no find (-1) 545; with a fresh sighting 1188
+  hunt finds (a hunt turned into a wave on a building): 5: [34790 whirlwind_holy_camp@(328,404), 54090 whirlwind_smithy@(343,405), 64570 whirlwind_holy_camp@(328,404), 72790 whirlwind_supply_cache@(116,382), 92380 whirlwind_tent@(314,390)]
+  hunting segments (consecutive thinks, the same find fields): 7; those of 50 thinks or more:
+    first-last (thinks): find tick, find point | age at the first / last think | standing enemy buildings first / last | nearest standing to the find point (m) at the first / last | thinks a building stands within sight (least / greatest) | the paper cure's fires | first fire with one within sight | next real find after the segment
+    34240-34780 (55): none | - / - | 0 / 0 | - / - | 0 / 0 | none | never | 34790 whirlwind_holy_camp@(328,404), -
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 34240 (320,396) nearest standing 202.4 m; last 34240 (320,396) nearest standing 202.4 m; thinks one stands within the least sight of it 0; paper fires none; first fire with one within sight never
+      the live enemies' start locations: nearest standing building to one, at the first / last think 267.0 / 267.0 m
+    34810-54080 (1928): 34810 (328,404) | 0 / 19270 | 1 / 19 | 211.0 / 0.0 | 1736 / 1736 | 7: 37220, 39630, 42040, 44450, 46860, 49270, ... | 37220 | 54090 whirlwind_smithy@(343,405), 15.0 m from the find point
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: 35930; within 30 / 60 m: 35930 / 35930
+      alternative, the last wave target seen gone: first 34810 (328,404) nearest standing 211.0 m; last 34810 (328,404) nearest standing 0.0 m; thinks one stands within the least sight of it 1736; paper fires 7, the first 37220; first fire with one within sight 37220
+      the live enemies' start locations: nearest standing building to one, at the first / last think 267.0 / 42.5 m
+      standing at the last think, nearest first: whirlwind_holy_camp@(328,404) 0.0m SEEN whirlwind_tent@(330,412) 6.0m SEEN whirlwind_tent@(326,396) 6.0m SEEN whirlwind_tent@(336,404) 6.0m SEEN whirlwind_tent@(320,406) 6.0m SEEN whirlwind_tent@(324,412) 6.3m SEEN whirlwind_raider_camp@(337,397) 7.2m SEEN whirlwind_tent@(336,410) 7.2m SEEN whirlwind_tent@(320,396) 8.5m SEEN whirlwind_tent@(318,414) 11.3m SEEN whirlwind_smithy@(343,405) 12.0m SEEN whirlwind_raider_camp@(329,389) 12.0m SEEN whirlwind_horse_lines@(325,419) 12.0m SEEN whirlwind_archer_camp@(333,419) 12.2m SEEN whirlwind_shrine@(321,389) 12.6m SEEN whirlwind_ram_yard@(337,389) 13.4m SEEN
+    64590-72780 (820): 64590 (328,404) | 0 / 8190 | 1 / 12 | 211.0 / 0.0 | 694 / 694 | 67000, 69410, 72150 | 67000 | 72790 whirlwind_supply_cache@(116,382), 213.1 m from the find point
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: 65850; within 30 / 60 m: 65850 / 65850
+      alternative, the last wave target seen gone: first 64590 (328,404) nearest standing 211.0 m; last 64590 (328,404) nearest standing 0.0 m; thinks one stands within the least sight of it 694; paper fires 3, the first 67000; first fire with one within sight 67000
+      the live enemies' start locations: nearest standing building to one, at the first / last think 267.0 / 45.9 m
+      standing at the last think, nearest first: whirlwind_holy_camp@(328,404) 0.0m SEEN whirlwind_tent@(336,404) 6.0m SEEN whirlwind_tent@(330,412) 6.0m SEEN whirlwind_tent@(326,396) 6.0m SEEN whirlwind_tent@(320,406) 6.0m SEEN whirlwind_tent@(324,412) 6.3m SEEN whirlwind_raider_camp@(337,397) 7.2m SEEN whirlwind_tent@(336,410) 7.2m SEEN whirlwind_tent@(320,396) 8.5m SEEN whirlwind_tent@(318,414) 11.3m SEEN whirlwind_tent(site)@(340,416) 14.1m seen-by-the-farthest whirlwind_supply_cache@(116,382) 211.0m
+    73340-86130 (1280): 73340 (116,382) | 0 / 12790 | 11 / 14 | 202.2 / 196.1 | 0 / 0 | 75750, 78160, 80570, 82980 | never | 92380 whirlwind_tent@(314,390), 198.2 m from the find point
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 73340 (116,382) nearest standing 202.2 m; last 73340 (116,382) nearest standing 196.1 m; thinks one stands within the least sight of it 0; paper fires 4, the first 75750; first fire with one within sight never
+      the live enemies' start locations: nearest standing building to one, at the first / last think 45.9 / 42.5 m
+      standing at the last think, nearest first: whirlwind_tent@(314,390) 196.1m whirlwind_tent@(318,414) 202.2m whirlwind_tent@(320,396) 202.4m whirlwind_tent@(320,406) 203.2m whirlwind_tent@(324,412) 207.9m whirlwind_tent@(326,396) 208.3m whirlwind_holy_camp@(328,404) 208.8m whirlwind_tent@(330,412) 213.8m whirlwind_supply_cache@(326,436) 214.4m whirlwind_raider_camp@(337,397) 218.3m whirlwind_tent@(336,404) 218.9m whirlwind_tent@(336,410) 219.5m whirlwind_tent@(340,416) 224.3m whirlwind_archer_camp(site)@(343,405) 224.9m
+    87650-92370 (473): none | - / - | 0 / 0 | - / - | 0 / 0 | none | never | 92380 whirlwind_tent@(314,390), -
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 73340 (116,382) nearest standing 196.1 m; last 73340 (116,382) nearest standing 196.1 m; thinks one stands within the least sight of it 0; paper fires 2, the first 87760; first fire with one within sight never
+      the live enemies' start locations: nearest standing building to one, at the first / last think 42.5 / 42.5 m
+    93790-105090 (1131): 93790 (326,436) | 0 / 11300 | 0 / 0 | - / - | 0 / 0 | 96200, 98610, 101020, 103430 | never | none
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 93790 (326,436) nearest standing - m; last 93790 (326,436) nearest standing - m; thinks one stands within the least sight of it 0; paper fires 4, the first 96200; first fire with one within sight never
+      the live enemies' start locations: nearest standing building to one, at the first / last think - / - m
+```
+
+M3, the winning seat (as printed):
+
+```
+A: SEAT 0 (wins): hunting thinks 1885: with a find 1120, cut mark 0, no find (-1) 765; with a fresh sighting 39
+  hunt finds (a hunt turned into a wave on a building): 3: [63580 whirlwind_supply_cache@(116,382), 86220 whirlwind_raider_camp@(337,397), 90320 whirlwind_supply_cache@(332,436)]
+  hunting segments (consecutive thinks, the same find fields): 3; those of 50 thinks or more:
+    first-last (thinks): find tick, find point | age at the first / last think | standing enemy buildings first / last | nearest standing to the find point (m) at the first / last | thinks a building stands within sight (least / greatest) | the paper cure's fires | first fire with one within sight | next real find after the segment
+    48280-63560 (765): none | - / - | 0 / 0 | - / - | 0 / 0 | none | never | 63580 whirlwind_supply_cache@(116,382), -
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 48280 (320,396) nearest standing 202.4 m; last 48280 (320,396) nearest standing 0.0 m; thinks one stands within the least sight of it 566; paper fires 6, the first 50700; first fire with one within sight 53120
+      the live enemies' start locations: nearest standing building to one, at the first / last think 267.0 / 45.9 m
+    63940-86200 (1114): 63940 (116,382) | 0 / 22260 | 8 / 16 | 202.4 / 196.1 | 0 / 0 | 9: 66360, 68780, 71200, 73620, 76040, 78460, ... | never | 86220 whirlwind_raider_camp@(337,397), 221.5 m from the find point
+      sight least 14 m, greatest 18 m; first think with a building within the least sight: never; within 30 / 60 m: never / never
+      alternative, the last wave target seen gone: first 63940 (116,382) nearest standing 202.4 m; last 63940 (116,382) nearest standing 196.1 m; thinks one stands within the least sight of it 0; paper fires 9, the first 66360; first fire with one within sight never
+      the live enemies' start locations: nearest standing building to one, at the first / last think 45.9 / 42.5 m
+      standing at the last think, nearest first: whirlwind_tent@(314,390) 196.1m whirlwind_tent@(320,390) 202.1m whirlwind_tent@(318,414) 202.2m whirlwind_tent@(320,396) 202.4m whirlwind_tent@(320,406) 203.2m whirlwind_tent@(324,412) 207.9m whirlwind_tent@(326,390) 208.1m whirlwind_tent@(326,396) 208.3m whirlwind_holy_camp@(328,404) 208.8m whirlwind_tent@(330,412) 213.8m whirlwind_supply_cache@(326,436) 214.4m whirlwind_raider_camp@(337,397) 218.3m whirlwind_tent@(336,404) 218.9m whirlwind_tent@(336,410) 219.5m whirlwind_tent@(340,416) 224.3m whirlwind_archer_camp(site)@(343,405) 224.9m
+```
+
+The reading:
+- **The long gaps' find point is the Supply Cache at (116, 382), not the rebuilt camp.** The beaten Whirlwind seat holds
+  two clusters 200 m apart: the lone Supply Cache at (116, 382) it kept (the trace's census: M3 from 50,000, M2 by
+  64,000), and the camp it rebuilds on its last Holy Camp's cell (328, 404) (within sight of it by 53,120 in M3 and from
+  65,850 in M2). The sweeping hunt came on the cache first
+  (M3 63,580; M2 72,790), razed it, and the find moved there. Through the long gaps (M3 63,940-86,200; M2 73,340-86,130
+  and 87,650-92,370) every standing building is **196-225 m** from the find point, beyond any sight; the paper cure fires
+  9 times in M3 and 4 + 2 in M2, **never** with a building within sight. M6-S17's "likely but not verified that the point
+  was 15 m or less from (328, 404)" is wrong for both measured gaps: the hunt's last find before each gap is the cache
+  itself (M3 63,580, the seat's first hunt find of the match; M2 72,790), the find that opens the gap.
+- **M2 diverges earlier, where the premise holds.** From 64,590 to 72,780 M2's find point **is** (328, 404) (the hunt's
+  find of 64,570, the Holy Camp): the rebuild stands within 14 m of it from 65,850 (694 thinks), and the paper cure's first
+  fire, 67,000, sees 10 or more buildings. Today the hunt swept elsewhere, found the cache instead (72,790) and the camp
+  only at 92,380. So cure 2 as written would change M2 from 67,000, before its measured gap; what follows is not on paper.
+  The same held before T0 (34,810-54,080: the find at (328, 404), the paper's first fire 37,220 with buildings in sight).
+- **M3 is not reached by the find point at all**, but by the alternative: the last building target of any wave seen gone
+  is a Whirlwind Tent at (320, 396), razed by the wave of 43,740 before it turned into the 48,280 hunt (M3 had no find
+  then: `HuntFindTick` -1 from 48,280 to 63,560). A building stands within 14 m of it on 566 of the segment's 765 thinks,
+  and the paper clock on that point fires with one in sight at **53,120**, ten thousand ticks before the hunt found the
+  cache. In M2 the alternative is the same point as the find (the camp) in 64,590-72,780.
+- **The start locations do not help:** the nearest standing building is 42.5-45.9 m from the beaten seat's start (beyond
+  14-18 m), as M6-S17 found (it said about 60 m: centre to centre).
+- No cut mark appears in either winner's hunts (0 thinks), so the defense's `MarkCut` overwriting the point played no part.
+
+**What reads the two fields (the field question).** `MilitaryManager.cs` on the base:
+- *Writers:* `Wave` lines 813-819 (a hunt's find seen gone: `HuntFindTick = Now`, `HuntFindPoint` = the building's
+  centre); `MarkCut` lines 349-353 (the defense ends a hunt: the tick and `CutPoint` (-1, -1), from `DefenseManager.cs`
+  line 125); `BeginHunt` line 321 (too old: -1).
+- *Readers:* `BeginHunt` lines 316-329: `since = cut ? DefendTick + DefendFor : HuntFindTick`;
+  `resume = HuntFindTick >= 0 && Now - since <= HuntMemoryTicks`; not resumed, the marks and the pass are cleared and the
+  find forgotten; resumed and not cut, the sweep starts from `HuntFindPoint`. `WasCut` line 340 (`HuntFindTick >= 0 &&
+  HuntFindPoint == CutPoint`). `Resumes` line 361, read by `NextSweep` line 466 (while `HuntFindTick >= 0` the free starts
+  are not swept first). The save: `Blackboard.Save.cs` lines 256-257 / 278-279 (an int32 in -1..max and a Vector2),
+  `AiPlayer.Save.cs` line 74 (`HuntFindTick <= Now`).
+- *Moving the stamp to now (the brief's form) can share the field, at one cost:* inside the hunt nothing changes (`Resumes`
+  is already true for the whole hunt, and a stamp at `Now` passes the save check), but the **next** hunt's `BeginHunt`
+  reads it: a hunt beginning within `ai.huntMemory` of the last revisit resumes (marks and pass kept, swept from the find,
+  the free starts not first) where today, more than `ai.huntMemory` after the find, it forgets and starts afresh (M6-S14's
+  and M5-H6's rules). The cure must also skip a cut mark (the point is off the map), and a cut leaves nothing to revisit.
+- *The stamp need not move:* the revisit times can be derived from the find's tick, firing on the thinks where
+  `(Now - HuntFindTick) / H` differs from `(Now - ThinkTicks - HuntFindTick) / H` (H = `ai.huntMemory` in ticks), so
+  `BeginHunt` reads the field exactly as today.
+- *Holding the revisit as the hunt's target is the real constraint.* `HuntSweep == -1` means "following a sighting", and
+  `Hunt` line 630 restarts the sweep the same think when the sighting is not fresh, so a point target written with
+  `HuntSweep = -1` is lost at once. Either a new value (-2, "revisiting") is needed, which the reader refuses today
+  (`ReadInt32In(-1, ...)`, `Blackboard.Save.cs` line 266) and so is a format step by this project's rule; or the revisit
+  is expressed in fields already saved: **un-visit the sweep points within half a scout cell of the point and restart
+  the sweep from it** (`HuntVisited`, `HuntOrigin`, `HuntSweep`; the nearest-first sweep then walks the up to four points
+  round the point, each at most 25.6 m from it on Pale Hills, and `SeenPoints` marks what the members see on the way).
+
+**Recommendation (cure 2): a new saved pair, format 12 -> 13**, "the last enemy building target a wave of the seat saw
+gone" (`LastGoneTick`, `LastGonePoint`), written in `Wave` where the target is found gone (any wave, not only a hunt's
+find), the revisit timed from it as derived above and held as the sweep restart above. It covers both matches at their
+first divergence on paper (M3 53,120, M2 67,000: the same point as the find there) and leaves `BeginHunt`, `WasCut`,
+`MarkCut` and `Resumes` byte for byte. **The alternative** (no format step): the find fields shared, the timing derived
+and the sweep restart as the hold; it reaches M2's divergence only, not M3. Neither single point reaches a beaten side
+with two clusters once the far one is razed last (both measured gaps), so the bar (all three matches sooner) has to be
+measured in the cure's own task, not assumed.
+
+**B. Cure 1's trigger in M1.** The condition, read at each think's end: a wave out (`Board.WaveActive`; counted without
+and with hunts), no enemy army unit seen for more than `ai.huntMemory` (`Board.EnemyArmyTick`; never seen counts as not
+seen), and at least one army unit of the seat that is not a member and not casting (the trace's "free" at a think).
+M1 (as printed):
+
+```
+B: SEAT 0 (wins): thinks 4120; with a wave out 1893, a hunt out 488
+  a wave out (not a hunt): holds on 586 thinks in 3 runs, first 52300, last 82380; units it would take in: at the first 1 (1 pop; army 17, members 16), mean 10.4 (10.4 pop), most 11; mean army 18.5, members 8.1
+    run 52300-52340 (3 thinks): at its first think 1 free non-members (1 pop) beside 16 members of an army of 17; mean 1.0, most 1
+    run 63880-64180 (16 thinks): at its first think 8 free non-members (8 pop) beside 9 members of an army of 17; mean 8.0, most 8
+    run 71060-82380 (567 thinks): at its first think 10 free non-members (10 pop) beside 8 members of an army of 18; mean 10.6, most 11
+    from M6-S17's T0 57820: 583 thinks, the first 63880
+  a wave or a hunt out: holds on 586 thinks in 3 runs, first 52300, last 82380; units it would take in: at the first 1 (1 pop; army 17, members 16), mean 10.4 (10.4 pop), most 11; mean army 18.5, members 8.1
+    run 52300-52340 (3 thinks): at its first think 1 free non-members (1 pop) beside 16 members of an army of 17; mean 1.0, most 1
+    run 63880-64180 (16 thinks): at its first think 8 free non-members (8 pop) beside 9 members of an army of 17; mean 8.0, most 8
+    run 71060-82380 (567 thinks): at its first think 10 free non-members (10 pop) beside 8 members of an army of 18; mean 10.6, most 11
+    from M6-S17's T0 57820: 583 thinks, the first 63880
+B: SEAT 1 (loses): thinks 1582; with a wave out 317, a hunt out 51
+  a wave out (not a hunt): holds on 29 thinks in 1 runs, first 8080, last 8640; units it would take in: at the first 1 (1 pop; army 15, members 14), mean 2.6 (2.6 pop), most 4; mean army 16.6, members 14.0
+    run 8080-8640 (29 thinks, 29 with no enemy army unit ever seen): at its first think 1 free non-members (1 pop) beside 14 members of an army of 15; mean 2.6, most 4
+    from M6-S17's T0 57820: 0 thinks
+  a wave or a hunt out: holds on 29 thinks in 1 runs, first 8080, last 8640; units it would take in: at the first 1 (1 pop; army 15, members 14), mean 2.6 (2.6 pop), most 4; mean army 16.6, members 14.0
+    run 8080-8640 (29 thinks, 29 with no enemy army unit ever seen): at its first think 1 free non-members (1 pop) beside 14 members of an army of 15; mean 2.6, most 4
+    from M6-S17's T0 57820: 0 thinks
+B: SEAT 2 (wins): thinks 4120; with a wave out 951, a hunt out 375
+  a wave out (not a hunt): holds on 79 thinks in 1 runs, first 7040, last 8600; units it would take in: at the first 1 (1 pop; army 18, members 17), mean 2.9 (2.9 pop), most 5; mean army 19.9, members 17.0
+    run 7040-8600 (79 thinks): at its first think 1 free non-members (1 pop) beside 17 members of an army of 18; mean 2.9, most 5
+    from M6-S17's T0 57820: 0 thinks
+  a wave or a hunt out: holds on 79 thinks in 1 runs, first 7040, last 8600; units it would take in: at the first 1 (1 pop; army 18, members 17), mean 2.9 (2.9 pop), most 5; mean army 19.9, members 17.0
+    run 7040-8600 (79 thinks): at its first think 1 free non-members (1 pop) beside 17 members of an army of 18; mean 2.9, most 5
+    from M6-S17's T0 57820: 0 thinks
+B: SEAT 3 (loses): thinks 4120; with a wave out 701, a hunt out 806
+  a wave out (not a hunt): holds on 23 thinks in 1 runs, first 8200, last 8640; units it would take in: at the first 1 (1 pop; army 15, members 14), mean 1.0 (1.0 pop), most 1; mean army 15.0, members 14.0
+    run 8200-8640 (23 thinks, 23 with no enemy army unit ever seen): at its first think 1 free non-members (1 pop) beside 14 members of an army of 15; mean 1.0, most 1
+    from M6-S17's T0 57820: 0 thinks
+  a wave or a hunt out: holds on 23 thinks in 1 runs, first 8200, last 8640; units it would take in: at the first 1 (1 pop; army 15, members 14), mean 1.0 (1.0 pop), most 1; mean army 15.0, members 14.0
+    run 8200-8640 (23 thinks, 23 with no enemy army unit ever seen): at its first think 1 free non-members (1 pop) beside 14 members of an army of 15; mean 1.0, most 1
+    from M6-S17's T0 57820: 0 thinks
+```
+
+| M1 seat | Thinks it holds (waves; with hunts the same) | From | Runs: first-last (thinks), units at the run's first think (pop) beside members, mean / most | From T0 (57,820) |
+| --- | --- | --- | --- | --- |
+| 0 (wins, Malazan) | 586 | 52,300 | 52,300-52,340 (3): 1 (1) beside 16, 1.0 / 1; **63,880-64,180 (16): 8 (8) beside 9, 8.0 / 8; 71,060-82,380 (567): 10 (10) beside 8, 10.6 / 11** | 583 thinks, the first 63,880 |
+| 1 (loses, Whirlwind) | 29 | 8,080 | 8,080-8,640 (29): 1 (1) beside 14, 2.6 / 4 (no enemy army unit ever seen) | 0 |
+| 2 (wins, Malazan) | 79 | 7,040 | 7,040-8,600 (79): 1 (1) beside 17, 2.9 / 5 | 0 (no army after T0) |
+| 3 (loses, Whirlwind) | 23 | 8,200 | 8,200-8,640 (23): 1 (1) beside 14, 1.0 / 1 (no enemy army unit ever seen) | 0 |
+
+The reading: in M1's tail the trigger is true on 583 of seat 0's 1,229 thinks from T0, first at 63,880 (6,060 ticks after
+T0: an enemy soldier was last seen at 61,460), false again from 64,200 to 71,040 (more were seen, the last at 68,640) and
+true without a break from 71,060 to the end. It would take in 8 units at 63,880 and 10 at 71,060 (the wave then has 8
+members), so M6-S17's "about twice the members on its buildings" holds from 71,060, not from T0. **It is also true in
+the opening:** each seat's first wave (7,040-8,960 in the three matches) has a unit or a few trained after it
+left while no enemy soldier has been seen for 120 s (seats 1 and 3: none ever; seat 2: one seen more than 120 s before),
+so the condition as written is not "the enemy's army is spent" (docs/01 2026-11-29 (d) (1)'s gate).
+
+M2 / M3, the winning seat (seat 0 in both; printed by the same rows, not copied here in full). **Few thinks is not few
+units: one think that fires sends the whole free army.**
+
+| Winner | Waves only: thinks from T0, the first | Waves only: runs (first-last (thinks): free units at the first think beside members, most) | Waves only: most | With hunts: thinks from T0, runs | With hunts: most |
+| --- | --- | --- | --- | --- | --- |
+| M2 (T0 56,760) | 203, the first **64,350** | 7,810-8,940 (114): 1 beside 21, 3; 34,790-34,800 (2): 28 beside 26, 28; **64,350-64,390 (5): 41 beside 12, 41**; 64,570-64,580 (2): 41, 41; 72,790-73,330 (55): 41 beside 12, 42; 92,380-93,780 (141): 1 beside 56, 15 | 42 | 3,095, the first 64,350; 64,350-78,130, 81,300-84,700, 91,350-105,090 (and 34,250-46,360 before T0) | 42 |
+| M3 (T0 41,890) | 118, the first **47,380** | **47,380-48,260 (45): 9 beside 30, 12**; **63,580-63,920 (18): 40 beside 28, 41**; 86,220-86,300 (5): 41, 41; 89,240-90,180 (48): 52 beside 15, 53; 90,320-90,340 (2): 53, 53 | 53 | 2,003, the first 47,380; 47,380-86,300, 89,240-90,340 | 53 |
+
+The reading: **cure 1 limited to waves already fires in both matches before their first divergence in A** (M2 64,350,
+before 67,000, sending 41 units; M3 47,380, before 53,120, sending 9, then 40 at 63,580 when the hunt's find on the cache
+turns it into a wave), and takes in as many units at most as with hunts counted (42 / 53). What counting hunts adds is
+**when**, not how many: the long hunting gaps (M2 73,340-86,130, M3 63,940-86,200), where the waves-only condition holds
+on no think and the with-hunts one on all of M3's and on 73,340-78,130 and 81,300-84,700 of M2's. What either does after its first fire is not on paper (the units sent
+become members, so the free count that follows is not today's). M2's waves-only trigger also fires before T0 (34,790, 28
+units) and in its opening (7,810).
+
+### Design (M8-7): the Shadow computer player
+
+Request 56 G9-G13, the page's wishes (docs/factions/shadow.md "AI build order (Normal)", "Schema gaps (D-R38)") as
+generic rules any faction's data could use, each **opt-in**: a seat whose data lacks the field takes no new branch, so
+every shipped faction plays as today and the shipped data hash moves only when a file carries the field
+(`GameData.ContentHash` adds each field only when present, as M8-5 / M8-6 did; the JSON reader refuses unknown fields, so
+no file can carry one before its loader). The Shadow's own `ai.json` (the roster's plan, `standard` "Forest ambush" on
+`studio/2026-11-30-0427-data`) gains the fields in the data task after each rule. Every rule reads the world only through
+the seat's `PlayerView` (its fog, its node and building memory, the units it sees): no rule below needs an enemy's true
+position. Iteration is over slot or cell order; nothing is drawn from the RNG; no wall clock. **Names that are new with a
+rule** (none exists on the base): `PlayerView.IsKnownWood`; the `DataLimits` members `AiRallyNearIds`, `MaxAiRallyReach`,
+`AiExpandNearIds`, `MaxAiMinCarried`, `AiRetreatToIds`, `MaxAiRaids`, `MaxAiRaidCount`, `AiRaidTargetIds`; the board's
+`RetreatPoint` / `RetreatUntil` and cure 2's `LastGoneTick` / `LastGonePoint`; the unit slot's `RaidGeneration`; the save
+part `RAID`; and the tests `Save/Format13SaveBytesTests` and its `AsFormat12` (as `Format12SaveBytesTests.AsFormat11`).
+Every other name cited is today's code or data.
+
+**A new view helper shared by G10, G11 and G13:** `PlayerView.IsKnownWood(x, y)` (read-only, beside `IsKnownClosed`, with a
+block form beside `KnownClosedWindow`): the cell holds a live wood node on ground the seat has explored, or a wood node
+its memory keeps (the fog's node memory). "Next to a forest" is then M8-1's rule as the seat knows it: one of a cell's 8
+neighbours (or the cell) known wood.
+
+**G10. Ambush posts: the army waits beside a forest on the enemy's likely path.**
+1. *Data:* the opening's optional `rally` block in `ai.json`: `{ "near": "forest", "reach": 16 }`; `near` from
+   `DataLimits.AiRallyNearIds` (`forest` only), `reach` (m) the farthest a post may stand from the rally point. Absent:
+   today's rally. The Shadow's `standard` would carry `{ "near": "forest", "reach": 16 }`.
+2. *Loader:* a JSON `null` is an error (not "absent"); `near` one of the ids, `reach` above 0 and at most
+   `DataLimits.MaxAiRallyReach` (32 m, a search bound), each at `openings[i].rally.<field>`; unknown keys refused.
+3. *The rule:* the rally point is today's (`ai.rallyDistance` from the hall toward the known enemy building nearest it:
+   already the enemy's likely path; M6-S12's passage rule, M6-S14's keep rule). The **posts** are the cells within
+   `reach` of it that are open as the seat knows (`IsKnownClosed` false, no passage within `ai.rallyReach`:
+   `MilitaryManager.Acceptable`) and next to a known forest (`IsKnownWood` on the cell or a neighbour), nearest the rally
+   point first, ties to the lower cell index. Where today a unit is sent `Move` to the rally point (an idle home army unit
+   not yet sent for this rally version, and a member sent home: a retreat, a wave's end), it is sent to the first post no
+   own army unit stands on (within half a cell) and no unit took this think; with the posts used up, to the rally point.
+   A posted unit is Stealthed by M8-1's rule after its faction's delay: the hiding is the faction bonus, not AI code. With
+   no known forest within `reach` the rally is today's. The defense answers intruders with home units as today, so the
+   hidden posts are the ones that strike first only when they are nearest (not a rule change).
+4. *State:* none new. The posts are derived from the view at each send; the per-unit `RalliedVersion` (saved) already
+   bounds a unit to one send a rally version. No save part, no format step; AI state is not in `StateHash`.
+5. *Without the field:* the post search is never entered; `RallyPoint` and `Orders` run as today, byte for byte.
+6. *Size:* about 150-200 lines (the posts and the send 90, the view helper 40, the loader and hash 40), no allocation (a
+   stack window as `NarrowWithin`'s, at most (2 x 32 / 2 + 3)^2 = 1,225 cells read when a send is due).
+7. *Tests:* the loader's shape and refusals by path; the hash with and without; posts beside known trees nearest the
+   rally point and the tie order; an unexplored forest never used (fog) and a remembered felled one used until seen again;
+   a forest beyond `reach`; a passage cell refused; one unit a post, the rest at the rally point; a retreating member sent
+   to a post; on the Shadow-shaped copy (`PreRosterData` plus the rehearsal's rows) the home army at rest Stealthed after
+   3 s; a seat without the field sending the same commands as `main` (`PreRosterData` differential); a save mid-rally,
+   loaded and continued, equal hash for hash; 0 bytes a think; a cost report.
+8. *Pins:* none on `main` (no shipped opening carries `rally`). When the Shadow's file does: the data hash (the golden
+   header regenerated in that commit, the hash rows "For the data track (M8-6)" lists) and any pinned match with a Shadow
+   seat the roster's landing adds.
+
+**G11. The second hall beside a forest once the army is big enough.**
+1. *Data:* a fourth step trigger `at.armyPop` (the live army's population, halves allowed as `pop`;
+   `DataLimits.AiStepTriggerIds` becomes `time, workers, pop, armyPop`), and on an `expand` step an optional `near`
+   (`forest`) with `nearReach` (m, how far from the mine a known forest may stand: a known wood cell within that many
+   cells of the mine's anchor, Chebyshev, rounded up to whole cells as `ai.expandHallReach` is). The Shadow's step 20 would read
+   `{ "at": { "armyPop": 14 }, "do": "expand", "near": "forest", "nearReach": 24 }` (the difficulty's `expandAfter` still
+   applies, so on Normal it is due at army 14 pop and not before 8:00).
+2. *Loader:* `armyPop` read as `pop` (`HalfPopField`), exactly one trigger as today; `near` only on an `expand` step (an
+   error on any other at `buildOrder[k].near`), one of a new `DataLimits.AiExpandNearIds` (`forest`); `nearReach` required
+   with `near` and refused without it, above 0 and at most `DataLimits.MaxAiSearchRadius` (64 m, the bound
+   `ai.expandHallReach` and `ai.placementSearchRadius` are loaded under, `DataLoader.Ai.cs` lines 451-453), to whole cells.
+3. *The rule:* `armyPop` is due when the census's army half-pop (own live non-worker units) reaches it, and latches in
+   `StepDueTick` as every trigger does (losses after it do not undo it). The site: today's `BuildOrderExecutor.ExpansionMine`
+   (lines 522-527) is the known gold mine nearest the player's hall centre (squared cell distance, slot order on ties;
+   **no distance bound from the hall**), not marked dropped by its gatherers, with no own Town Hall and no enemy one the
+   seat sees or remembers (ghost) within `ai.expandHallReach` (40 m, 20 cells; Chebyshev, anchor to anchor, `HallNear`)
+   **of the mine**: that field is the clearance round the mine, not a reach from the home hall. G11 keeps all three tests
+   and adds a fourth in `NearestNode`'s loop, beside `HallNear`: a known wood cell (`IsKnownWood`, a block read as
+   `KnownClosedWindow`) within `nearReach` of the mine. So the forest mine taken is the nearest such mine to the hall
+   wherever it lies, as today's mine is; none such, today's mine (Question 7). Only the send (`Act`, line 466) passes the
+   step's `near`; the reserve test (`Reservable`, line 415) keeps calling today's form, which is still right because with
+   the fallback a forest step finds a mine exactly when today's rule does.
+4. *State:* none new (`StepDueTick` and the expand's pending state are saved). No format step.
+5. *Without the field:* no step names the trigger and no `expand` step carries `near`; `ExpansionMine` (and `FarExpansion`'s
+   own `HallNear` use, which G11 does not touch) runs as today.
+6. *Size:* about 60-100 lines. The cost: one wood window of at most (2 x 32 + 1)^2 = 4,225 cells per mine that passes the
+   distance and hall tests, only on the thinks the step sends, allocation-free (a stack buffer as `NarrowWithin`'s).
+7. *Tests:* the loader (the trigger, `near` on a build step refused, `nearReach` alone refused, bounds); the hash; due at
+   the army pop and not one half-pop before, latched after losses; the forest mine taken over a nearer bare one; a forest
+   mine with a hall (own, seen or a ghost) within `ai.expandHallReach` of it passed over; a forest just inside / beyond
+   `nearReach` of the mine; the fallback; trees the seat never saw not counted; a save after the latch; the differential.
+8. *Pins:* on `main` one message row moves: `Data/AiLoaderTests`' `"set exactly one of time, workers, pop (0 set)"` (the
+   id list in the message grows); nothing else until the Shadow's file carries the trigger (then as G10).
+
+**G12. Shadow-step onto enemy casters and siege.**
+1. *Data:* a faction's `ai.json` optional `abilityTargets`: `[{ "ability": "shadow_step", "targetSlots": ["caster",
+   "siege"], "minCarried": 3 }]`, the computer player's target rule for a teleport ability (the only kind M8-5's guard
+   skips). In `ai.json`, not `abilities.json`: it is the computer player's choice, as the build order is (CLAUDE.md rule
+   6), and the player's ability stays one row. Absent: the M8-5 guard skips every teleport, as today.
+2. *Loader:* `ability` an ability a unit of the faction lists, whose effect is a teleport (else an error at
+   `abilityTargets[i].ability`, "only a teleport takes a target rule"); `targetSlots` non-empty template slot names, each
+   once (`summoned` refused, as in `exceptSlots`); `minCarried` a whole number 0 to `DataLimits.MaxAiMinCarried` (40); an
+   ability named twice is an error.
+3. *The rule (`AbilityManager`, where the guard stands):* for a teleport ability with a target rule, the requirement and
+   the cooldown as today; the candidates are the enemy units the seat sees now (`View.NextUnit`: a Stealthed one it does
+   not detect is never one) whose type's slot is listed and that stand within the ability's `range` of the caster plus
+   one map cell; the nearest first (ties to the lower slot). The cast point is the target's position pulled back toward
+   the caster by one map cell and then to `range` (M5-4c's `RangeSlack`), so the group lands beside it, not on it. Cast
+   only when at least `minCarried` own units the step would carry (alive, within the ability's `radius` of the caster,
+   slot not excepted; read from the seat's own units) stand by the caster. The M5-4c judging rule as for every cast.
+4. *State:* none new (the cast memory `CastGeneration` / `CastIndex` / `CastTries` / `CastReadyAt` / `CastAt`, saved since
+   M5-4c). No format step.
+5. *Without the field:* the guard's `continue` is reached exactly as today (`Ai/TeleportAiTests`' "0 casts" row holds).
+6. *Size:* about 80-120 lines (the rule 50-70, the loader and hash 40).
+7. *Tests:* the loader rows; the hash; a caster seen in range with 3 carried: one cast at the pulled-back point; 2
+   carried: none; an undetected Stealthed caster: none; a siege unit; an unlisted slot: none; just inside and just beyond
+   `range` plus a cell; the nearer of two; the requirement and the cooldown; the three tries; Easy / Normal / Hard; a
+   twin and a save after the send; 0 bytes a think.
+8. *Pins:* none on `main`; with the Shadow's file as G10.
+
+**G13. Disengage when losing and hide again.**
+1. *Data:* `ai.json` `retreat` gains an optional `to` (`rally`, today's and the default, or `forest`) and, with `forest`,
+   `forestReach` (m) and `hideFor` (s).
+2. *Loader:* `to` one of `DataLimits.AiRetreatToIds`; `forestReach` and `hideFor` required with `forest` and refused
+   without it; bounds (`forestReach` at most 32 m, `hideFor` 0-300 s, to ticks).
+3. *The rule:* on a retreat (`retreat.lossFraction`, unchanged) the members owe a Move to the **retreat point** instead of
+   the rally point: the open known cell next to a known forest nearest the members' centroid within `forestReach`, not
+   nearer the last enemy army seen (`Board.EnemyArmyCentroid`, the seat's own sighting) than the centroid is; none, the
+   rally point. For `hideFor` after it the rally rule leaves units within `ai.rallyReach` of it alone; then a new rally
+   version brings them home. The defense still answers from them (they are home army).
+4. *State:* `RetreatPoint` (Vector2) and `RetreatUntil` (int) on the board: **saved, a part written only when set
+   ("zero is free"), format 12 -> 13**; not hashed.
+5. *Without the field:* `to` absent reads `rally`: the retreat sends members to the rally point as today.
+6. *Size:* about 120-160 lines plus the format step (`Save/Format13SaveBytesTests`, the refusals, `AsFormat12`).
+7. *Tests:* the loader; the hash; the point (nearest forest edge, not toward the enemy, none in reach); the hold and its
+   end; a defense during the hold; a save during the hold; the format rows; the differential.
+8. *Pins:* none on `main`; with the Shadow's file as G10. **With G10 built, most of G13 is already there:** a retreat sends
+   members home to the forest posts, where they hide again; G13 adds only "the nearest forest, not the home one".
+
+**G9. The raid: a few raiders on the enemy's wood line, falling back when an army appears.**
+1. *Data:* the opening's optional `raids` (at most `DataLimits.MaxAiRaids`, 4): `[{ "at": { "time": 300 }, "unit":
+   "shadow_aptorian_stalker", "count": 3, "target": "wood", "fleeRadius": 20, "giveUpAfter": 120 }]`. `at` exactly a
+   step's trigger; `target` from `DataLimits.AiRaidTargetIds` (`wood` first; `gold` is one more case); `fleeRadius` (m) how
+   near a seen enemy soldier makes the party fall back; `giveUpAfter` (s) how long a due raid waits for its units. The two
+   numbers are the raid's own fields, not `rules.json` knobs, so the shipped hash does not move until a file has a raid.
+2. *Loader:* `unit` the faction's own, not a worker, not summoned (at `raids[i].unit`); `count` 1 to
+   `DataLimits.MaxAiRaidCount` (12); `fleeRadius` above 0 and at most `DataLimits.MaxSight`; `giveUpAfter` 0-600 s; the
+   step trigger's own checks at `raids[i].at`.
+3. *The rule (`MilitaryManager`, before the wave start):* a raid becomes due as a step does and, the base not defended,
+   starts when `count` free home army units of `unit` exist (not members, not casting, no order pending): they become the
+   party (nearest the hall first, ties to the lower slot). Its point: the known wood cell (`IsKnownWood`) nearest the
+   known enemy building nearest the hall that takes wood (a drop-off the seat saw or remembers as a ghost); none known,
+   it waits. The party is sent `AttackMove` there (it strikes the workers it meets). It falls back (every member a Move
+   home, the raid done) when the seat sees an enemy non-worker unit within `fleeRadius` of a member, when half its pop
+   is lost (`retreat.lossFraction`), or when every member has stood idle at the point for `ai.waveCooldown`. A due raid
+   not started within `giveUpAfter` is dropped. Raiders are left out of the wave start, the hunt, the rally rule and the
+   defense's pull while out.
+4. *State:* per raid a state byte (waiting, out, done), its due and start ticks; per unit slot `RaidGeneration` (as
+   `WaveGeneration`). **Saved in a new part `RAID`, written only when a raid's state is not "waiting, not due" (zero is
+   free), format 12 -> 13**; not hashed.
+5. *Without the field:* the raid list is empty, the loop does nothing, the raider test reads zeros, the part is not
+   written (a save is the format-12 bytes but the version, as M6-S18 D).
+6. *Size:* about 300-400 lines (the rule 150-200, the exclusions in four places 30, the loader 60, the save 60): the
+   largest of the five.
+7. *Tests:* the loader rows (each field, a worker, a summoned unit, another faction's unit, two triggers, the bounds, the
+   list's bound, `null`); the hash; due at its time, a party of exactly `count`, the wait and the drop, the point (a known
+   tree by the known drop-off; an unseen tree not used), the fall back (an enemy soldier just inside / outside
+   `fleeRadius`, a worker does not count, an undetected Stealthed soldier does not count), the loss and the idle ends;
+   raiders not taken by a wave, a hunt, the rally or the defense; Easy / Normal / Hard; a save in each state; the format
+   rows; the differential; 0 bytes a think; a Shadow-shaped match twin.
+8. *Pins:* none on `main`; with the Shadow's file as G10.
+
+**The order of building.** (1) **G10** (no state, the smallest change that makes the Shadow wait hidden, and the base
+G11 and G13 reuse: `IsKnownWood`); (2) **G12** (no state, the page's signature move; removes M8-5's guard for data that
+asks); (3) **G11** (no state; one message pin); (4) **G13** in full, only if G10's "home forest" retreat is judged not
+enough (the first of the two format steps); (5) **G9** (the largest, a format step; best built in the same step as G13 or
+cure 2's pair, so saves stop loading once).
+
+**The smallest set that makes M8's third criterion ("Shadow AI with ambush behavior") honest: G10 alone**, with the
+retreat sending members to the posts (inside G10, item 3), proved on a Shadow-shaped match: the home army Stealthed at
+rest beside a forest on the line to the enemy, and the first blows on an enemy wave entering the defend radius dealt by
+hidden units (the Archer's first-shot bonus showing in the hit log). G12 is the page's signature but not an ambush; G9,
+G11 and G13 are the sketch's colour and can follow the roster's first balance pass.
+
+### Questions for the Producer (M8-7)
+
+Rule 67: each with the developer's recommendation.
+
+1. **Cure 2's form.** Its premise fails for both measured gaps (the find point is the Supply Cache 196-225 m away).
+   Recommendation: build it on a new saved pair, "the last enemy building target a wave saw gone" (format 12 -> 13), timed
+   from it without a moving stamp and held as a sweep restart (A above): it reaches both M2's and M3's first divergence on
+   paper. Alternative: no format step (the find fields shared, M2 only). Either way the bar is measured, not assumed: a
+   beaten side with two clusters 200 m apart defeats any single remembered point once the far one is razed last.
+2. **Cure 1's guard.** The condition as written is also true in every seat's first wave (7,040-8,960), not only once the
+   enemy army is spent. Recommendation: add "an enemy army unit has been seen at least once (`EnemyArmyTick >= 0`) and the
+   wave has been out at least `ai.huntMemory`" (both saved fields, no new data) and measure the opening against the
+   probe's rows; the alternative, "the wave has razed a building", needs a new saved counter.
+3. **Cure 1 and hunts.** As written (waves only) it already changes M2 and M3 before their first divergence: it fires at
+   M2 64,350 with 41 free units and at M3 47,380 with 9 (then 63,580 with 40), and its most, 42 / 53, equals the
+   with-hunts count (B above). Counting hunts adds the long hunting gaps (M2 73,340-86,130, M3 63,940-86,200), where
+   the waves-only condition never holds (M3's whole gap; most of M2's). Recommendation: build the waves-only form first (with Question 2's guard) and
+   measure all three matches with it, since its first fire already moves every winner's army; extend it to hunts (a hunt
+   is a wave without a building) in a second, separately measured step only if the long gaps remain. Alternative: both at
+   once, accepting that the two effects cannot then be told apart.
+4. **The smallest set for the criterion.** Recommendation: G10 alone (with its retreat to the posts) ticks "Shadow AI with
+   ambush behavior" once the roster carries `rally`; G12 next; G9, G11 and G13 after the roster's balance pass.
+5. **Where G12's rule lives.** Recommendation: the faction's `ai.json` (`abilityTargets`), not `abilities.json`: the
+   computer player's choices stay in its own file, and the ability the player casts stays one row.
+6. **The raid's fall back and the defense.** Recommendation: any enemy non-worker unit the seat sees within `fleeRadius`
+   of a raider ends the raid (the page's "when an army appears"), and a defense at home does not recall a raid (three
+   units across the map would arrive too late to matter).
+7. **G11 with no mine by a forest.** Recommendation: expand at today's mine (the step is not held for a forest that may not
+   exist; Raraku has none).
+8. **Format steps.** Cure 2's pair, G13 and G9 each need format 13. Recommendation: one step for whichever two land in the
+   same session, so saves stop loading once (as M6-S18 did).
+
+**Runs (M8-7's tree).** The probe class by name in Release, each match in its own process (`--filter
+FullyQualifiedName~HuntFindProbeTests.M<n>_`): M1 51 s, M2 1 m 3 s, M3 51 s, all three green, each ending at the trace's
+tick and hash; the tables above are the last run's output, and two earlier runs printed the same figures for every row
+the later ones kept. The default loop (exactly `dotnet test sim/Rts.Sim.Tests --filter
+"Category!=Perf&Category!=Stress&Category!=Soak"`, the worktree, Debug): **11,690 passed / 0 failed / 20 skipped of
+11,710 in 43 m 6 s**, the counts of `main` (the new class is `Soak`, so it adds none). `dotnet build RtsGame.sln
+--no-incremental`: 0 errors, 0 warnings. Nothing under `sim/Rts.Sim/` or `game/` changed, so the golden replay and every
+pin are the base's byte for byte; no smoke run was needed. **Fix round 1** (BUG-2024, BUG-2025; docs only, the probe
+unchanged): G11 rewritten against `ExpansionMine` as it is (`ai.expandHallReach`, the clearance round the mine); the M2 /
+M3 waves-only table and Question 3 rewritten from a fresh by-name run of `M2_` (34 s) and `M3_` (27 s) in Release, both
+green at the trace's end tick and hash (105,094 `64256DA2A8241836`, 90,357 `4FF2B59C634CF8F7`).
 
 ## Testing strategy
 

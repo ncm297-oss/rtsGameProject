@@ -38,3 +38,15 @@ own and enemy can no longer be told apart among hidden figures. A health bar (wh
 still tells them. Options for the Producer or owner: keep it (rule that the bar, ring and hover are enough); darken
 everything but the team surface (the shader knows the team mask); lower `HiddenDarkness` for figures only; or add the
 "detected" marker that docs/03 M4-V8 allowed (Question 2 in docs/04, recommended "keep").
+
+## Fix (M6-VH12, partly; see docs/04 "Clean-up (M6-VH12)" Question 1)
+The team colour is darkened by `UnitViews.HiddenTeamDarkShare` (0.5) of the rest's: a model's team texels through
+`team_colour.gdshader`'s `hidden_team_dark`, a capsule's overlays toward its own colour darkened. Rows: `StealthViewTest` (C).
+Capsules and machines keep their colour plainly; figures keep a faint tint; Bone on sand is not told apart, because the
+see-through (`HiddenOpacity` 0.3) dominates.
+
+QA (2026-12-01-0345): the mechanism holds (`StealthViewTest` (C) PASS on head, 24 rows red on the base with stubs that keep
+the base's look). Capsules keep their colour plainly on both grounds. Figures and Catapults do not read their colour at
+real size on the upland in any colour, nor Bone / Ochre / Iron / Rose figures on sand, and hidden Catapults are the same
+brown in every colour (the developer's "machines keep their colour plainly" holds only at 3x). Still open as BUG-2034
+(S2 for M6-VH12's criterion 1), with the measured levers and the options for the Producer / owner.

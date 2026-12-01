@@ -25,8 +25,8 @@ namespace Rts.Game.Tests;
 /// live result stays Draw with one banner; a save after that fall, loaded, and the recording beside it, played back to its
 /// end, read Draw for both sides as live does (BUG-1790's two-sided half, fixed in M6-VH10).</item>
 /// <item>Three seats, free-for-all, drawn, then the local player knocked out after the draw: live stays Draw (latched); the
-/// result now and a save after the fall, loaded, print <c>KNOWN BUG-1790</c> while they read Defeat (Request 60: the sim
-/// does not record who stood at the draw); <c>-- --strict</c> fails the scene on them.</item>
+/// result now and a save after the fall, loaded, read Draw (M6-VH12: BUG-1790's three-sided half, read from the sim's
+/// <c>World.StoodAtDraw</c>; were <c>KNOWN BUG-1790</c> rows).</item>
 /// <item>Four seats, teams 1 1 2 2: the local player out, its ally standing at the draw: <c>ResultFor</c> is Draw for every
 /// seat, and the banner Draw.</item>
 /// <item>Four seats, free-for-all: the local player out first: Defeat for seat 0, Draw for seats 1-3; one banner.</item>
@@ -221,8 +221,9 @@ public partial class QaM6V29Test : Node
         await Until(sim, () => w.IsDefeated(0), "three seats: player 0 out after the draw");
         await Frames(3);
         Check(_ended == 1 && match.Outcome == MatchOutcome.Draw, $"three seats, live: ended {_ended}, latched {match.Outcome} (want one Draw banner)");
-        if (Match.ResultFor(w, 0) != MatchOutcome.Draw)
-            Known("BUG-1790", $"three sides: the side out after the draw reads {Match.ResultFor(w, 0)} now (latched Draw live; Request 60)");
+        // M6-VH12 (BUG-1790's three-sided half, World.StoodAtDraw): was a KNOWN row.
+        Check(w.StoodAtDraw(0) && Match.ResultFor(w, 0) == MatchOutcome.Draw && Match.ResultFor(w, 1) == MatchOutcome.Draw && Match.ResultFor(w, 2) == MatchOutcome.Draw,
+            $"three sides: the side out after the draw reads {Match.ResultFor(w, 0)} now (stood {w.StoodAtDraw(0)}; 1 {Match.ResultFor(w, 1)}, 2 {Match.ResultFor(w, 2)}; latched Draw live; want Draw for every seat)");
         _main.PauseMatch();
         await Frames(2);
         Check(_main.SaveGame() && _main.LastSavePath != null, "three seats: save not written");
@@ -233,9 +234,9 @@ public partial class QaM6V29Test : Node
         Match loaded = Watch(_main.CurrentMatch);
         await UntilBanner(loaded.Simulation!, "three seats, loaded");
         Check(loaded.Outcome != MatchOutcome.Victory, "three seats, loaded: Victory");
-        if (loaded.Outcome != MatchOutcome.Draw)
-            Known("BUG-1790", $"three sides: a save taken after the local player fell after the draw loads to {loaded.Outcome} ('{_main.Banner!.Title.Text}'); live read Draw (Request 60)");
-        else _notes.Add("BUG-1790 three sides: the loaded save reads Draw (now passes: make it a plain check)");
+        World lw = loaded.Simulation!.World;
+        Check(loaded.Outcome == MatchOutcome.Draw && _main.Banner!.Title.Text == _ui.MatchOver(MatchOverText.Draw) && lw.IsDefeated(0) && Match.ResultFor(lw, 0) == MatchOutcome.Draw,
+            $"three sides: a save taken after the local player fell after the draw loads to {loaded.Outcome} ('{_main.Banner!.Title.Text}'), ResultFor 0 {Match.ResultFor(lw, 0)}; live read Draw (BUG-1790)");
         _main.QuitToMenu();
         await Frames(2);
     }
