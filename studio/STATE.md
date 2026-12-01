@@ -4,38 +4,38 @@ The dashboard. The Producer rewrites it at the end of every session. **Owner: re
 you" first.** "For your review" (further down) is non-blocking: what the studio built or decided
 on its own, explained in terms of what you'd see in the game.
 
-_Last updated: 2026-11-30 05:40 (PLAN of session 2026-11-30-0427, in progress: sim **M6-S18** one save-file step with three small fixes riding on it · view **M8-V1** hidden units look hidden, the Hound's "5 / 7", a locked spell greyed · data **D44** the Shadow as a fourth playable faction; **your saves and recordings stop loading once when it lands**). Before it, 03:20 (ACCEPT of session 2026-11-29-2217): sim **M6-S17** accepted (the count of what a winning computer player does with a beaten side: two causes, so no cure shipped; the game plays as before) · view **M6-V36** accepted (the Ram's log swings; a rushed Catapult keeps its arm down) · data **D-H12** accepted (the held Shadow page work is in; no game data changed). Your saves keep loading._
+_Last updated: 2026-12-01 about 03:10 (ACCEPT of session 2026-11-30-2120, the resume of the session your pause interrupted on 2026-11-30): sim **M6-S18** accepted (a Shift-queued Gather makes exactly one trip; a save remembers who stood at a draw and how a unit's last swing ended; 1 fix round) · view **M8-V1** accepted (hidden units are drawn dark and see-through, a limited unit's "5 / 7", a locked spell greyed; 2 fix rounds) · data **D44** finished but **held on its branch one session** (the Shadow roster; four of the studio's own slow test rows fail once it is merged, a three-line fix: BUG-2023). **Your saves from before stop loading** (the save format changed); recordings will too when the Shadow lands._
 
 ## Waiting on you
 
 **Nothing blocks the studio.** One thing blocks **your own `git pull`**, the rest block one roadmap item each:
 
-- **Before you pull in `C:\Dev\rtsGameProject`: delete the empty file `game\tests\MachineWreckTest.cs` there** (0 bytes, left by a studio agent on 2026-11-29 by mistake, BUG-1986; still there when this session started). Git refuses to pull over it. `del game\tests\MachineWreckTest.cs`, then `git pull`. The empty `ModelShots.cs` and the file named with a yellow circle in that folder can go too.
+- **The run window you set ends 07:00 on 2026-12-01; the gates below stay GO.** Whenever you resume, the next session starts by itself with: data "land the Shadow" (the three-line fix first), sim "an attack takes in the soldiers waiting at home" (cure 1), view "a hidden unit keeps its team colour". Usage is at 46 % of the week (your cap: 60 % until Thursday 2026-12-03).
+- **Before you pull in `C:\Dev\rtsGameProject`: delete the empty file `game\tests\MachineWreckTest.cs` there** (0 bytes, left by a studio agent on 2026-11-29 by mistake, BUG-1986; still there on 2026-12-01). Git refuses to pull over it. `del game\tests\MachineWreckTest.cs`, then `git pull`. The empty `ModelShots.cs` and the file named with a yellow circle in that folder can go too.
 - **Your M5 playtest (20-30 min):** win a skirmish on Easy, then play a Whirlwind AI on Hard. Write "M5 play: won Easy, lost Hard" (or what happened) in the inbox; I sign M5 off that session.
-- **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`, then ".NET 10 installed" in the inbox): M6's ".NET revisit" item.
-- **Downloads (free, links in docs/04 "Asset sources"):** a horse and dog pack (or "AI models ok"), for the three mounted units and the War-dog, now the only unit types without a model **and the last thing M7 (the Teblor) waits for**; music, a font and Godot's export templates, for M6's music and export items.
-- **New, 5 minutes, not blocking:** look at the Ram battering (`studio/review/2026-11-29-2217/`, start with `m6v36-ram-swing-strip-20m.png` and `m6v36-ram-hit-20m.png`) and write "ram log ok" or what to change ("ram: bigger swing", "ram: reach the wall", "ram wreck: no log"). And read the first For your review entry: the two cures I plan for a winner that dawdles; "finish: ok" or "finish: leave it" settles it. Still open from last session: "machines move ok" / "wrecks: ..." (`studio/review/2026-11-29-0917/`), "ai rebuild: ok / undo", "machines ok", "teblor plans ok" / "teblor bar: add an army floor", "ram ok", "catapult ok", "cadre_rush: 16" or "18", "last buildings ok", "whirlwind buildings ok".
+- **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`, then ".NET 10 installed" in the inbox): M6's ".NET revisit" item. **Downloads (free, links in docs/04 "Asset sources"):** a horse and dog pack (or "AI models ok"), for the three mounted units and the War-dog, **the last thing M7 (the Teblor) waits for**; music, a font and Godot's export templates, for M6's music and export items.
+- **New, 10 minutes, not blocking: read the Shadow's numbers and texts before they land** (the first For your review entry has every unit, building, spell, name and description) and write "shadow ok" or tweaks ("archer: delay 5", "hound: limit 5", a name, a description): a tweak written before the next session lands with the faction. And look at `studio/review/2026-11-30-2120/` (start with `m8v1-rehearsal-hidden-archers.png` and `m8v1-hidden-own-vs-found-enemy-zoom40.png`): "hidden look ok" or "hidden units: lighter". Still open from before: "finish: ok / leave it", "ram log ok", "machines move ok" / "wrecks: ...", "ai rebuild: ok / undo", "machines ok", "teblor plans ok" / "teblor bar: add an army floor", "ram ok", "catapult ok", "cadre_rush: 16" or "18", "last buildings ok", "whirlwind buildings ok".
 - **Answers still wanted (none blocks; each is a For your review entry):** "teblor buildings ok", "buildings ok", "whirlwind colours ok", the draw notice's wording, D33 / D34 / D38's tables, the D21 opening names, "models: bigger", the sounds, Shock pass / gold share / BUG-0780 / "densest cluster". The older wording of these asks is in `git show f40cb16e:studio/STATE.md`.
-- **Housekeeping:** For your review now holds about 261 entries (0.9 MB). I never drop one you have not answered; write **"review: archive before 2026-11-15"** (or another date) and I move older entries, whole, to `studio/review-archive.md`. `CLAUDE.md`'s "Current milestone" line is stale (yours or an interactive session's to edit).
+- **Housekeeping:** For your review now holds about 264 entries (0.9 MB). I never drop one you have not answered; write **"review: archive before 2026-11-15"** (or another date) and I move older entries, whole, to `studio/review-archive.md`. `CLAUDE.md`'s "Current milestone" line is stale (yours or an interactive session's to edit).
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3**. Last: **M6-S17** (ACCEPT, 0 fix rounds, QA full): the count of what a winner does with a beaten side. Two causes (an attack that leaves half the army at home; a search that does not look again where the loser rebuilds), so no cure shipped and the rules are unchanged |
-| Sim: next task | **In progress (2026-11-30-0427): M6-S18, the save-file riders** (a Shift-queued Gather makes exactly one trip, BUG-1490; which sides stood at a draw; how a unit's last swing ended; one save-format step, 11 -> 12) and the sim's 46 test rows made ready for the Shadow roster. Then the two cures, one a session: an attack takes in the soldiers waiting at home; a search looks again where it last found buildings |
+| Sim: milestone | **M5 8 / 9** (left: your play); **M6 5 / 10**; **M7 3 / 4**; **M8 0 / 3** (two criteria wait only for the held roster). Last: **M6-S18** (ACCEPT, 1 fix round, QA full): a Shift-queued Gather with orders behind it makes exactly one trip (BUG-1490); a save keeps which sides stood at a draw and how each unit's last swing ended; save format 11 -> 12; the sim's tests hold with or without the Shadow in the data |
+| Sim: next task | **Cure 1 of "a winner finishes a beaten side" (QA full; every computer-player test match re-measured):** an attack in progress takes in the soldiers waiting at home once no enemy army has been seen for a while. Cure 2 the session after (a search looks again where it last found buildings). Then the Shadow computer player's ambush rules (Request 56 G9-G13) |
 | Sim: gate | **GO** |
-| View: milestone | **M6 5 / 10; M7 3 / 4.** Last: **M6-V36** (ACCEPT, 0 fix rounds, QA standard): the Ram's log swings on the rules' own timing and its wreck keeps the log; a Catapult whose windup fires nothing keeps its arm down and its stone (BUG-1984 fixed); 17 of 21 unit types are models |
-| View: next task | **In progress (2026-11-30-0427): M8-V1.** BUG-1988 and BUG-1971 first, then what the screen needs the day the Shadow lands: your hidden units drawn dark and see-through, a found enemy the same, the count beside a limited unit's button ("5 / 7"), a locked spell greyed. Shadow models come the session after (they cannot land before the roster). The mounted units and the War-dog wait for your packs |
+| View: milestone | **M6 5 / 10; M7 3 / 4; M8 0 / 3.** Last: **M8-V1** (ACCEPT, 2 fix rounds, QA standard): own and allied hidden units drawn dark and see-through, a found enemy the same, an unfound one not at all (and it leaves no corpse); "5 / 7" on a limited unit's button; a locked spell greyed; BUG-1988 and BUG-1971 fixed. Built on test data: you see it in play once the Shadow lands |
+| View: next task | **The view's clean-up, one session early. BUG-2013 first** (a hidden figure keeps its team colour, so yours and a found enemy's differ), then the result screen and the machines' arms read the two new saved values (BUG-1790's three-sided half, BUG-1983). The Shadow's ten building models the session after, with the roster on `main`. The mounted units and the War-dog wait for your packs |
 | View: gate | **GO** |
-| Data: milestone | M3 Done; D1-D43 and D-H12 on `main`. Last: **D-H12** (ACCEPT, 0 fix rounds, QA light): the Shadow page work held last session landed with its helper renamed (BUG-1979 fixed), the page's check reads every repeated number (BUG-1968), two Teblor sentences corrected (BUG-1966). No game data changed |
-| Data: next task | **In progress (2026-11-30-0427): D44, the Shadow roster as game data** (a fourth faction's units, buildings, techs, spells, texts and a simple computer-player plan; rehearsed at the plan: it loads and every screen check passes with it; **your saves stop loading once when it lands**), with BUG-1990 (two stale times on the Teblor page) first. BUG-1977's three cells wait until the sim's two cures are in |
+| Data: milestone | M3 Done; D1-D43 and D-H12 on `main`. Last: **D44** (**not merged**, 0 fix rounds, QA standard PASS): the Shadow roster as game data (8 units, 10 buildings, 1 research, 2 spells, one computer-player plan), each mechanic proven on its files; held on `studio/2026-11-30-0427-data` because four slow test rows of the data track's own go red with it (BUG-2023) |
+| Data: next task | **Land the Shadow (D44-L):** BUG-2023's three lines (tests only), any tweak you wrote, the merge re-checked, then the roster on `main` (the data hash moves then). After it: BUG-2021 (a check on every faction's Watch Tower numbers); the Shadow balance pass (BUG-2020) once the sim's two cures are in |
 | Data: gate | **GO** |
-| Build / tests | Producer at the 2026-11-29-2217 ACCEPT, a scratch clone with the three branches merged as they are: build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,604 passed / 0 failed / 20 skipped of 11,624 in 47 m 56 s (the Godot checks ran beside it)**, smoke **PASS**; scenes alone 16 of 16 PASS (`RamLogTest`, `NoShotArmTest`, `QaM6V30Test` to `QaM6V36Test`, `QaM6V3Test`, the three `Machine*Test`, `RigidModelTest`, `ModelViewTest`, `ProjectileViewTest`). QA: the view's scene loop 150 of 150 in a quiet window |
-| Open bugs | **S1: none. S2: none.** S3 36, S4 36 (`studio/bugs/README.md`). Closed: BUG-1979 (S2), 1976, 1984, 1966, 1968 (S3), 1985, 1965, 1995 (S4). New open: **BUG-1988** (S3, view: a tower's shot taken for the Catapult's; first next), BUG-1990 (S3, data: two stale times on the Teblor page; first next), BUG-1987 (S4, view: the log stops short of the wall). BUG-1974 / 1975 stay open until the cures |
-| Data hash / saves | Data hash **4A5DDEA4C39B9623**, save format **11**: both unchanged. Your saves and recordings keep loading |
-| Sessions today | **2026-11-30: session 1 / 8 in progress (2026-11-30-0427).** Counters before it: **sim 1 / 4, view 2 / 4, data 0 / 4** (all three are feature tasks). Usage at its start: 35 % of the week (stop at 95 %). Plan check on `main`: build 0 / 0, everyday run 11,604 passed / 0 failed / 20 skipped, smoke PASS |
-| Last session | **2026-11-29-2217** (22:17 to about 03:30, about five hours; no fix round): log `studio/sessions/2026-11-29-2217.md` |
+| Build / tests | Producer at the 2026-11-30-2120 ACCEPT, on scratch clones: **what lands (sim + view merged):** build `--no-incremental` **0 errors / 0 warnings**, everyday run **11,690 passed / 0 failed / 20 skipped of 11,710 in 24 m 22 s**, smoke **PASS**, 12 of 12 screen checks run alone (`StealthViewTest`, `CardLimitLockTest`, `LostShotViewTest`, the three `QaM8V1*`, `NoShotArmTest`, `QaM6V36Test`, `SaveLoadTest`, `DrawViewTest`, `QaM6V29Test`, `QaM6V35Test`). **All three merged (the Shadow in):** build 0 / 0, everyday run **11,951 passed / 0 failed / 19 skipped of 11,970 in 28 m 24 s**, smoke PASS, a Shadow-against-Shadow match starts; **the two slow report classes by name: 4 failed of 8 (BUG-2023)** |
+| Open bugs | **S1: none. S2: none.** S3 37, S4 34 on `main` (`studio/bugs/README.md`). Closed: BUG-1996, 1989, 2010, 2012 (S2, found and fixed inside the session), BUG-1988, 2011 (S3), BUG-1490, 1971, 2014 (S4). New open: **BUG-2023** (S3, data: four Stress rows red with the roster; **holds D44**), **BUG-2013** (S3, view: a hidden figure's team colour is nearly gone; first next). On the held branch: BUG-1990 fixed; BUG-2020, 2021 (S3), 2022 (S4) filed |
+| Data hash / saves | Data hash **4A5DDEA4C39B9623** (unchanged; 10627DEC81E3A374 when the Shadow lands), save format **12** (was 11). **Saves from before stop loading now; recordings will when the Shadow lands** |
+| Sessions today | **2026-12-01: 0 / 8 so far** (this session, 2026-11-30-2120, counts for 2026-11-30: 1 / 8; the interrupted 2026-11-30-0427 has no log). Counters: **sim 2 / 4, view 3 / 4, data 1 / 4**. Usage 46 % of the week (your cap 60 % until 2026-12-03, then 95 %) |
+| Last session | **2026-11-30-2120** (21:20 to about 03:10; it recovered the three branches of the interrupted 2026-11-30-0427 and ran QA, fix rounds 1 / 2 / 0): log `studio/sessions/2026-11-30-2120.md` |
 | Tools on this PC | Godot 4.7.2 .NET, .NET SDK 8.0.425, Git 2.53 + LFS 3.7, Blender 5.2.2; `GODOT` user variable set |
 
 ## Milestone progress
@@ -43,10 +43,10 @@ _Last updated: 2026-11-30 05:40 (PLAN of session 2026-11-30-0427, in progress: s
 | Milestone | Criteria met | Status |
 | --- | --- | --- |
 | M0-M4 | all required | **Done** (2026-10-03, 10-06, 10-07, 10-08, 10-11; retros in docs/05) |
-| M5 AI opponent | **8 / 9** | Left: criterion 6, your playtest. The 20-minute AI-against-AI match ends at 19:02 (Vathar Crossing seed 1); Hard beats Normal in 31 of 42 test matches (4 lost, 7 undecided inside the hour). Why a winner dawdles is now counted (two causes); the two cures come after the Shadow roster |
-| M6 Game shell and real art | **5 / 10** | Left: the art pass (all 30 building types are models; **17 of 21 unit types**: the three mounted units and the War-dog wait for packs; the Catapult and the Ram now move), music, the export script, the .NET revisit, the friend test |
-| M7 Teblor | **3 / 4** | Left for criterion 4: the Rider and War-dog models (your packs). The three computer-player plans meet every target (D42; re-run this session, unchanged); all ten Teblor buildings are models |
-| M8 Shadow | **0 / 3** | Every rule the roster needs is built on test data, and the page (D43) is on `main` since this session. Next: the roster as game data; then the Shadow computer player and models |
+| M5 AI opponent | **8 / 9** | Left: criterion 6, your playtest. The 20-minute AI-against-AI match ends at 19:02 (Vathar Crossing seed 1); Hard beats Normal in 31 of 42 test matches (4 lost, 7 undecided inside the hour). Why a winner dawdles is counted (two causes); the two cures are the sim's next two tasks |
+| M6 Game shell and real art | **5 / 10** | Left: the art pass (all 30 building types are models; **17 of 21 unit types**: the three mounted units and the War-dog wait for packs), music, the export script, the .NET revisit, the friend test |
+| M7 Teblor | **3 / 4** | Left for criterion 4: the Rider and War-dog models (your packs). The three computer-player plans meet every target (D42); all ten Teblor buildings are models |
+| M8 Shadow | **0 / 3** | Every rule is built, the screen shows stealth, the limit count and a locked spell since this session, and the roster is written and proven on its branch. **Criteria 1 and 2 are ticked the session the roster lands (next).** Then criterion 3: the computer player's ambush behaviour, the models, the balance pass |
 | M9 Tiste Andii | - | Planned |
 
 ## For your review
@@ -55,7 +55,238 @@ Non-blocking. Each entry says what was built or decided, what you'd notice in th
 to change it. To change anything, write it in `studio/inbox.md`, for example "use formations
 instead of clusters" or "make giving up take 2 seconds".
 
-### Four decisions behind today's plan: the Shadow becomes playable before its models and its clever computer player exist, what a save remembers, who repairs the tests, and how a hidden unit looks (all tracks, planned 2026-11-30-0427; in progress)
+### The Shadow is written and proven but waits one session on its branch; here is every number and text, so you can change any before it lands (data track, D44, 2026-11-30-2120, NOT MERGED, 0 fix rounds)
+
+**What was built.** The Shadow page became game data: 8 units, 10 buildings, 1 research, 2 spells, the faction's
+forest bonus and one plan for the computer player. Every number is the page's (`docs/factions/shadow.md`); a
+check compares each one, and QA changed 38 numbers one at a time to see that a check notices (36 did; the two
+that did not are the tower's attack numbers, BUG-2021). Two stale times on the Teblor page were corrected on
+the way (BUG-1990).
+
+**Why it is not in your game yet.** I merged the three branches on a copy before accepting. The game builds,
+starts and plays with the Shadow. But four of the studio's own slow test rows (old measurement reports of the
+Teblor's openings, run by name) fail there: they check that their data is "the game as it was at D33 / D34",
+and with a fourth faction in the files it no longer is. The data builder had moved every everyday test to a
+helper that takes the Shadow out first and missed these four (BUG-2023; three lines in two test files). The
+sim's inspector saw them fail and passed them to the data track; the data's inspector had not run them, so I
+ran them on the merged copy. Nothing is wrong with the Shadow itself; but I do not put
+known-failing tests on `main`, so the faction waits on its branch (`studio/2026-11-30-0427-data`) and lands
+first thing next session. **A tweak you write in the inbox before then lands with it.**
+
+**What you will see in the game when it lands.**
+
+- **"Shadow" in the skirmish setup's faction list**, for you and for a computer player
+  (`studio/review/2026-11-30-2120/m8v1-rehearsal-setup-four-factions.png`, taken on the copy). Its units are
+  plain capsules and its buildings boxes until their models (`m8v1-rehearsal-shadow-base.png`).
+- **Stand a group of Edur Warriors beside trees for 3 seconds without fighting: they turn dark and
+  see-through** (hidden). An enemy does not see them until a tower, a caster or any unit within 3 m finds them.
+  Thralls stay hidden while they chop. The Ram never hides.
+- **Shadow Archers hide anywhere by standing still for 3 seconds**; moving ends it. The first arrow from
+  hiding does half again the damage; the second does not.
+- **Hounds of Shadow** need Age II, hit 10 % harder for each other Hound within 8 m (up to 30 %), and the
+  eighth is refused: the button reads "7 / 7" and "Limit reached".
+- **The K'risnan Sorcerer's Shadow-step**: click a point up to 12 m away and the Sorcerer and your units
+  within 4 m of it are there at once, in the same formation; a Ram stays behind. **Summon Wraiths** is greyed
+  until you research Wraith-binding at the Blackwood Forge; then it makes 3 Wraiths beside the caster that
+  cost nothing and fade after 20 seconds.
+- **The Shadow computer player** builds, sends a first wave between 6 and 7 minutes and casts Summon
+  Wraiths. It does not raid, lay ambushes or use Shadow-step yet.
+
+**What changed (everything here is new; "why" is the page's reason).**
+
+| Unit | HP / armor | Attack | Speed | Cost gold / wood, pop | Why it is so |
+| --- | --- | --- | --- | --- | --- |
+| Thrall (worker) | 40 / 0 | 4 melee | 4.0 | 50 / 0, 1 | The standard worker |
+| Edur Warrior | 115 / 2 | 11 melee, x1.5 against mounted | 3.4 | 60 / 20, 1 | Lighter and quicker than other line infantry |
+| Shadow Archer | 50 / 0 | 9, range 15; first shot from hiding +50 % | 3.4 | 45 / 50, 1 | Hides by standing still 3 s |
+| Aptorian Stalker | 140 / 1 | 12 melee, x1.5 against light | 6.4 | 95 / 30, 2 | Fast raider, sees 20 m |
+| K'risnan Sorcerer | 60 / 0 | 9 magic, range 12, splash 1.5 m | 3.2 | 100 / 60, 2 | Two spells; finds hidden units within 10 m |
+| Edur Ram | 220 / 6 | 55 against buildings only | 2.6 | 150 / 120, 3 | The siege unit |
+| Hound of Shadow | 220 / 2 | 16 melee, +10 % per other Hound within 8 m (max +30 %) | 6.8 | 150 / 50, 3 | Age II; at most 7 alive |
+| Wraith (summoned) | 40 / 0 | 8 magic, melee reach | 4.5 | free, no pop | Lives 20 s; can never hide |
+
+| Building | HP | Cost gold / wood | Build time | Needs |
+| --- | --- | --- | --- | --- |
+| Edur Longhall (hall) | 2400 | 275 / 275 | 90 s | - |
+| Hearth-house (+8 pop) | 500 | 0 / 50 | 20 s | - |
+| Thrall Camp (drop-off) | 600 | 0 / 75 | 25 s | - |
+| Warrior Lodge | 1200 | 0 / 150 | 40 s | - |
+| Archer's Shade | 1200 | 0 / 150 | 40 s | - |
+| Shadow Kennels | 1200 | 75 / 150 | 45 s | a Warrior Lodge |
+| Blackwood Forge | 1000 | 100 / 100 | 40 s | - |
+| K'risnan Sanctum | 1200 | 150 / 150 | 50 s | Age II |
+| Ram Shed | 1400 | 150 / 200 | 55 s | Age II |
+| Shadow Spire (tower) | 800 | 50 / 125 | 35 s | Age II; shoots 10 at range 18, finds hidden units within 16 m |
+
+| Research / spell | Numbers |
+| --- | --- |
+| Wraith-binding (Forge) | 200 / 150, 45 s, needs Age II; unlocks Summon Wraiths |
+| Shadow-step | range 12 m, gathers units within 4 m, 1 s cast, 40 s cooldown; siege stays |
+| Summon Wraiths | 3 Wraiths for 20 s, 1 s cast, 50 s cooldown; needs Wraith-binding |
+| Faction bonus | beside or in a forest, 3 s without attacking or losing hit points: hidden; not siege |
+
+**The names and descriptions, as the game shows them.**
+
+- Shadow: "Grey-skinned sea clans and the Hounds of their dusk realm. They hide in forests, strike from stealth
+  and run down whoever flees."
+- Children of Shadow (the bonus): "Units other than siege that stand in or beside a forest and have not
+  attacked or lost hit points for 3 seconds become Stealthed."
+- Thrall: "Gathers gold and wood, raises buildings, and repairs them. Stays hidden at a forest edge while it
+  chops."
+- Edur Warrior: "A tall, grey-skinned spearman, lighter and quicker than most line infantry, who holds the
+  front and cuts down cavalry."
+- Shadow Archer: "Vanishes once it has stood still for 3 seconds, forest or not. Its first shot from hiding
+  deals 50% more damage."
+- Aptorian Stalker: "A long-limbed demon that sees far, raids worker lines and runs down archers and casters."
+- K'risnan Sorcerer: "Shadow-steps nearby soldiers across the field in an instant and blasts clumped foes with
+  dusk magic. Detects hidden units."
+- Edur Ram: "A blackwood ram that smashes buildings and cannot strike soldiers. Easy prey for melee troops."
+- Hound of Shadow: "A horse-sized hound: each other Hound within 8 m adds 10% damage, up to 30%. No more than
+  7 can live at once."
+- Wraith: "A spirit bound to fight for 20 seconds. It costs nothing, takes no population, and can never hide."
+- Edur Longhall: "The heart of an Edur village. Thralls bring gold and wood here, and it trains new Thralls."
+- Hearth-house: "A clan hearth under a turf roof for another family, raising your population cap by 8."
+- Thrall Camp: "A forward store where Thralls drop off gold and wood, so they spend less time walking."
+- Warrior Lodge: "Trains the Edur Warrior, the spearman who holds the line and stops cavalry."
+- Archer's Shade: "Trains the Shadow Archer, who disappears wherever it stands still."
+- Shadow Kennels: "Trains the Aptorian Stalker and the Hound of Shadow; needs a Warrior Lodge."
+- Blackwood Forge: "Forges blackwood weapons and armor for the clans, and Wraith-binding once you reach Age II."
+- K'risnan Sanctum: "Trains the K'risnan Sorcerer, who steps soldiers through shadow and binds Wraiths; needs
+  Age II."
+- Ram Shed: "Trains the Edur Ram, which batters down buildings; needs Age II."
+- Shadow Spire: "A dark spire that watches the forest edge, spots hidden enemies and shoots at intruders; needs
+  Age II."
+- Wraith-binding: "Binds the restless dead to the K'risnan: Sorcerers gain Summon Wraiths. Needs Age II."
+- Shadow-step: "Moves the caster and own soldiers within 4 m to a point up to 12 m away in an instant, keeping
+  their formation. Siege stays behind."
+- Summon Wraiths: "Summons 3 Wraiths beside the caster. They fight for 20 seconds, then fade."
+- The computer player's opening, "Forest ambush": "Warrior Lodge, Archer's Shade and Shadow Kennels first, then
+  a wave at 18 army pop."
+
+**Decisions (the data builder's and mine; you may revisit each; docs/01, the 2026-12-01 (a) row).**
+
+0. **Held, not landed with four known-failing test rows.** *The alternative:* land it now and fix the rows
+   next session. I did not, because the sim's next task re-measures every test match and its QA runs all the
+   slow tests, where rows already known to fail hide new ones. *The cost:* your saves stop loading twice (the
+   save format now, the new faction next session) and not once as I had planned.
+1. **What the page left open, chosen as the other factions have it:** unit sizes by class (foot 0.4 m, the
+   Stalker and the Hound 0.7, the Ram 0.9), the swing time before a blow (0.3 s melee, 0.4 s bow and magic),
+   the Archer's and the Spire's arrow and the Sorcerer's bolt (existing projectiles), the faction colours (ash
+   grey, slate, dusk violet). *The alternative* for each is a number in the Shadow's files.
+2. **The numbers ship as the page's first guess, with no balance change.** The computer player was measured for
+   the first time (32 matches): the first wave holds (6:17-7:07 with 18-20 army pop in every Normal match), but
+   it reaches Age II at 8:54-13:59 on Normal, and never on Raraku against the Malazan or the Whirlwind, where
+   the plan says 7:00; gold is what runs short. On Hard it lost to the Malazan (16:34) and the Whirlwind
+   (18:12), beat the Teblor (25:23). I filed this (BUG-2020) for the balance pass and did not tune now.
+   *The trade-off:* the Shadow computer player is weak for a few sessions, but the balance pass is measured
+   once, after the sim's two changes to how a winning computer player finishes a match.
+3. **The opening's description was cut to what holds.** The proposal ended "..., then Age II brings K'risnan
+   Sorcerers and Hounds"; the measurement does not bear that out on Normal, so the shipped text stops at the wave.
+
+**Rough edges.** BUG-2023 (S3; the four test rows; first thing next session). BUG-2020 (S3; above; the
+balance pass). BUG-2021 (S3; no check holds a Watch Tower's attack
+numbers to its page, for any faction; the data task after the landing). BUG-2022 (S4; Shadow-step's and the Sorcerer's
+descriptions say "soldiers" though Thralls are carried too, and the Sanctum's promises Wraiths without naming
+Wraith-binding; changed with the balance pass, so your saves break once more, not twice). Seeds 1 and 2 play the
+same match on a named map (each side has one opening), so the 24 Normal matches are 12 distinct ones. There is
+no water in the game yet, so "Shadow-step to the water's edge" could not be tried.
+
+**How to change it.** Every number and text will be in `game/data/factions/shadow/` (`units.json`,
+`buildings.json`, `techs.json`, `abilities.json`, `faction.json`, `ai.json`; today on the branch). Write in the
+inbox: "archer:
+delay 5", "hound: limit 5", "shadow-step: range 10", a name, a description, or "shadow ok". The full table with
+every field is on the Shadow page under "Owner review (D44, shipped)".
+
+### Hidden units look hidden, the Hound's button counts "5 / 7", and a locked spell is greyed (view track, M8-V1, 2026-11-30-2120, ACCEPTED, 2 fix rounds)
+
+**What was built.** What the screen needs on the day the Shadow lands, plus two small bug fixes. It is built
+and tested on stand-in data, so **in your game you see the first five points below once the Shadow is in (next
+session)**; the two fixes are in now. The pictures in `studio/review/2026-11-30-2120/` were taken on a copy of
+the game with the Shadow roster laid in.
+
+**What you will see in the game.**
+
+- **Your own hidden units, and an ally's, are drawn dark and see-through.** Put five Shadow Archers at a forest
+  edge and wait 3 seconds: they fade over a quarter of a second into dim silhouettes, and fade back when they
+  move or are struck (`m8v1-rehearsal-hidden-archers.png`, `m8v1-hidden-at-forest-zoom40.png`). Their health
+  bars, selection rings and order lines are drawn as always. Paused, the fade stands still; at game speed 2 or
+  4 it takes the same game time.
+- **An enemy's hidden unit is not drawn at all** until one of your detectors (a tower, a caster, any unit
+  within 3 m, or an ally's) finds it. Found, it is drawn with the same dim look and can be clicked. Struck (so
+  no longer hidden), it is drawn normally.
+- **An enemy you never saw leaves no body.** If your Catapult's splash kills a hidden enemy you had not found,
+  no corpse appears on the spot. A found one, a struck one and your own hidden units leave their corpse or
+  wreck as usual.
+- **A limited unit's button shows its count:** the Hound's reads "4 / 7" in the top right corner (alive plus
+  in training), and "7 / 7" greyed with "Limit reached" (`m8v1-rehearsal-hound-count.png`).
+- **A spell you have not unlocked is greyed, not hidden:** Summon Wraiths beside a lit Shadow-step
+  (`m8v1-rehearsal-sorcerer-spells.png`). Clicking it or pressing its key does nothing; its tooltip says what
+  it needs. It lights up the moment Wraith-binding finishes.
+- **Two fixes:** a tower's arrow fired on the same instant as a Catapult's empty swing is no longer taken for
+  the Catapult's stone (BUG-1988); a shot whose target is carried off by Shadow-step no longer jumps in height
+  (BUG-1971).
+
+**Decisions (mine; you may revisit each; docs/01, the 2026-12-01 (a) row).**
+
+1. **How dark and how see-through.** The builder's first values (45 % solid, half as bright) read only faintly
+   from the normal camera height, so I had them changed to 30 % solid and 70 % darker. *The trade-off:* now a
+   hidden figure is unmistakable, but its team colour is nearly gone, so your hidden unit and a found enemy's
+   look alike, and a pale colour's capsule can blend into sand (`m8v1-hidden-own-vs-found-enemy-zoom40.png`).
+   That is BUG-2013 and is the first item of the next view task: the hidden look keeps the team colour. Write
+   "hidden units: lighter" (or "darker", "more solid") to change the two values instead.
+2. **An unfound enemy leaves no corpse.** *The alternative:* show the corpse, which tells you where a hidden
+   unit died; I ruled that a leak.
+3. **Kept as built:** a hidden unit still casts its full shadow on the ground (an enemy's hidden unit is not
+   drawn, so its shadow is not either); a found enemy gets no extra "found" mark; loading a save in the middle
+   of the quarter-second fade shows the end of the fade at once.
+
+**Rough edges.** BUG-2013 (S3, above; next view task). The fade costs the graphics card a little when many
+units are hidden: measured within 0.1 ms a frame of before, with 1,000 figures of which 500 hidden. Shadow
+units and buildings are still capsules and boxes. Three bugs QA found were fixed inside the session (a build
+warning; the corpse of an unfound enemy; the same corpse on the first frame after loading a save).
+
+**How to change it.** The look's three values (how solid, how dark, how long the fade) are named in docs/04
+under "Ninth slice (M8-V1)"; write the change in the inbox, or "hidden look ok".
+
+### A Shift-queued Gather makes exactly one trip, and a save now remembers who stood at a draw and how a unit's last swing ended (sim track, M6-S18, 2026-11-30-2120, ACCEPTED, 1 fix round)
+
+**What was built.** Three small things that each needed the save file to change, done in one step, and the
+sim's own tests re-worded so they hold with a faction that hides, teleports and summons.
+
+**What you will see in the game.**
+
+- **Select a worker, Shift-right-click a gold mine, then Shift-right-click a spot:** the worker walks to the
+  mine, fills up, carries the load home, delivers it, and then walks to the spot. Before, it made that one
+  trip only if it happened to stand next to the mine when the order came up, and otherwise skipped it
+  (BUG-1490). A Gather that is last in the queue keeps gathering, as before. If the mine runs dry halfway, the
+  worker delivers what it has and goes on; if the mine is gone when it arrives, it goes on at once.
+- **Nothing else yet.** The other two things are stored for the screen to use next session: after loading a
+  save of a three-sided match that ended in a draw, the result screen will say "Draw" for the sides that stood
+  (today it can say "Defeat", BUG-1790), and a Catapult's arm will be drawn right after loading a save taken
+  just after a swing that threw nothing (BUG-1983).
+- **Your saves from before stop loading** (the save format went from 11 to 12). They will once more when
+  the Shadow lands next session (new game data); I had planned both for one session, and the Shadow's hold
+  split them.
+
+**Decisions (mine; you may revisit each; docs/01, the 2026-11-30 (b) and 2026-12-01 (a) rows).**
+
+1. **One trip means one trip, wherever the worker stands.** If the only drop-off building is still being
+   built, the worker waits beside it with its load like any worker, and the rest of its queue waits with it;
+   with no drop-off at all it keeps the load and goes on with its queue. *The alternative:* drop the load
+   and go on at once; not taken, a queued order should not throw resources away.
+2. **A swing counts as "released" when the arrow leaves or the blow is dealt, not when it lands.** That is the
+   moment the arm or the bow should be drawn as having let go.
+3. **One bug found by QA and fixed in the session (BUG-1996):** a swing cut short because its target was
+   killed by someone else one instant before the release was recorded as "released nothing" instead of "given
+   up". No effect on play; it would have drawn a Catapult's arm wrongly next session.
+
+**Rough edges.** None open from this task. No rule of the computer player changed, and no test match's pinned
+result moved.
+
+**How to change it.** Inbox: "queued gather: loop" would undo the one-trip rule (a queued Gather would then
+never let the rest of the queue run, which is why it was a bug).
+
+### Four decisions behind today's plan: the Shadow becomes playable before its models and its clever computer player exist, what a save remembers, who repairs the tests, and how a hidden unit looks (all tracks, planned 2026-11-30-0427; **played out 2026-11-30-2120: the save step and the screen work landed, the Shadow itself waits one session on its branch (decision 3's fallback, for four slow test rows: BUG-2023); the three entries above say how each turned out. Changed since the plan: the hidden look is darker and more see-through than first built, the Shadow computer player reaches Age II late (BUG-2020), and your saves stop loading twice, not once**)
 
 **What is planned.** Three tasks side by side. The data track writes the Shadow into the game as a fourth
 faction, exactly as its page describes it. The sim track changes the save file once, for three small things
@@ -7453,23 +7684,16 @@ in the inbox as before.
 
 What the view and data tracks need from the sim and can't add themselves (planned for the sim right
 after S1 / S2 bugs). **Trimmed 2026-11-27:** requests 1-59 not listed here are done or were notes;
-their full text is in `git show f40cb16e:studio/STATE.md`. Open:
+their full text is in `git show f40cb16e:studio/STATE.md`. **Built this session (M6-S18):** 60 (which
+seats stood at the draw: `World.StoodAtDraw(player)`) and 61 (how a unit's last swing ended:
+`World.Units.LastSwing[slot]`); docs/03 "For the view track (M6-S18)" says when each is written. The view
+reads both next session (BUG-1790's three-sided half, BUG-1983). Open:
 
-- **61 (from the view, M6-V36 question 3; BUG-1983): whether a unit's last swing released a shot.** A save
-  keeps the windup and cooldown counters but not whether the swing was given up, fired nothing or fired, so
-  after a load inside that cooldown the Catapult's arm (and a given-up Ram's log) is drawn as a throw once.
-  Wanted: one saved bit per unit (or the three-way note), with a read accessor under `ViewApi/`. With the
-  sim's next save-format step (with Request 60 and BUG-1490).
-- **60 (from the view, BUG-1790): which seats stood at the draw.** A save taken after a side falls past the draw
-  has no record of the order of the two events, so with three or more sides `Match.ResultFor` reads Defeat after a
-  load. Wanted: saved with the `DRAW` part, which seats were undefeated on the draw tick (a mask, or the draw tick
-  plus a defeat tick per seat), with a public read accessor. Also covers the dev-flag case QA noted (a third seat
-  that first builds after a draw). With the sim's next save-format change (with BUG-1490).
 - **56 (from D-R38): the Shadow's schema gaps** (`docs/factions/shadow.md` "Schema gaps"). **G1-G8 built**
-  (M8-2 to M8-6; docs/03 "For the data track (M8-5)" and "(M8-6)"; BUG-1936 fixed). **Open:** G9-G13 (the
-  Shadow computer player; G12 is its teleport cast) and G14 (a per-faction `counters` override), after the
-  roster is on `main`. For the view, when the roster lands: the count ("5 / 7") beside a limited unit's
-  button; a greyed spell button (`World.IsAbilityUnlocked`); a teleport event for an arrival effect, if wanted.
+  (the roster that uses them, D44, lands next session). **Open:** G9-G13 (the Shadow computer player: a raid, ambush
+  posts, an expansion beside a forest, the Shadow-step cast G12, a retreat into a forest) and G14 (a
+  per-faction `counters` override). After the two "a winner finishes" cures. For the view, if wanted: a
+  teleport event for an arrival effect.
 - **54 (from D32):** count only a real raid as "base defended" for the reserve rule (true in 14,088 of 22,926
   Teblor thinks to 15:00). Measure first; changes Normal AI play (a pin-move session).
 - **53, part two:** a cast condition for a buff on the caster's own fighters; a reading only so far.
@@ -7480,64 +7704,78 @@ their full text is in `git show f40cb16e:studio/STATE.md`. Open:
 
 ## Feature queue: sim track
 
-1. **The save-file riders (next; one save-format step, in the Shadow roster's session):** BUG-1490, Request
-   60, and one remembered bit for the view ("this swing released a shot": BUG-1983 and its family). Rules
-   50 / 82: the brief names the view scenes and content rows that pin saved bytes.
-2. **"A winner finishes a beaten side", cure 1 (QA full, a pin move):** an attack in progress takes in the
-   soldiers waiting at home once no enemy army unit has been seen for `ai.huntMemory` (docs/03
+1. **"A winner finishes a beaten side", cure 1 (next; QA full, a pin move):** an attack in progress takes in
+   the soldiers waiting at home once no enemy army unit has been seen for `ai.huntMemory` (docs/03
    "Implementation (M6-S17)", candidate 1; 50-80 lines). Measure: the Vathar Crossing 2v2 seed 1 match
-   (82,398). With BUG-1978 item 3.
-3. **Cure 2 (the session after, measured apart):** a hunt looks again where it last found buildings
+   (82,398). With BUG-1978 item 3. **The Shadow roster lands in the same session (D44-L):** its content rows
+   that seat a computer player (`Content/ShadowShippedDeterminismTests`, `ShadowShippedAiReportTests`,
+   `QA/Content/D44ShadowAiQaStressTests`) pin no literal hash, but the report's table on shadow.md goes stale
+   with any AI change: both briefs say so (rule 41), and the PLAN rehearses the two branches together.
+2. **Cure 2 (the session after, measured apart):** a hunt looks again where it last found buildings
    (candidate 2, about 60 lines; verify `HuntFindTick`'s second meaning against `BeginHunt`'s resume, or a
    new saved field). Measure: the two Pale Hills seed 1 tally matches (105,094; 90,357).
-4. Request 56 G9-G13: the Shadow computer player, once the roster is on `main`. BUG-1930 / 1931 (a short
-   design first). BUG-1894. Requests 54, 53 part two, 51.
+3. Request 56 G9-G13: the Shadow computer player (M8's third criterion, the sim's part). BUG-1930 / 1931 (a
+   short design first). BUG-1894. Requests 54, 53 part two, 51.
 
 ## Feature queue: view track
 
-1. **BUG-1988 first (one condition in `UnitViews.FiredThisTick`; `QaM6V36Test -- --strict` row (T) green),**
-   then the art item the plan finds unblocked: Shadow building models ahead of the roster (the kit builder,
-   as for the Teblor and the Whirlwind) if the building scenes tolerate a model with no data row yet.
-2. With the Shadow roster on `main`: the "5 / 7" count on a limited unit's button, a greyed spell button,
-   BUG-1971, Shadow unit models. After the save-format step: BUG-1790's three-sided half and BUG-1983.
+1. **Next: the view's clean-up, one session early (everything waiting is debt): BUG-2013 first** (the hidden look keeps the team colour: the team-coloured parts darkened about
+   half as much, a capsule darkened toward its team colour; zoom-40 pictures of all eight colours, own beside
+   a found enemy), **then the two saved values** (`World.StoodAtDraw` in `Match.ResultFor`: BUG-1790's
+   three-sided half; `World.Units.LastSwing` in place of the view's live swing note: BUG-1983), then BUG-1982
+   and BUG-1980 (a machine at a ramp's foot) if the budget allows.
+2. **The session after (the roster is on `main` by then): the Shadow's ten building models** (the kit builder, as for
+   the Teblor and the Whirlwind; the building scenes ask that every manifest model has a data row). Then
+   Shadow unit models (8: the Edur from the recoloured adventurers, the Wraith from the skeletons with a
+   ghost look; the Hound and the Aptorian need a pack or "AI models ok": ask the owner then).
 3. The mounted units and the War-dog once packs are on disk (owner). Owner-asked only: BUG-1987 ("ram:
    reach the wall"), "ram: bigger swing", BUG-1951, BUG-1910, "corral: add a hide tent", "catapult: ...",
-   "machines: ...", "wrecks: ...".
+   "machines: ...", "wrecks: ...", "hidden units: lighter".
 
 ## Feature queue: data track (owner reviews every landed task)
 
-0. Owner review tweaks from the inbox, whenever present (before roadmap work): "cadre_rush: 16 / 18",
-   "teblor bar: add an army floor", a Teblor step by name.
-1. **The Shadow roster as game data (next; a hash move; a fourth faction; the plan rehearses it first,
-   rules 54 / 55),** with D43's answers (docs/01 2026-11-29 (c) (4)) and a simple `ai.json`. **BUG-1990
-   first** (two cells of teblor.md; un-skip QA's row).
-2. BUG-1977 (un-skip `Content/D42CadreRushRuleReportTests`, re-print three Hard cells on malazan.md) after
-   the sim's second cure.
-3. The Shadow computer player's build orders once G9-G13 are built.
+0. Owner review tweaks from the inbox, whenever present (before roadmap work): any Shadow tweak ("archer:
+   delay 5", "hound: limit 5", a name), "cadre_rush: 16 / 18", "teblor bar: add an army floor", a Teblor
+   step by name.
+1. **Next: D44-L, land the Shadow roster (QA light plus the merge check; the data hash moves):** on a
+   fresh branch from `main`, merge `studio/2026-11-30-0427-data`; **BUG-2023 first** (the three call sites
+   in `QA/Content/D33TeblorRowQaStressTests` and `D34OrderQaStressTests` to
+   `ShadowShippedOff.TeblorOpeningBeforeDraw`; both classes by name in Release: 8 of 8); any owner tweak
+   from the inbox; the golden's header regenerated again only if a data byte changed.
+2. **BUG-2021** (content pins for every faction's Watch Tower attack numbers and detector radius, read
+   from the pages; tests only, no data byte; may ride with item 1).
+3. **The Shadow balance pass (after the sim's two cures; QA standard; one hash move):** BUG-2020 (Age II by
+   about 7:00-9:00 on Normal on every named map; gold is what runs short), BUG-2022's three descriptions in
+   the same move, the page's early-stealth warning measured. Then BUG-1977 (un-skip
+   `Content/D42CadreRushRuleReportTests`, re-print three Hard cells on malazan.md).
+4. The Shadow computer player's build orders per difficulty once G9-G13 are built.
 
-## Debt backlog (all tracks; the index is `studio/bugs/README.md`: S2 none, S3 36, S4 36 open)
+## Debt backlog (all tracks; the index is `studio/bugs/README.md`: S2 none, S3 37, S4 34 open on `main`)
 
 One line per open item that a next task names; everything else open is in the index.
 
-- **Sim (counter 1 / 4):** BUG-1974, BUG-1975 (S3, three matches end past the hour: the measure of the two
+- **Sim (counter 2 / 4):** BUG-1974, BUG-1975 (S3, three matches end past the hour: the measure of the two
   cures), BUG-1978 item 3 (S4, the no-site wait under the forced reserve: with cure 1), BUG-1930 (S3, the
-  blind re-scout misses a near mine), BUG-1931 (S4), BUG-1894 (S4), BUG-1490 (S4), BUG-1149 (S3, its
-  strict row stays skipped), BUG-1116 / 1068 (the Pale Hills four-seat family; M2's last worker is this).
-- **View (counter 2 / 4):** **BUG-1988 (S3, a tower's shot taken for the Catapult's: first next)**,
-  BUG-1987 (S4, the log stops short of the wall: the owner's to ask), BUG-1983 (S4, a swing that released
-  nothing, after a load; needs a saved bit), BUG-1982 (S3, a machine up to 0.27 m into a ramp's foot off
-  the test grid), BUG-1980 (S4), BUG-1971 (S4, latent), BUG-1951, BUG-1910 (S4, the owner's to ask),
-  BUG-1790's three-sided half (S3, waits for Request 60), BUG-1986 (S3, the stray file: closed when the
-  owner has deleted it). Notes: a Frenzied machine's arm is untested (none can be); the building scenes'
-  summary lines count by file presence; playback has no seek.
-- **Data (counter 0 / 4):** **BUG-1990 (S3, two stale times on teblor.md's Easy table: first next)**,
-  BUG-1977 (S3, the D42 rule report skipped: three Hard cells on malazan.md, after the sim's cures),
-  BUG-1967 (S3, no cure planned unless the owner adds an army floor), BUG-1856 (S4, kept).
+  blind re-scout misses a near mine), BUG-1931 (S4), BUG-1894 (S4), BUG-1149 (S3, its strict row stays
+  skipped), BUG-1116 / 1068 (the Pale Hills four-seat family; M2's last worker is this).
+- **View (counter 3 / 4; the next session is its clean-up, one early):** **BUG-2013 (S3, a hidden figure's team
+  colour is nearly gone: first next)**, BUG-1790's three-sided half (S3) and BUG-1983 (S4): both next, from
+  the sim's new saved values; BUG-1987 (S4, the log stops short of the wall: the owner's to ask), BUG-1982
+  (S3, a machine up to 0.27 m into a ramp's foot off the test grid), BUG-1980 (S4), BUG-1951, BUG-1910 (S4,
+  the owner's to ask), BUG-1986 (S3, the stray file: closed when the owner has deleted it). Notes: the
+  scene loop is 157 scenes; `QaV3Test` times out under three tracks' load on the base too (green alone); a
+  Frenzied machine's arm is untested (none can be); playback has no seek.
+- **Data (counter 1 / 4):** **BUG-2023 (S3, four Stress rows red with the roster merged: first next; it
+  holds D44)**; on the held branch and landing with it: BUG-1990 fixed, BUG-2021 (S3, no check on the Watch
+  Towers' numbers), BUG-2020 (S3, the Shadow computer player's late Age II: the balance pass), BUG-2022 (S4,
+  three Shadow descriptions: with the balance pass); BUG-1977 (S3, the D42 rule report skipped: after the sim's cures), BUG-1967 (S3, no cure
+  planned unless the owner adds an army floor), BUG-1856 (S4, kept).
 
 ## Recent sessions
 
 | Date | Session | Tasks | Result |
 | --- | --- | --- | --- |
+| 2026-11-30 | [2026-11-30-2120](sessions/2026-11-30-2120.md) | (the resume of the interrupted 2026-11-30-0427) sim **M6-S18** the save-file riders: a queued Gather makes one trip (BUG-1490), who stood at a draw, how a swing ended; save format 12 · view **M8-V1** hidden units look hidden, "5 / 7", a locked spell greyed (BUG-1988, BUG-1971) · data **D44** the Shadow roster as game data (held on its branch: BUG-2023, four Stress rows red once merged) | ACCEPT (sim, 1 fix round) / ACCEPT (view, 2) / REJECT (data, the merge only; 0) |
 | 2026-11-29 | [2026-11-29-2217](sessions/2026-11-29-2217.md) | sim **M6-S17** the count of what a winner does with a beaten side (two causes; no cure shipped; BUG-1976) · view **M6-V36** the Ram's log swings, a rushed Catapult keeps its arm down (BUG-1984) · data **D-H12** the clean-up: the held Shadow page work landed (BUG-1979), BUG-1968, BUG-1966 | ACCEPT x3 (0 / 0 / 0) |
 | 2026-11-29 | [2026-11-29-0917](sessions/2026-11-29-0917.md) | sim **M6-SH4** the clean-up (a beaten computer player saves for a soldier building, six small debts, every test match re-measured) · view **M6-V35** the Catapult's arm, the stone from the bucket, wrecks · data **D43** the Shadow page after M8-6 (held on its branch: BUG-1979) | ACCEPT (sim, over a QA FAIL; 1 fix round) / ACCEPT (view, 0) / REJECT (data, the merge only) |
 | 2026-11-28 | [2026-11-28-2357](sessions/2026-11-28-2357.md) | sim **M8-6** the Shadow's last rules on test data (the summoned slot, ability requirements, the computer player's summon, shots miss a teleported unit) · view **M6-VH11** the clean-up (machines on their wheels, the eased lean, tooling debt) · data **D42** three Teblor plans that meet the bar shipped; "Fast Age II" stays 16 (data hash moved) | ACCEPT x3 (fix rounds 1 / 0 / 0) |
@@ -7547,6 +7785,5 @@ One line per open item that a next task names; everything else open is in the in
 | 2026-11-27 | [2026-11-27-0817](sessions/2026-11-27-0817.md) | sim **M6-SH3** clean-up (the draw rule's exact "can still train", three AI cures, one pin re-measure) · view **M6-V31** the Whirlwind's ten building models · data **D-H11** clean-up | ACCEPT x3 (0 / 0 / 0) |
 | 2026-11-26 | [2026-11-26-1847](sessions/2026-11-26-1847.md) | sim **M6-S14** the AI-play session (hunt resume, worker floor, rally memory, re-scout count; data hash and save format moved) · view **M6-VH10** the clean-up · data **D39** shadow.md after the unit limit | ACCEPT x3 (fix rounds 1 / 0 / 0) |
 | 2026-11-26 | [2026-11-26-0717](sessions/2026-11-26-0717.md) | sim **M8-4** the unit limit · view **M6-V30** eight Teblor building models · data **D38** the three Teblor plans shipped | ACCEPT x3 (0 / 0 / 0) |
-| 2026-11-26 | [2026-11-26-0207](sessions/2026-11-26-0207.md) | sim **M7-9** a build order per difficulty · view **M6-V29** the draw on screen · data **D37** the Teblor plans measured | ACCEPT x3 (0 / 0 / 0) |
 
 Older sessions: the files in `studio/sessions/`.

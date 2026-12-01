@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-30-0427, task M6-S18 |
 | System | combat (`CombatSystem.DropSwing`, `UnitStore.LastSwing`, Request 61) |
-| Fixed by | |
+| Fixed by | M6-S18 fix round 1 (`0d9a03c6`): `CombatSystem.DropSwing(u, i, counted)`, `DropDeadReferences` passes `counted: true`. `SwingEndTests.GivenUp_WhenAShotLandingInPhase11_KillsTheTarget_TheTickBeforeTheRelease`, `GivenUp_WhenADefeatCollapsesTheTargetBuilding_TheTickBeforeTheRelease`, `QA/SwingEndQaTests` (2 rows), `QA/SwingEndRecheckQaTests` (4 rows; 3 red with the fix off). Producer, 2026-11-30-2120 ACCEPT |
 
 ## Repro
 1. `dotnet test sim/Rts.Sim.Tests --filter "FullyQualifiedName~QA.SwingEndQaTests"`
