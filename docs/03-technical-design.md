@@ -17607,15 +17607,20 @@ where each case already happens, no scan: the release tick (phase 10, the windup
 with no windup) writes `Released` when a projectile left (`ProjectileSystem.Fire` now says whether the store took it) or a
 melee hit was queued (`QueueHit` says whether the blow does damage), else `ReleasedNothing` (the target inside the minimum
 range, past range and grace); every place a windup is dropped before its release (`DropSwing`: `Disengage`, `Engage`'s new
-target, `StartAttack`, a building target out of sight in phase 10) writes `GivenUp` with two or more windup ticks still to
-run and `ReleasedNothing` with one (the drop happens on the tick it would have released: a target dead or gone that tick, a
-Stop applied that tick). Overwritten by the next swing; `None` again when the slot is freed or reused. Units only (a
+target, `StartAttack`, a building target out of sight in phase 10) writes `GivenUp` when the drop tick is before the release
+tick and `ReleasedNothing` on the release tick itself (a target dead or gone before that tick's phase 10, a Stop applied that
+tick). Before phase 10 one windup tick left means the release tick; after it (BUG-1996: `DropDeadReferences` in phase 11,
+for a target killed by a blow or a landing shot, and in phase 11b after a defeated seat's collapse) phase 10 has already
+counted the tick, so a windup still running there is always `GivenUp` (`DropSwing`'s `counted`). Overwritten by the next swing; `None` again when the slot is freed or reused. Units only (a
 building's attack keeps none). **Saved, not hashed** (docs/01 2026-11-30 (b) (2)). A melee hit queued on the release tick
 whose victim another hit kills earlier in that tick's phase 11 still reads `Released` (the blow was dealt; the view swings).
 Tests (`SwingEndTests`): the four values on the Crossbowman, the Heavy Infantry, the Catapult and the Battering Ram at the
 ticks named below, each the same after a save inside the cooldown and 20 ticks on; a reused slot; a later swing overwriting;
-a recorded brawl of all four kinds with Stops mid-windup, 600 ticks: every unit's value equal on every tick live, in a twin
-loaded at tick 300 and in playback (all four values seen). `SwingEndAllocationTests` (serial): 2,000 units fighting (a 1,000
+a recorded brawl of all four kinds with Stops mid-windup and Stops on the release tick (fix round 1: before BUG-1996's fix
+the brawl read `ReleasedNothing` only from the wrong phase-11 drops; the Stops go to the loaded twin too), 600 ticks: every
+unit's value equal on every tick live, in a twin loaded at tick 300 and in playback (all four values seen). BUG-1996's
+routes: `GivenUp_WhenAShotLandingInPhase11_KillsTheTarget_TheTickBeforeTheRelease` and
+`GivenUp_WhenADefeatCollapsesTheTargetBuilding_TheTickBeforeTheRelease` (QA's `SwingEndQaTests` pins the melee blow). `SwingEndAllocationTests` (serial): 2,000 units fighting (a 1,000
 v 1,000 mixed brawl) for 200 ticks, 0 bytes, values written inside the measured ticks.
 
 **For the view track (M6-S18).** Read-only, between ticks:
@@ -17625,8 +17630,8 @@ v 1,000 mixed brawl) for 200 ticks, 0 bytes, values written inside the measured 
   no-shot rule (BUG-1984), replacing the view's own live notes. With `T` the tick whose phase 10 starts a windup of `W`
   ticks (`AttackDef.WindupTicks`): `Released` / `ReleasedNothing` are written on tick `T + W` (phase 10), so they read so
   between ticks from `TickNumber == T + W + 1`; `GivenUp` on the tick the windup is dropped (phase 1 for an order, 7 for a
-  target lost or switched, 10 for a target gone), when that tick is before `T + W`; a drop on tick `T + W` itself reads
-  `ReleasedNothing`. The value stays until the next swing ends; read it with the unit's generation (a freed slot is `None`).
+  target lost or switched, 10 for a target gone, 11 / 11b for a target killed or collapsed in that tick), when that tick is
+  before `T + W`; a drop on tick `T + W` itself reads `ReleasedNothing`. The value stays until the next swing ends; read it with the unit's generation (a freed slot is `None`).
   `Released` is written when a shot or a hit is made, not when it lands.
 
 **D. The format step (11 -> 12).** `SaveFormat.CurrentVersion` 12 for every save; `OldestReadVersion` 12, so a format-11 save
@@ -17681,9 +17686,11 @@ alone: PASS, printing only `QaM6V29Test`'s two known BUG-1790 three-side lines (
 3. **`Released` is written when the shot leaves or the hit is queued**, not when it lands: a melee hit whose victim another
    hit kills earlier in the same phase 11 still reads `Released`. Recommendation: keep (the swing happened; the view draws
    the arm or log swinging, which is right).
-4. **A windup dropped on its release tick reads `ReleasedNothing`, not `GivenUp`** (a target killed in the tick before and
-   seen gone in phase 7 or 10 of the release tick; a Stop applied on it): the view's counters on that tick are a release's.
-   Recommendation: keep.
+4. **A windup dropped on its release tick reads `ReleasedNothing`, not `GivenUp`** (a target gone before phase 10 of the
+   release tick, by a cancel, an ability or a summon's expiry in that tick; a Stop applied on it): the view's counters on
+   that tick are a release's. Corrected in fix round 1 (BUG-1996): a target killed by a blow or a landing shot in phase 11,
+   or collapsed in phase 11b, is dropped in that same phase, after phase 10 has counted the tick, so on tick `T + W - 1` it
+   reads `GivenUp` (the drop is before the release tick), not `ReleasedNothing` as first written. Recommendation: keep.
 5. **The second and third starts of criterion 1 are red on the base only on the bit**, not by behaviour: popped in reach,
    the base already made one trip (BUG-1490 case 2). Recommendation: accept (the first start, the edges and the twins are
    red by behaviour).

@@ -173,6 +173,73 @@ public class SwingEndTests(ITestOutputHelper output)
         AssertSurvivesASaveInTheCooldown(s, SwingEnd.ReleasedNothing);
     }
 
+    /// <summary>
+    /// BUG-1996, the landing route: the Crossbowman's windup is counted down to its last tick in phase 10, and a shot (another
+    /// player-0 Crossbowman's, one tick from landing) kills its target in phase 11 of that same tick, one tick before the
+    /// release. <c>DropDeadReferences</c> drops the windup after phase 10's count: given up, not released nothing.
+    /// </summary>
+    [Fact]
+    public void GivenUp_WhenAShotLandingInPhase11_KillsTheTarget_TheTickBeforeTheRelease()
+    {
+        Scene s = Make(Kind.Ranged);
+        while (s.U.WindupTicks[s.I] > 2) s.Sim.Tick();
+        Assert.Equal(2, s.U.WindupTicks[s.I]);
+        EntityHandle shooter = CombatScenes.Place(s.Sim, 0, CombatScenes.Crossbowman, CombatScenes.At(s.Sim, 40, 40));
+        s.U.Hold[shooter.Index] = true;
+        Vector2 tp = s.U.Position[s.Target.Index];
+        // Half a meter out at a meter a tick: it lands in the next tick's phase 11.
+        Assert.True(s.Sim.World.Projectiles.TrySpawn(tp + new Vector2(0f, 0.5f), tp, 1f, s.Attack.ProjectileTypeId, 0,
+            CombatScenes.Crossbowman, shooter, s.Target, false));
+        s.U.Hp[s.Target.Index] = 1;
+        s.Sim.Tick();
+        Assert.False(s.U.IsAlive(s.Target), "the shot must kill the target in phase 11 of this tick");
+        AssertGivenUpTheTickBeforeTheRelease(s);
+    }
+
+    /// <summary>
+    /// BUG-1996, the collapse route: the Ram's windup is counted down to its last tick in phase 10; in phase 11 a player-0
+    /// Heavy Infantry's blow kills player 1's last unit, so in phase 11b player 1 is defeated and its house (the Ram's target)
+    /// collapses, one tick before the release. <c>DropDeadReferences</c> after the collapse: given up.
+    /// </summary>
+    [Fact]
+    public void GivenUp_WhenADefeatCollapsesTheTargetBuilding_TheTickBeforeTheRelease()
+    {
+        Scene s = Make(Kind.Ram);
+        Assert.True(s.Attack.WindupTicks >= 2, "the row needs a windup of two ticks or more");
+        while (s.U.WindupTicks[s.I] > 2) s.Sim.Tick();
+        Assert.Equal(2, s.U.WindupTicks[s.I]);
+        UnitStore u = s.U;
+        int keeper = -1;
+        for (int i = 0; i < u.Capacity; i++) if (u.Alive[i] && u.Owner[i] == 1) keeper = i;
+        Assert.True(keeper >= 0, "player 1 has no unit");
+        var keeperHandle = new EntityHandle(keeper, u.Generation[keeper]);
+        CombatScenes.Spot(s.Sim, 0, keeperHandle);
+        GameData d = s.Sim.World.Data;
+        int hi = CombatScenes.HeavyInfantry;
+        EntityHandle killer = CombatScenes.Place(s.Sim, 0, hi, u.Position[keeper] + new Vector2(0f, d.Units[hi].Radius * 2f + 0.05f));
+        u.Target[killer.Index] = keeperHandle;
+        u.TargetIsBuilding[killer.Index] = false;
+        u.Hold[killer.Index] = true;
+        u.State[killer.Index] = UnitState.Attacking;
+        u.WindupTicks[killer.Index] = 1; // releases in the next phase 10, the hit lands in its phase 11
+        u.CooldownTicks[killer.Index] = d.Units[hi].Attack.CooldownTicks;
+        u.Hp[keeper] = 1;
+        Assert.False(s.Sim.World.IsDefeated(1));
+        s.Sim.Tick();
+        Assert.False(u.IsAlive(keeperHandle), "the blow must kill player 1's last unit in phase 11");
+        Assert.True(s.Sim.World.IsDefeated(1), "player 1 must be defeated in phase 11b");
+        Assert.False(s.Sim.World.Buildings.IsAlive(s.Target), "the house must collapse in phase 11b");
+        AssertGivenUpTheTickBeforeTheRelease(s);
+    }
+
+    /// <summary>The windup is gone, less than a windup of the cooldown has run (the view's "before the release"), and the sim reads given up.</summary>
+    private static void AssertGivenUpTheTickBeforeTheRelease(Scene s)
+    {
+        Assert.Equal(0, s.U.WindupTicks[s.I]);
+        Assert.Equal(s.Attack.WindupTicks - 1, s.Attack.CooldownTicks - s.U.CooldownTicks[s.I]);
+        Assert.Equal(SwingEnd.GivenUp, s.U.LastSwing[s.I]);
+    }
+
     private static void Step(UnitStore u, int i, Vector2 to)
     {
         u.Position[i] = to;
@@ -230,7 +297,8 @@ public class SwingEndTests(ITestOutputHelper output)
 
     /// <summary>
     /// A recorded brawl built by commands on an open generated map (Heavy Infantry, Crossbowmen and Catapults against Raiders,
-    /// Desert Archers and Battering Rams, a Malazan hall for the Rams; a Stop to one unit every 7 ticks), 600 ticks: every
+    /// Desert Archers and Battering Rams, a Malazan hall for the Rams; every 7 ticks a Stop to one unit mid-windup and one to a
+    /// unit whose Stop applies on its release tick), 600 ticks: every
     /// unit's value equals the live run's on every tick in playback, and in a twin loaded from a save at tick 300. All four
     /// values are seen.
     /// </summary>
@@ -276,12 +344,29 @@ public class SwingEndTests(ITestOutputHelper output)
         var live = new SwingEnd[ticks + 1][];
         var seen = new int[4];
         Simulation? loaded = null;
+        // A Stop sent after the save goes to the loaded twin too, so the two run on alike.
+        void Stop(int k)
+        {
+            Command stop = Command.Stop(u.Owner[k], new EntityHandle(k, u.Generation[k]));
+            sim.Enqueue(stop);
+            loaded?.Enqueue(stop);
+        }
         while (sim.TickNumber < ticks)
         {
             if (sim.TickNumber % 7 == 0)
             {
                 int pick = (sim.TickNumber / 7 * 13) % u.Capacity;
-                if (u.Alive[pick] && u.WindupTicks[pick] > 1) sim.Enqueue(Command.Stop(u.Owner[pick], new EntityHandle(pick, u.Generation[pick])));
+                if (u.Alive[pick] && u.WindupTicks[pick] > 1) Stop(pick);
+                // BUG-1996: and one to the next unit two ticks from its release, so the Stop applies (phase 1, two ticks on)
+                // on its release tick: released nothing. Before the fix the brawl read that value only from phase-11 drops
+                // the tick before a release, which are given up.
+                for (int j = 1; j < u.Capacity; j++)
+                {
+                    int k = (pick + j) % u.Capacity;
+                    if (!u.Alive[k] || u.WindupTicks[k] != 2) continue;
+                    Stop(k);
+                    break;
+                }
             }
             if (sim.TickNumber == saveAt) loaded = SaveTestRun.Load(TestSim.Data, SaveTestRun.Save(sim));
             sim.Tick();
