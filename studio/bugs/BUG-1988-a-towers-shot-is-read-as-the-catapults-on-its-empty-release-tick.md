@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S3 |
-| Status | open |
+| Status | fixed (M8-V1) |
 | Found | 2026-11-29-2217, task M6-V36 (QA) |
 | System | unit views (BUG-1984's cure: `UnitViews.FiredThisTick`) |
-| Fixed by | |
+| Fixed by | M8-V1 (`UnitViews.FiredThisTick` through `UnitViews.IsUnitsShot`; view only) |
 
 ## Repro
 1. `dotnet build RtsGame.sln`, then `& $env:GODOT --headless --path game res://tests/QaM6V36Test.tscn`.
@@ -41,3 +41,13 @@ The Catapult throws a stone that never leaves: BUG-1984 itself, in this case.
   The cost is BUG-1984's look, not state.
 - S3, not S2: the criteria name `QaM6V35Test` rows (N), which pass; this is a case the QA focus named, outside them.
   BUG-1984 itself was S3. The fix is one condition, so it is cheap to take in a fix round.
+
+## Fix (M8-V1)
+- `UnitViews.FiredThisTick` counts a shot as the unit's only when its attacker is not a building: `UnitViews.IsUnitsShot(ends,
+  unit)` is `ends.Live && !ends.AttackerIsBuilding && ends.Attacker == unit`. `NoShotArmTest`'s `NewShots` / `ShotsInAir` use
+  the same rule.
+- `QaM6V36Test -- --strict` passes: row (T) prints "QA M6-V36 KNOWN BUG-1988 row now passes" (noted NoShot, stone hidden on 0
+  frames, arm last away 7 ticks after the release).
+- `NoShotArmTest` (K), new: in a match of its own the tower in building slot 1 and the Catapult in unit slot 1, both generation 1
+  (handles alias), the tower's shot on the Catapult's empty release tick: noted NoShot, stone hidden on 0 frames, arm at rest 7
+  ticks after. Red on the base (noted Fired, stone hidden on 246 frames, arm last away 81 ticks).

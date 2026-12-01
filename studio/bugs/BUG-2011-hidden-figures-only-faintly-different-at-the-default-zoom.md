@@ -1,0 +1,34 @@
+# BUG-2011: At the default zoom a hidden figure reads only faintly different; the developer's pictures were taken closer than the closest zoom
+
+| Field | Value |
+| --- | --- |
+| Severity | S3 (readability; the constants are the owner's to tune) |
+| Status | open |
+| Found | 2026-11-30-0427, task M8-V1 (QA) |
+| System | view: `UnitViews` hidden look (`HiddenOpacity` 0.45, `HiddenDarkness` 0.5) |
+| Fixed by | |
+
+## Repro
+Windowed: `& $env:GODOT --path game res://tests/QaM8V1Test.tscn -- --shots <dir>` (and again with `--placeholder`). It
+saves `qa-open-zoom40.png` / `qa-open-zoom60.png` (own grey-blue and ally orange: a capsule, a Heavy, a Crossbowman and
+a Catapult hidden in the back row, the same walking seen in front, own selected, all hurt so the bars show) and
+`qa-forest-zoom40.png` / `-60` (six figures hidden at a forest edge, one seen Heavy walking).
+
+## Expected
+Brief M8-V1 C: an own or allied hidden unit is "a dark, see-through figure, plainly different from a normal one at the
+default zoom (40) and in every team colour". Rule 92 asks for the developer's own picture at the default zoom.
+
+## Actual
+- The developer's pictures (`stealth-own-ally.png`, `stealth-colours-1-4.png`, `-5-8.png`) are at zoom 20 and 18
+  (`Camera.SetZoom(20f)` / `(18f)` in `StealthViewTest`); the camera's range is 20 to 60, default 40. None is at the
+  default zoom.
+- At zoom 40 a hidden capsule is plainly different (own grey: pixel (100, 103, 104) hidden against (126, 134, 145) seen).
+  A hidden figure is about 12 px tall and reads as a fainter, browner smudge of itself: told apart side by side and by
+  the white stealth mark over it, but not "plainly" on its own. At zoom 60 (fully out) only the mark tells them apart.
+- A light team colour gets pale, not dark: the ally's (orange) hidden capsule on sand is (208, 171, 104) against (239,
+  193, 91) seen and (193, 181, 142) ground. It reads as "faded into the sand" rather than "dark".
+
+## Notes
+Not a FAIL: every unit does change, the mark is there, and the numbers are view constants the brief asks the owner to
+judge (docs/04 "Ninth slice (M8-V1)"). Options for the owner: a lower `HiddenOpacity` (0.3) or a stronger
+`HiddenDarkness` (0.7) for figures; or a rim or outline at far zoom. The developer should retake the pictures at zoom 40.
