@@ -680,8 +680,77 @@ place), so QA can verify it.
 ## Sim track
 
 ### Current session plan
-None yet: the next PLAN writes it here. (The plan of 2026-11-30-0427 / 2120, M6-S18, was accepted; its
-brief is in `git show 891f6426:studio/handoff.md`.)
+**Session 2026-12-01-0345, sim: M8-7 (feature, QA light). Design the Shadow computer player's ambush rules
+(Request 56 G9-G13) and check the premises of the two "a winner finishes" cures; no game rule changes.**
+Cure 1 (QA full, every AI pin re-measured) is put off one session on purpose: usage is 48 % against the
+owner's 60 % cap, and the Shadow roster lands alone this session (rule 41).
+
+Goal: the next three sim tasks (cure 1, cure 2, the Shadow computer player) each start from a checked
+premise and a written design, so none of them spends a fix round on a wrong assumption (rule 85). This task
+writes docs and by-name probes only.
+
+Scope:
+- **A. Cure 2's premise (probe).** A new Soak class `Stress/HuntFindProbeTests` (by name, Release; reuse
+  `Stress/WinnerFinishTraceTests`' match set-ups M2 "Pale Hills seed 1, Hard seat 0" and M3 "Pale Hills
+  seed 1, Hard seat 1"). For each think of the winning seat while it hunts: `Board.HuntFindTick`,
+  `Board.HuntFindPoint`, the distance from the find point to each enemy building still standing, and
+  whether a unit standing on the find point would see one (the sight radius from the data). Answer in
+  docs/03: is the find point within sight of the leftover buildings (the trace says "likely" near
+  (328, 404)); what `MilitaryManager.BeginHunt`'s resume and `WasCut` / `CutPoint` read from the same two
+  fields (`MilitaryManager.cs` about lines 317-361 and 817); can "once `ai.huntMemory` has passed since
+  `HuntFindTick`, go to `HuntFindPoint` and move the stamp to now" share the field with those readers, or
+  does it need a new saved field (a format step to 13) or can the value be derived. Recommend one.
+- **B. Cure 1's trigger (probe, same class or the trace's own counters).** In M1 (Vathar Crossing 2v2
+  seed 1): on how many thinks, and from which tick, would the condition "a wave is out, no enemy army
+  unit seen for `ai.huntMemory` (`Board.EnemyArmyTick`), free army units that are not wave members exist"
+  have been true, and how many units it would have taken in. A table in docs/03.
+- **C. The design of G9-G13**, a new docs/03 section "Design (M8-7): the Shadow computer player". For
+  each of G9 (raid), G10 (ambush posts / rally near a forest), G11 (expand beside a forest at an army
+  size), G12 (the Shadow-step cast), G13 (retreat into a forest): the data shape (field names, in the
+  opening in `ai.json` or in `rules.json`, defaults), the loader's validation, the rule as the seat reads
+  it through its own fog-filtered view, the state it keeps (saved? hashed? a format step?), why a seat
+  whose data lacks the field plays exactly as today, rough size, the tests it needs, and which pinned
+  rows could move. Then an order of building, and the smallest set that makes M8's third criterion
+  ("Shadow AI with ambush behavior") honest. Read the page's wishes from `docs/factions/shadow.md` ("AI
+  build order (Normal)", "Schema gaps (D-R38)") and the roster's plan with
+  `git show origin/studio/2026-11-30-0427-data:game/data/factions/shadow/ai.json`.
+- A section "Questions for the Producer (M8-7)" in docs/03, each with a recommendation (rule 67).
+- OUT of scope: any change under `sim/Rts.Sim/**` (no rule, no loader, no field), `game/**`, `tools/**`,
+  `docs/factions/**` (the data track's), any pin, the golden replay, any default-loop test.
+
+Acceptance criteria:
+1. `git diff --stat` against the base shows only `docs/03-technical-design.md` and new files under
+   `sim/Rts.Sim.Tests/Stress/`.
+2. `HuntFindProbeTests` is `[Trait("Category", "Soak")]`, passes by name in Release, asserts nothing about
+   play, and its printed tables are in docs/03 as printed.
+3. docs/03 answers A with numbers for M2 and M3, "the premise holds / does not hold", the field question
+   with the code lines it rests on, and one recommendation with the alternative.
+4. docs/03 carries B's table for M1.
+5. docs/03 carries C: all eight points for each of G9-G13, the order, the smallest set.
+6. The Questions section exists.
+7. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings; the default loop,
+   `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"` (never a
+   bare `dotnet test sim/Rts.Sim.Tests`), 0 failed with the same counts as `main` (11,690 / 20 skipped).
+
+Design references: docs/03 "Implementation (M6-S17)" (the two candidates), "Implementation (M6-SH4)" (the
+per-item table), "Implementation (M8-5)" and "(M8-6)" (the teleport guard, the summon cast);
+docs/01 2026-11-29 (d) (1) (the cures' bar); `docs/factions/shadow.md` as above; CLAUDE.md rules 3, 4, 6.
+
+Tests required: the one Soak probe class. No unit test (nothing changes).
+
+Constraints: the AI reads the world only through its fog-filtered view (a design that needs the true
+position of an enemy is wrong); every number in data, generic fields any faction could use; no
+wall clock, no unordered iteration in what you propose. Write only inside
+`C:\Dev\rtsGameProject\.claude\worktrees\studio` by absolute path (rule 87). Record the PID of every
+`dotnet test` you start and end only those (rule 69). Each trace match takes 1-2 minutes in its own
+process.
+
+QA focus (light): re-run the probe by name; check three of its printed figures against the code and the
+data by hand; check every claim in A about `BeginHunt`, `WasCut` and the save against the source lines;
+attack the design where it could break a rule: a rule that needs unfogged knowledge, a field that changes
+play for a faction without it, state that is hashed or saved without a format step being named, a number
+left in C#. A wrong factual claim about today's code = FAIL for one fix round. Suites: the probe, the
+default loop, the `--no-incremental` build; no Stress, no Perf.
 
 ### Where we are
 M6-S18 accepted (1 fix round): the save-file riders (BUG-1490's one trip, `World.StoodAtDraw`,
@@ -749,8 +818,79 @@ a design), BUG-1931 (S4), BUG-1894 (S4); that does not: BUG-1149's strict row.
 ## View track
 
 ### Current session plan
-None yet: the next PLAN writes it here. (The plan of 2026-11-30-0427 / 2120, M8-V1, was accepted; its
-brief is in `git show 891f6426:studio/handoff.md`.)
+**Session 2026-12-01-0345, view: M6-VH12 (hardening, one session early; QA standard). A hidden figure
+keeps its team colour (BUG-2013), and the result screen and the machines' arms read the sim's two new
+saved values (BUG-1790's three-sided half, BUG-1983).**
+
+Goal: among hidden figures the player can tell their own from a found enemy's at the default zoom, and
+two view answers that were wrong after a load (who drew in a match of three or more sides; a machine's
+arm after a given-up swing) come from the saved sim values instead of the view's own live notes.
+
+Scope:
+- **1. BUG-2013 first.** A model: `team_colour.gdshader`'s `hidden_dark` darkens the team-coloured part
+  about half as much as the rest (per instance; the shared material untouched). A capsule: the dark
+  overlay goes toward a darkened team colour, not black (shared materials made in `Bind`, or the
+  capsule's own albedo: pick one and say why in docs/04). `UnitViews.HiddenOpacity` / `HiddenDarkness`
+  stay the named values for the owner. Pictures at zoom 40, on sand and on dark ground, all eight player
+  colours, an own hidden row beside a found enemy's hidden row, and one picture taken halfway through
+  the 0.25 s ease.
+- **2. BUG-1790, three or more sides.** `Match.ResultFor` reads `World.StoodAtDraw(player)`; live, after
+  a load and in playback give the same result. `QaM6V29Test`'s two `KNOWN BUG-1790` lines become checks.
+- **3. BUG-1983.** `UnitViews`' swing note comes from `World.Units.LastSwing[slot]` (read with the unit's
+  generation; docs/03 "For the view track (M6-S18)" says on which tick each value is written), so a
+  save loaded in a given-up swing's cooldown shows no extra swing. `QaM6V35Test -- --strict` row (B) and
+  `NoShotArmTest` (L) become plain checks.
+- A read-only accessor under `sim/Rts.Sim/ViewApi/` is allowed if you want one (both fields are public).
+- OUT of scope: BUG-1982, BUG-1980, BUG-1987, any model or asset, `game/data/**`, any `sim/` file
+  outside `ViewApi/`, the look's two constants (the owner's to change), new features.
+
+Acceptance criteria:
+1. In the zoom-40 pictures an own hidden figure and a found enemy's of another colour can be told apart
+   at real size, in every one of the eight colours on both grounds, and a hidden figure is still plainly
+   different from a seen one (BUG-2011's pictures retaken beside them). The scene also prints the mean
+   on-figure colour of each hidden colour: measured and reported, not a pass / fail figure. Bone on sand
+   is the known hard case: report it by name.
+2. `StealthViewTest`'s colours row checks, per colour, that a hidden figure's team-coloured part is
+   darkened less than the rest of the figure (a model: the shader's two factors; a capsule: the overlay's
+   colour is not grey). Red on the base, where both are darkened alike.
+3. The hidden look's frame cost: `HiddenLookBenchTest` head against base in the same window, within
+   0.3 ms, 0 bytes allocated a frame; no material is copied per unit.
+4. A three-sided match that ends in a draw with one seat out: the result reads Draw for every seat that
+   stood, live, after save and load at a tick past the draw, and in playback (`QaM6V29Test` strict, plus
+   a row of your own that is red on the base).
+5. A machine saved in the cooldown of a given-up swing and loaded draws no swing and no stone or log
+   (`QaM6V35Test -- --strict` and `NoShotArmTest` wholly green; a row red on the base).
+6. docs/04 gains a "Clean-up (M6-VH12)" section; the three bug files get a developer patch (paths
+   relative to the repo root).
+7. `dotnet build RtsGame.sln --no-incremental` 0 / 0; `powershell -File tools/qa/smoke.ps1` PASS; the
+   scene loop green (156 scenes; `QaV3Test` with `-TimeoutSec 1200`; a wall-clock row that fails under
+   load is re-run alone). If a `ViewApi` file was added: the default loop,
+   `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"`, 0 failed
+   (never a bare `dotnet test sim/Rts.Sim.Tests`).
+8. Nothing changed under `game/data/` or under `sim/` outside `ViewApi/`.
+
+Design references: docs/01 2026-12-01 (a) (2) (BUG-2013's ruling); docs/04 "Ninth slice (M8-V1)";
+docs/03 "For the view track (M6-S18)"; the three bug files; CLAUDE.md rule 7 (views hold no gameplay
+state: after this task the swing note is the sim's).
+
+Tests required: the scene rows named above, each red on the base where the criterion says so.
+
+Constraints: no player-facing text in C#; no per-unit material copies; nothing under `sim/` but a
+read-only `ViewApi` accessor that never changes state, the tick or the hash. Write only inside
+`C:\Dev\rtsGameProject\.claude\worktrees\studio-view` by absolute path, never in the owner's checkout
+(rule 87). Record the PID of every Godot and `dotnet test` you start and end only those (rule 69). Look
+at your own pictures before you report.
+
+QA focus (standard): look at the pictures at real size: "an own hidden figure and a found enemy's cannot
+be told apart in some colour or on some ground" = FAIL for one fix round (rule 92); so is "a hidden
+figure no longer reads as hidden" (BUG-2011 back). Try the halfway-eased frame, a hidden model beside a
+hidden capsule, the Catapult, and the eight colours on dark ground. The roster is not on this branch: on
+a scratch clone that merges `origin/studio/2026-11-30-0427-data`, take one picture of hidden Shadow
+Archers and Edur Warriors in two colours (rule 56). For item 2: three and four sides, a seat that falls
+before, on and after the draw tick, save / load on each side of it, playback. For item 3: every
+`SwingEnd` value across a save at each tick of windup and cooldown, a Catapult and a Ram, a freed slot
+reused by another unit. Run the bench after the other tracks' suites have ended if you can (the data
+track runs a long Stress pass this session); say what else was running (rule 77).
 
 ### Where we are
 M8-V1 accepted (2 fix rounds, the maximum): the hidden look, the limit count, the greyed spell, BUG-1988
@@ -819,8 +959,71 @@ BUG-1982, BUG-1980, BUG-1986.
 ## Data track
 
 ### Current session plan
-None yet: the next PLAN writes it here. (The plan of 2026-11-30-0427 / 2120, D44, is in
-`git show 891f6426:studio/handoff.md`; its work is on the held branch.)
+**Session 2026-12-01-0345, data: D44-L (feature, QA light plus the named runs). Land the Shadow roster:
+fix BUG-2023 on the held branch, then merge.**
+
+**How the branch proceeds (for the conductor):** not a plain resume. Keep the data worktree on
+`studio/2026-11-30-0427-data`. (1) Merge `origin/main` (`2fcda68a`) into it first; the only conflicts are
+`studio/bugs/README.md` and `studio/qa/coverage.md`: take `origin/main`'s side of both (the Producer
+re-writes them at the ACCEPT). (2) A game-dev step with the brief below. (3) QA. Diff base for QA and the
+ACCEPT: `origin/main` (`2fcda68a`). **Rehearsed by the Producer at this PLAN** (scratch clone
+`prod0345-land`: `2fcda68a` + the branch, those two conflicts only, build `--no-incremental` 0 / 0, the
+three call sites changed, the two classes by name in Release: **8 passed / 0 failed** in 4 m 11 s).
+
+Goal: the Shadow becomes playable on `main`. D44's content was inspected and passed last session; the
+only thing between it and `main` is four of the data track's own Stress rows that still build "the game
+as it was at D33 / D34" without taking the Shadow out first (BUG-2023).
+
+Scope:
+- If the conductor has not merged `origin/main` yet, do it first as above.
+- **BUG-2023:** in `sim/Rts.Sim.Tests/QA/Content/D33TeblorRowQaStressTests.cs` (line 93) and
+  `sim/Rts.Sim.Tests/QA/Content/D34OrderQaStressTests.cs` (line 164, two calls), replace
+  `Draw.DrawScenes.TeblorOpeningBeforeDraw(` with `ShadowShippedOff.TeblorOpeningBeforeDraw(`
+  (`Rts.Sim.Tests.Content.ShadowShippedOff`).
+- **The list D44's criterion 12 lacked:** grep `sim/Rts.Sim.Tests/Content/` and `QA/Content/` for every
+  Stress or Soak class that asserts on a `ContentHash()` or on `D33Hash` / `D34Hash` / `MainHash`, or
+  builds data through `Draw.DrawScenes.*`. Write the list into `docs/factions/shadow.md`, a short
+  section "Landing (D44-L)", one class a line: "asserts a hash: run by name in Release, green" or "prints
+  a hash only / seats no Shadow and pins none: cannot move". Run by name only those that assert.
+- OUT of scope: any byte under `game/data/**` (the inbox holds no tweak), any C# outside the two content
+  test folders, `studio/**`, the sim's tests, BUG-2020, BUG-2021, BUG-2022, the balance.
+
+Acceptance criteria:
+1. The branch contains `origin/main` `2fcda68a`; `git diff 9b0cb670 HEAD -- game/data` is empty.
+2. `grep -rn "DrawScenes.TeblorOpeningBeforeDraw" sim/Rts.Sim.Tests/Content sim/Rts.Sim.Tests/QA/Content`
+   finds only the comment in `ShadowShippedOff.cs`.
+3. `dotnet test sim/Rts.Sim.Tests -c Release --filter "FullyQualifiedName~D33TeblorRowQaStressTests|FullyQualifiedName~D34OrderQaStressTests"`:
+   8 passed, 0 failed.
+4. shadow.md "Landing (D44-L)" carries the list, and every class marked "asserts a hash" is green by
+   name in Release.
+5. `dotnet build RtsGame.sln --no-incremental` 0 errors / 0 warnings; the default loop,
+   `dotnet test sim/Rts.Sim.Tests --filter "Category!=Perf&Category!=Stress&Category!=Soak"` (never a
+   bare `dotnet test sim/Rts.Sim.Tests`), 0 failed (the merged tree gave 11,951 passed / 19 skipped of
+   11,970 last session); `powershell -File tools/qa/smoke.ps1` PASS.
+6. Since the merge, your own diff is the two test files and shadow.md's section, nothing else.
+
+Design references: `docs/factions/shadow.md` (every number stays the page's; "Owner review (D44,
+shipped)"); `studio/bugs/BUG-2023-*.md`; handoff "Data track" watch-outs.
+
+Tests required: none new; the rows above.
+
+Constraints: no data byte and no C# outside your two test folders. Write only inside
+`C:\Dev\rtsGameProject\.claude\worktrees\studio-data` by absolute path (rule 87). Record the PID of
+every `dotnet test` you start and end only those (rule 69). Run the full default loop after your last
+edit (rule 62).
+
+QA focus (light, plus): D44's content is not re-inspected. Start first, because it is long: **the whole
+Stress category once, in Release, on the branch after the fix**
+(`dotnet test sim/Rts.Sim.Tests -c Release --filter "Category=Stress"`; expected 0 failed, the skipped
+rows as on `main`); then the two classes by name, the developer's list checked by your own grep (a class
+that asserts a hash and is marked "cannot move" = FAIL), the default loop, the `--no-incremental` build,
+smoke, and a headless Shadow-against-Shadow skirmish starting. Apply the developer's bug-file patch and
+set BUG-2023 fixed if it is. No Perf, no Soak.
+
+**Terminal rule (rule 46, ruled now so the roster is not held a second time):** a content Stress row
+that is still red after the fix round only because it guards a hash of pre-Shadow data is given
+`Skip = "BUG-2023"` in that round and the roster lands; a red row that shows something wrong with the
+roster's data or with play is a real finding and holds it.
 
 ### Where we are
 **D44 is finished, QA-passed and held on `studio/2026-11-30-0427-data` (`9b0cb670`), not merged:** on the
