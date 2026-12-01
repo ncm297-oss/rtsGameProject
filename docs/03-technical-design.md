@@ -17890,9 +17890,23 @@ true without a break from 71,060 to the end. It would take in 8 units at 63,880 
 members), so M6-S17's "about twice the members on its buildings" holds from 71,060, not from T0. **It is also true in
 the opening:** each seat's first wave (7,040-8,960 in the three matches) has a unit or a few trained after it
 left while no enemy soldier has been seen for 120 s (seats 1 and 3: none ever; seat 2: one seen more than 120 s before),
-so the condition as written is not "the enemy's army is spent" (docs/01 2026-11-29 (d) (1)'s gate). M2 / M3 for the
-record (printed by the same rows): waves only, 203 / 118 thinks from T0 (the winners mostly hunt); with hunts, 3,095 /
-2,003 thinks with up to 42 / 53 army units at home, so cure 1 moves M2 / M3 only if it reinforces hunts too.
+so the condition as written is not "the enemy's army is spent" (docs/01 2026-11-29 (d) (1)'s gate).
+
+M2 / M3, the winning seat (seat 0 in both; printed by the same rows, not copied here in full). **Few thinks is not few
+units: one think that fires sends the whole free army.**
+
+| Winner | Waves only: thinks from T0, the first | Waves only: runs (first-last (thinks): free units at the first think beside members, most) | Waves only: most | With hunts: thinks from T0, runs | With hunts: most |
+| --- | --- | --- | --- | --- | --- |
+| M2 (T0 56,760) | 203, the first **64,350** | 7,810-8,940 (114): 1 beside 21, 3; 34,790-34,800 (2): 28 beside 26, 28; **64,350-64,390 (5): 41 beside 12, 41**; 64,570-64,580 (2): 41, 41; 72,790-73,330 (55): 41 beside 12, 42; 92,380-93,780 (141): 1 beside 56, 15 | 42 | 3,095, the first 64,350; 64,350-78,130, 81,300-84,700, 91,350-105,090 (and 34,250-46,360 before T0) | 42 |
+| M3 (T0 41,890) | 118, the first **47,380** | **47,380-48,260 (45): 9 beside 30, 12**; **63,580-63,920 (18): 40 beside 28, 41**; 86,220-86,300 (5): 41, 41; 89,240-90,180 (48): 52 beside 15, 53; 90,320-90,340 (2): 53, 53 | 53 | 2,003, the first 47,380; 47,380-86,300, 89,240-90,340 | 53 |
+
+The reading: **cure 1 limited to waves already fires in both matches before their first divergence in A** (M2 64,350,
+before 67,000, sending 41 units; M3 47,380, before 53,120, sending 9, then 40 at 63,580 when the hunt's find on the cache
+turns it into a wave), and takes in as many units at most as with hunts counted (42 / 53). What counting hunts adds is
+**when**, not how many: the long hunting gaps (M2 73,340-86,130, M3 63,940-86,200), where the waves-only condition holds
+on no think and the with-hunts one on all of M3's and on 73,340-78,130 and 81,300-84,700 of M2's. What either does after its first fire is not on paper (the units sent
+become members, so the free count that follows is not today's). M2's waves-only trigger also fires before T0 (34,790, 28
+units) and in its opening (7,810).
 
 ### Design (M8-7): the Shadow computer player
 
@@ -17903,7 +17917,12 @@ every shipped faction plays as today and the shipped data hash moves only when a
 no file can carry one before its loader). The Shadow's own `ai.json` (the roster's plan, `standard` "Forest ambush" on
 `studio/2026-11-30-0427-data`) gains the fields in the data task after each rule. Every rule reads the world only through
 the seat's `PlayerView` (its fog, its node and building memory, the units it sees): no rule below needs an enemy's true
-position. Iteration is over slot or cell order; nothing is drawn from the RNG; no wall clock.
+position. Iteration is over slot or cell order; nothing is drawn from the RNG; no wall clock. **Names that are new with a
+rule** (none exists on the base): `PlayerView.IsKnownWood`; the `DataLimits` members `AiRallyNearIds`, `MaxAiRallyReach`,
+`AiExpandNearIds`, `MaxAiMinCarried`, `AiRetreatToIds`, `MaxAiRaids`, `MaxAiRaidCount`, `AiRaidTargetIds`; the board's
+`RetreatPoint` / `RetreatUntil` and cure 2's `LastGoneTick` / `LastGonePoint`; the unit slot's `RaidGeneration`; the save
+part `RAID`; and the tests `Save/Format13SaveBytesTests` and its `AsFormat12` (as `Format12SaveBytesTests.AsFormat11`).
+Every other name cited is today's code or data.
 
 **A new view helper shared by G10, G11 and G13:** `PlayerView.IsKnownWood(x, y)` (read-only, beside `IsKnownClosed`, with a
 block form beside `KnownClosedWindow`): the cell holds a live wood node on ground the seat has explored, or a wood node
@@ -17944,22 +17963,34 @@ neighbours (or the cell) known wood.
 **G11. The second hall beside a forest once the army is big enough.**
 1. *Data:* a fourth step trigger `at.armyPop` (the live army's population, halves allowed as `pop`;
    `DataLimits.AiStepTriggerIds` becomes `time, workers, pop, armyPop`), and on an `expand` step an optional `near`
-   (`forest`) with `nearReach` (m, how far from the mine a known forest may stand). The Shadow's step 20 would read
+   (`forest`) with `nearReach` (m, how far from the mine a known forest may stand: a known wood cell within that many
+   cells of the mine's anchor, Chebyshev, rounded up to whole cells as `ai.expandHallReach` is). The Shadow's step 20 would read
    `{ "at": { "armyPop": 14 }, "do": "expand", "near": "forest", "nearReach": 24 }` (the difficulty's `expandAfter` still
    applies, so on Normal it is due at army 14 pop and not before 8:00).
 2. *Loader:* `armyPop` read as `pop` (`HalfPopField`), exactly one trigger as today; `near` only on an `expand` step (an
-   error on any other at `buildOrder[k].near`), one of `DataLimits.AiExpandNearIds`; `nearReach` only with `near`, above 0
-   and at most `ai.expandReach`'s bound.
+   error on any other at `buildOrder[k].near`), one of a new `DataLimits.AiExpandNearIds` (`forest`); `nearReach` required
+   with `near` and refused without it, above 0 and at most `DataLimits.MaxAiSearchRadius` (64 m, the bound
+   `ai.expandHallReach` and `ai.placementSearchRadius` are loaded under, `DataLoader.Ai.cs` lines 451-453), to whole cells.
 3. *The rule:* `armyPop` is due when the census's army half-pop (own live non-worker units) reaches it, and latches in
-   `StepDueTick` as every trigger does (losses after it do not undo it). The site: today's `ExpansionMine` (the known free
-   mine nearest the hall, clear of halls, within `ai.expandReach`) restricted to mines with a known wood cell within
-   `nearReach`; none such, today's mine (Question 7).
+   `StepDueTick` as every trigger does (losses after it do not undo it). The site: today's `BuildOrderExecutor.ExpansionMine`
+   (lines 522-527) is the known gold mine nearest the player's hall centre (squared cell distance, slot order on ties;
+   **no distance bound from the hall**), not marked dropped by its gatherers, with no own Town Hall and no enemy one the
+   seat sees or remembers (ghost) within `ai.expandHallReach` (40 m, 20 cells; Chebyshev, anchor to anchor, `HallNear`)
+   **of the mine**: that field is the clearance round the mine, not a reach from the home hall. G11 keeps all three tests
+   and adds a fourth in `NearestNode`'s loop, beside `HallNear`: a known wood cell (`IsKnownWood`, a block read as
+   `KnownClosedWindow`) within `nearReach` of the mine. So the forest mine taken is the nearest such mine to the hall
+   wherever it lies, as today's mine is; none such, today's mine (Question 7). Only the send (`Act`, line 466) passes the
+   step's `near`; the reserve test (`Reservable`, line 415) keeps calling today's form, which is still right because with
+   the fallback a forest step finds a mine exactly when today's rule does.
 4. *State:* none new (`StepDueTick` and the expand's pending state are saved). No format step.
-5. *Without the field:* no step names the trigger; `ExpansionMine` runs as today.
-6. *Size:* about 60-100 lines.
+5. *Without the field:* no step names the trigger and no `expand` step carries `near`; `ExpansionMine` (and `FarExpansion`'s
+   own `HallNear` use, which G11 does not touch) runs as today.
+6. *Size:* about 60-100 lines. The cost: one wood window of at most (2 x 32 + 1)^2 = 4,225 cells per mine that passes the
+   distance and hall tests, only on the thinks the step sends, allocation-free (a stack buffer as `NarrowWithin`'s).
 7. *Tests:* the loader (the trigger, `near` on a build step refused, `nearReach` alone refused, bounds); the hash; due at
-   the army pop and not one half-pop before, latched after losses; the forest mine taken over a nearer bare one; the
-   fallback; trees the seat never saw not counted; a save after the latch; the differential.
+   the army pop and not one half-pop before, latched after losses; the forest mine taken over a nearer bare one; a forest
+   mine with a hall (own, seen or a ghost) within `ai.expandHallReach` of it passed over; a forest just inside / beyond
+   `nearReach` of the mine; the fallback; trees the seat never saw not counted; a save after the latch; the differential.
 8. *Pins:* on `main` one message row moves: `Data/AiLoaderTests`' `"set exactly one of time, workers, pop (0 set)"` (the
    id list in the message grows); nothing else until the Shadow's file carries the trigger (then as G10).
 
@@ -18066,9 +18097,13 @@ Rule 67: each with the developer's recommendation.
    enemy army is spent. Recommendation: add "an enemy army unit has been seen at least once (`EnemyArmyTick >= 0`) and the
    wave has been out at least `ai.huntMemory`" (both saved fields, no new data) and measure the opening against the
    probe's rows; the alternative, "the wave has razed a building", needs a new saved counter.
-3. **Cure 1 and hunts.** As written (waves only) it touches M2 / M3 little (203 / 118 thinks from T0); counting hunts, up to 42
-   (M2) and 53 (M3) units stand at home while the winner hunts. Recommendation: reinforce hunts too (a hunt is a wave without a building),
-   measured apart from the wave case.
+3. **Cure 1 and hunts.** As written (waves only) it already changes M2 and M3 before their first divergence: it fires at
+   M2 64,350 with 41 free units and at M3 47,380 with 9 (then 63,580 with 40), and its most, 42 / 53, equals the
+   with-hunts count (B above). Counting hunts adds the long hunting gaps (M2 73,340-86,130, M3 63,940-86,200), where
+   the waves-only condition never holds (M3's whole gap; most of M2's). Recommendation: build the waves-only form first (with Question 2's guard) and
+   measure all three matches with it, since its first fire already moves every winner's army; extend it to hunts (a hunt
+   is a wave without a building) in a second, separately measured step only if the long gaps remain. Alternative: both at
+   once, accepting that the two effects cannot then be told apart.
 4. **The smallest set for the criterion.** Recommendation: G10 alone (with its retreat to the posts) ticks "Shadow AI with
    ambush behavior" once the roster carries `rally`; G12 next; G9, G11 and G13 after the roster's balance pass.
 5. **Where G12's rule lives.** Recommendation: the faction's `ai.json` (`abilityTargets`), not `abilities.json`: the
@@ -18088,7 +18123,10 @@ the later ones kept. The default loop (exactly `dotnet test sim/Rts.Sim.Tests --
 "Category!=Perf&Category!=Stress&Category!=Soak"`, the worktree, Debug): **11,690 passed / 0 failed / 20 skipped of
 11,710 in 43 m 6 s**, the counts of `main` (the new class is `Soak`, so it adds none). `dotnet build RtsGame.sln
 --no-incremental`: 0 errors, 0 warnings. Nothing under `sim/Rts.Sim/` or `game/` changed, so the golden replay and every
-pin are the base's byte for byte; no smoke run was needed.
+pin are the base's byte for byte; no smoke run was needed. **Fix round 1** (BUG-2024, BUG-2025; docs only, the probe
+unchanged): G11 rewritten against `ExpansionMine` as it is (`ai.expandHallReach`, the clearance round the mine); the M2 /
+M3 waves-only table and Question 3 rewritten from a fresh by-name run of `M2_` (34 s) and `M3_` (27 s) in Release, both
+green at the trace's end tick and hash (105,094 `64256DA2A8241836`, 90,357 `4FF2B59C634CF8F7`).
 
 ## Testing strategy
 
