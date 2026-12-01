@@ -10,9 +10,11 @@ namespace Rts.Sim.Tests;
 /// </summary>
 public class StealthContentHashTests
 {
+    // M6-S18 (roster-ready): the copies are the data before the roster (PreRosterData), whose units and factions name no
+    // stealth status, so a status's kind can be edited or taken out without a reference to it failing the load.
     private static ulong HashWith(Action<TestDataDir> edit)
     {
-        using TestDataDir dir = TestDataDir.CopyOfShipped();
+        using TestDataDir dir = PreRosterData.Copy();
         edit(dir);
         DataLoadResult r = DataLoader.LoadAll(dir.Path);
         Assert.True(r.Ok, string.Join("; ", r.Errors));
@@ -25,7 +27,7 @@ public class StealthContentHashTests
     [Fact]
     public void TheStealthKinds_TheRulesFields_AndADetector_EachChangeTheHash()
     {
-        ulong shipped = TestSim.Data.ContentHash();
+        ulong shipped = PreRosterData.Data.ContentHash();
         Assert.Equal(shipped, HashWith(_ => { })); // a copy hashes as the original
         var hashes = new List<ulong>
         {

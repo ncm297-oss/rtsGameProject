@@ -194,14 +194,14 @@ public static class CombatSystem
             if (u.Target[i].Generation == 0) continue; // no target (real handles start at generation 1)
             if (!TargetAlive(world, i))
             {
-                Disengage(u, i); // a site cancelled, a unit freed since phase 7
+                Disengage(u, i); // a site cancelled, a unit freed since phase 7 (M6-S18: DropSwing notes a swing it ends)
                 continue;
             }
             // M4-3b: an ordered target building it doesn't see now (a last-known one, gone or not, or one it outranges its
             // sight to) is not swung at, and a swing at one it lost sight of is lost: it walks on (phase 7) until it sees it.
             if (u.TargetIsBuilding[i] && Blind(world, i))
             {
-                u.WindupTicks[i] = 0;
+                DropSwing(u, i);
                 if (u.State[i] == UnitState.Attacking) Stand(u, i, UnitState.Idle);
                 continue;
             }
@@ -218,7 +218,9 @@ public static class CombatSystem
                 Face(world, i);
                 if (--u.WindupTicks[i] == 0)
                 {
-                    if (gap <= range + CombatConstants.WindupGrace && !tooNear) Strike(world, i, attack);
+                    // M6-S18 (Request 61): the release tick: what left, if anything, is the swing's end for the view.
+                    bool released = gap <= range + CombatConstants.WindupGrace && !tooNear && Strike(world, i, attack);
+                    u.LastSwing[i] = released ? SwingEnd.Released : SwingEnd.ReleasedNothing;
                     // The swing is over: out of reach, it stands down now, so an Attacking unit is always in reach or mid-swing.
                     if (gap > range || tooNear) Stand(u, i, UnitState.Idle);
                 }
@@ -242,7 +244,8 @@ public static class CombatSystem
                     // M4-4b-3a: Frenzied shortens the cooldown (the status count first: no scan for a unit without statuses).
                     u.CooldownTicks[i] = u.Statuses.Count[i] == 0 ? attack.CooldownTicks : StatusSystem.AttackCooldown(world, i, attack.CooldownTicks);
                     u.WindupTicks[i] = attack.WindupTicks;
-                    if (attack.WindupTicks == 0) Strike(world, i, attack);
+                    // M6-S18: an attack with no windup releases on the tick it swings.
+                    if (attack.WindupTicks == 0) u.LastSwing[i] = Strike(world, i, attack) ? SwingEnd.Released : SwingEnd.ReleasedNothing;
                 }
                 continue;
             }
@@ -297,7 +300,8 @@ public static class CombatSystem
         {
             if (!u.Alive[i]) continue;
             if (u.LastAttacker[i].Generation != 0 && !u.IsAlive(u.LastAttacker[i])) u.LastAttacker[i] = default;
-            if (u.Target[i].Generation != 0 && !TargetAlive(world, i)) Disengage(u, i);
+            // Phase 10 ran before both callers: a windup dropped here is counted already (BUG-1996).
+            if (u.Target[i].Generation != 0 && !TargetAlive(world, i)) Disengage(u, i, counted: true);
             // A building destroyed here ends its builders' and repairers' orders now, not at their next phase 4.
             if (u.BuildTarget[i].Generation != 0 && !b.IsAlive(u.BuildTarget[i])) Economy.ConstructionSystem.End(u, i);
         }
@@ -443,7 +447,7 @@ public static class CombatSystem
         UnitStore u = world.Units;
         u.Target[i] = target;
         u.TargetIsBuilding[i] = isBuilding;
-        u.WindupTicks[i] = 0;
+        DropSwing(u, i);
         u.ChaseStall[i] = 0;
         u.ChasePrev[i] = default;
         u.ChasePrevIsBuilding[i] = false;
@@ -734,7 +738,7 @@ public static class CombatSystem
         }
         u.Target[i] = target;
         u.TargetIsBuilding[i] = isBuilding;
-        u.WindupTicks[i] = 0;
+        DropSwing(u, i);
         u.ChaseBest[i] = Gap(world, i);
         if (u.State[i] == UnitState.Attacking) Stand(u, i, UnitState.Idle);
         if (!u.Hold[i] && u.Mode[i] == CombatMode.None)
@@ -744,12 +748,16 @@ public static class CombatSystem
         }
     }
 
-    /// <summary>Drops unit <paramref name="i"/>'s target and any swing; an Attacking unit stands Idle. What it does next is <see cref="Settle"/>'s, in phase 7.</summary>
-    private static void Disengage(UnitStore u, int i)
+    /// <summary>
+    /// Drops unit <paramref name="i"/>'s target and any swing; an Attacking unit stands Idle. What it does next is
+    /// <see cref="Settle"/>'s, in phase 7. <paramref name="counted"/>: this tick's phase 10 has already counted the windup
+    /// down (see <see cref="DropSwing"/>).
+    /// </summary>
+    private static void Disengage(UnitStore u, int i, bool counted = false)
     {
         u.Target[i] = default;
         u.TargetIsBuilding[i] = false;
-        u.WindupTicks[i] = 0;
+        DropSwing(u, i, counted);
         u.ChaseBest[i] = 0f;
         u.ChaseStall[i] = 0;
         u.ChasePrev[i] = default;
@@ -757,6 +765,22 @@ public static class CombatSystem
         u.ChaseSwitches[i] = 0;
         u.ChaseChainBest[i] = 0f;
         if (u.State[i] == UnitState.Attacking) Stand(u, i, UnitState.Idle);
+    }
+
+    /// <summary>
+    /// Ends unit <paramref name="i"/>'s windup, if it has one, before its release (M6-S18, Request 61): the swing's end is
+    /// <see cref="SwingEnd.GivenUp"/> when the drop tick is before the release tick, and <see cref="SwingEnd.ReleasedNothing"/>
+    /// on the release tick itself (so the view sees what it sees after a release that sent nothing). No windup: nothing is
+    /// written. Before this tick's phase 10 (phases 1 and 7, phase 10's own drops) one tick left means this is the release
+    /// tick. After it (<paramref name="counted"/>: phase 11's and 11b's <see cref="DropDeadReferences"/>, BUG-1996) phase 10
+    /// has already taken this tick off, so any windup still running releases on a later tick: always given up.
+    /// </summary>
+    private static void DropSwing(UnitStore u, int i, bool counted = false)
+    {
+        int left = u.WindupTicks[i];
+        if (left == 0) return;
+        u.LastSwing[i] = left == 1 && !counted ? SwingEnd.ReleasedNothing : SwingEnd.GivenUp;
+        u.WindupTicks[i] = 0;
     }
 
     /// <summary>
@@ -1166,18 +1190,18 @@ public static class CombatSystem
         u.BestRemaining[i] = float.PositiveInfinity;
     }
 
-    /// <summary>Unit <paramref name="i"/>'s blow at its wind-up point (or at once, with no wind-up): a shot for an attack with a projectile (M4-2b), else a hit queued for phase 11.</summary>
-    private static void Strike(World world, int i, AttackDef attack)
+    /// <summary>Unit <paramref name="i"/>'s blow at its wind-up point (or at once, with no wind-up): a shot for an attack with a projectile (M4-2b), else a hit queued for phase 11. M6-S18: true when one left.</summary>
+    private static bool Strike(World world, int i, AttackDef attack)
     {
         world.Units.GiveUps[i] = 0; // it lands one: the chases it gave up before no longer hold it back (BUG-0137)
         world.Units.ChaseSwitches[i] = 0; // nor do the switches before it (BUG-0241)
         world.Units.ChaseChainBest[i] = 0f;
-        if (attack.ProjectileTypeId >= 0) ProjectileSystem.Fire(world, i);
-        else QueueHit(world, i);
+        // M6-S18: whether a shot left or a hit was queued (a full projectile store, a blow that does no damage: nothing).
+        return attack.ProjectileTypeId >= 0 ? ProjectileSystem.Fire(world, i) : QueueHit(world, i);
     }
 
-    /// <summary>Queues unit <paramref name="i"/>'s hit on its target, its damage worked out now from both owners' techs.</summary>
-    private static void QueueHit(World world, int i)
+    /// <summary>Queues unit <paramref name="i"/>'s hit on its target, its damage worked out now from both owners' techs; false (M6-S18) when the blow does no damage and nothing is queued.</summary>
+    private static bool QueueHit(World world, int i)
     {
         UnitStore u = world.Units;
         int type = u.TypeId[i], owner = u.Owner[i], j = u.Target[i].Index;
@@ -1188,8 +1212,9 @@ public static class CombatSystem
         int bonus = AttackBonus(world, owner, type, false);
         float factor = HitFactor.Of(world, i);
         int damage = building ? DamageToBuilding(world, attack, bonus, j, factor) : DamageToUnit(world, attack, bonus, j, factor);
-        if (damage <= 0) return; // data without a structure class: buildings take no damage
+        if (damage <= 0) return false; // data without a structure class: buildings take no damage
         world.Hits[world.HitCount++] = new PendingHit(new EntityHandle(i, u.Generation[i]), owner, u.Target[i], building, damage, world.Fog.LevelAt(u.Position[i]));
+        return true;
     }
 
     // M7-6 (BUG-1281): the (attackerType, owner) short forms are gone: they had no caller and left out the status damage

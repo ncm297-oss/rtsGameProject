@@ -270,17 +270,21 @@ public class ForestStealthMatchTests
         u.LastDamagedTick[open.Index] = -1;
         Assert.Equal(h0, sim.StateHash());
 
-        Simulation plain = CombatScenes.Flat();
+        Simulation plain = PreRosterData.Flat(); // M6-S18: data without the block is the pre-roster data
         Assert.Null(plain.World.Units.Forest);
     }
 
-    /// <summary>The unit store's forest part, <c>FRST</c>: right after the regeneration part, before the ledger's <c>LEDR</c>, exactly when the data has the block.</summary>
+    /// <summary>
+    /// The unit store's forest part, <c>FRST</c>: right after the regeneration part, before the ledger's <c>LEDR</c> (or, M6-S18:
+    /// on data that also has a unit with <c>stillStealth</c>, as the Shadow roster does, before the stand-still part's <c>STIL</c>),
+    /// exactly when the data has the block.
+    /// </summary>
     private static int ForestPart(byte[] save, int capacity)
     {
         int bytes = ForestBytes(capacity);
         for (int at = save.AsSpan().IndexOf("FRST"u8); at >= 0;)
         {
-            if (at + bytes + 4 <= save.Length && save.AsSpan(at + bytes, 4).SequenceEqual("LEDR"u8)) return at;
+            if (at + bytes + 4 <= save.Length && (save.AsSpan(at + bytes, 4).SequenceEqual("LEDR"u8) || save.AsSpan(at + bytes, 4).SequenceEqual("STIL"u8))) return at;
             int next = save.AsSpan(at + 1).IndexOf("FRST"u8);
             at = next < 0 ? -1 : at + 1 + next;
         }
@@ -327,8 +331,8 @@ public class ForestStealthMatchTests
         Assert.Equal(SaveError.None, SaveTestRun.TryLoad(D, withPart));
         Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(D, Splice(withPart, part, ForestBytes(cap), Array.Empty<byte>())));
 
-        // The data has no block, the save gains a well-formed part.
-        Simulation plain = CombatScenes.Flat();
+        // The data has no block (M6-S18: the pre-roster data), the save gains a well-formed part.
+        Simulation plain = PreRosterData.Flat();
         CombatScenes.Place(plain, 0, CombatScenes.Laborer, CombatScenes.At(plain, 10, 10));
         plain.Tick();
         int pcap = plain.World.Units.Capacity;
@@ -341,7 +345,7 @@ public class ForestStealthMatchTests
         BinaryPrimitives.WriteInt32LittleEndian(forged.AsSpan(8 + 4 * pcap), pcap);
         int ledger = LedgerAfterRegen(without, pcap);
         Assert.True(ledger > 0);
-        Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(TestSim.Data, Splice(without, ledger, 0, forged)));
+        Assert.Equal(SaveError.Malformed, SaveTestRun.TryLoad(PreRosterData.Data, Splice(without, ledger, 0, forged)));
     }
 
     /// <summary>The part's values are held to the rest: a held unit without its entry, an excepted or another seat's unit held, a last attack in the future, a free slot's state, a held byte above 1.</summary>

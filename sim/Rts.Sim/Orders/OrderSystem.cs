@@ -195,6 +195,10 @@ public static class OrderSystem
                 int node = EconomySystem.ResolveNode(world, target);
                 if (node < 0) return false;
                 CombatSystem.ClearForOrder(u, i);
+                // M6-S18 (BUG-1490): with an order still behind it, the loop makes exactly one trip wherever the worker stands
+                // (EconomySystem.Step); set before the start, so a loop that ends at once (EndLoop) clears it again. The last
+                // Gather in a queue loops as before.
+                u.QueuedGather[i] = u.QueueCount[i] > 0;
                 EconomySystem.StartGather(world, i, node);
                 break;
             case CommandKind.Build: // popped: the rest of the queue stays, as for Gather
@@ -298,6 +302,7 @@ public static class OrderSystem
     private static void EndLoop(UnitStore u, int i)
     {
         u.GatherNode[i] = default;
+        u.QueuedGather[i] = false; // M6-S18
         u.BuildTarget[i] = default;
         if (u.State[i] is UnitState.Gathering or UnitState.Returning or UnitState.Building) u.State[i] = UnitState.Idle;
     }

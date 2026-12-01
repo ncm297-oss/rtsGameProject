@@ -27,9 +27,10 @@ internal static class ForestScenes
 
     /// <summary>
     /// The test copy with the Malazan block at <paramref name="delay"/> seconds (see the type's summary), then
-    /// <paramref name="also"/>'s edits (M8-2: the save-bytes tests add a field to it).
+    /// <paramref name="also"/>'s edits (M8-2: the save-bytes tests add a field to it). M6-S18: on the pre-roster data
+    /// (<see cref="PreRosterData"/>) with <paramref name="preRoster"/>, for a row that needs data whose only hooks are its own.
     /// </summary>
-    internal static GameData DataWith(double delay, Action<TestDataDir>? also = null) => AiScenes.DataWith(dir =>
+    internal static GameData DataWith(double delay, Action<TestDataDir>? also = null, bool preRoster = false) => (preRoster ? (Func<Action<TestDataDir>, GameData>)PreRosterData.DataWith : AiScenes.DataWith)(dir =>
     {
         also?.Invoke(dir);
         dir.EditJson("factions/malazan/faction.json", r => r["forestStealth"] = Block(delay));

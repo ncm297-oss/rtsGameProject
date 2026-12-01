@@ -438,6 +438,23 @@ public class FieldBuildFairnessQaTests
         /// <summary>The radius classes of Malazan and Whirlwind (0.4, 0.7 and 0.9 m), which the two-faction bound includes.</summary>
         internal const int TwoFactionRadiusClasses = 3;
 
+        /// <summary>
+        /// M6-S18 (roster-ready): the M8-1 forest stealth's per-unit store, which a 1024 world on data with a faction carrying
+        /// <c>forestStealth</c> allocates (<c>ForestStealthStore</c>: <c>LastAttackTick</c>, an int a slot, and <c>Held</c>, a
+        /// byte a slot): 4,096 x 5 = 20,480 + two 24-byte headers + the 32-byte object = 20,560. Growth from data, as a radius
+        /// class is: the shipped data carries it from the Shadow roster on. (Its wood-cell map is kept only for a seat that has
+        /// the bonus; this world's two seats have not.)
+        /// </summary>
+        internal const long BytesForestStealthStore1024 = 20_560;
+
+        /// <summary>
+        /// M6-S18 (roster-ready): the M8-2 stand-still stealth's per-unit store, which the world allocates on data with a unit type
+        /// carrying <c>stillStealth</c> (<c>StillStealthStore</c>: <c>MovedTick</c>, <c>LastAttackTick</c>, <c>LastHurtTick</c>,
+        /// an int a slot each, <c>StillAt</c>, two floats, and <c>Held</c>, a byte): 4,096 x 21 = 86,016 + five 24-byte headers
+        /// + the 40-byte object = 86,176.
+        /// </summary>
+        internal const long BytesStillStealthStore1024 = 86_176;
+
         /// <summary>Builds a 1024 x 1024 world on <paramref name="data"/> and returns the bytes its construction allocated.</summary>
         private static long Measure1024World(Rts.Sim.Data.GameData data, out World world)
         {
@@ -533,6 +550,8 @@ public class FieldBuildFairnessQaTests
             //   bytes + a 24-byte header = 99,864.
             // 232,503,224 measured on the base 9eb1646, 232,610,424 on M7-8's tree (QA/RadiusClassAllowanceQaTests' figure:
             // +107,200, these 99,864 bytes and about 7.3 KB of the probe's rounding); the bound moves by the same 99,864 bytes.
+            // M6-S18, under the bound (not moved), itemised: UnitStore.QueuedGather (a bool a slot) and LastSwing (a byte a
+            // slot), 2 x (4,096 + 24) = 8,240 bytes: 232,612,456 measured on M6-S18's tree (27.4 KB under the bound).
             Assert.True(bytes < TwoFactionBound1024, $"{bytes / 1e6:F1} MB");
         }
 
@@ -543,6 +562,12 @@ public class FieldBuildFairnessQaTests
         /// class each: growth from data, not a leak (the Producer accepted the Teblor's 0.75 m, a fourth class). Every other
         /// byte an appended faction adds (its rows of the load-time tables are outside this measure; the world's per-type
         /// tables are a few ints a type) must fit the two-faction row's 72 KB margin. With two factions the allowance is 0.
+        /// M6-S18 (roster-ready, the README's memory row): likewise the M8 stealth stores the data asks for, each counted when the
+        /// data carries its hook (<see cref="BytesForestStealthStore1024"/>, <see cref="BytesStillStealthStore1024"/>): on the
+        /// rehearsal's Shadow-shaped data (four radius classes, both stealth hooks) the world measured 232,857,304 bytes (three
+        /// runs: 232,857,640, 232,857,304, 232,857,304; the same data without both hooks 232,750,560-232,765,632, the probe's
+        /// rounding), against 232,639,848 + 131,072 + 20,560 + 86,176 = 232,877,656. Without the hooks the allowance is 0
+        /// (232,746,752 measured on today's shipped data).
         /// </summary>
         [Fact]
         public void World_1024Map_ShippedData_CacheStays32_MemoryBounded()
@@ -551,7 +576,8 @@ public class FieldBuildFairnessQaTests
             Assert.Equal(32, world.FlowFields.Capacity);
             int classes = DistinctRadii(TestSim.Data);
             Assert.Equal(classes, world.RadiusClassCount);
-            long allowance = BytesPerExtraRadiusClass1024 * Math.Max(0, classes - TwoFactionRadiusClasses);
+            long allowance = BytesPerExtraRadiusClass1024 * Math.Max(0, classes - TwoFactionRadiusClasses)
+                + (TestSim.Data.AnyForestStealth() ? BytesForestStealthStore1024 : 0) + (TestSim.Data.AnyStillStealth() ? BytesStillStealthStore1024 : 0);
             _out.WriteLine($"shipped data ({TestSim.Data.Factions.Length} factions, {classes} radius classes): {bytes} bytes allocated, " +
                            $"cache {world.FlowFields.Capacity}; bound {TwoFactionBound1024} + {allowance} = {TwoFactionBound1024 + allowance}");
             Assert.True(bytes < TwoFactionBound1024 + allowance, $"{bytes / 1e6:F1} MB ({bytes} bytes, {classes} radius classes)");

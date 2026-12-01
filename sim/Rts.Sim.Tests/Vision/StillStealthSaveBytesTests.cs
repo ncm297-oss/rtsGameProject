@@ -15,6 +15,8 @@ namespace Rts.Sim.Tests;
 /// on a unit type the match never fields (store allocated, the pass and every M8-2 hook running), the save is the first one
 /// plus a <c>STIL</c> part between <c>REGN</c>/<c>FRST</c> and <c>LEDR</c>, and nothing else: cut that part out, put back the
 /// header's data hash, fix the length and checksum, and the bytes are equal. Run on the shipped data and on the M8-1 forest copy.
+/// M6-S18 (roster-ready): "the shipped data" is the data before the roster (<see cref="PreRosterData"/>), and the forest copy
+/// is built on it, so "data without the field" holds whether or not the shipped data carries the Shadow roster.
 /// </summary>
 public class StillStealthSaveBytesTests
 {
@@ -88,16 +90,17 @@ public class StillStealthSaveBytesTests
     [Fact]
     public void ASaveOnTheShippedData_IsTheBytesMainWrites()
     {
-        GameData with = AiScenes.DataWith(dir => dir.SetUnitField("teblor", Unfielded, "stillStealth", StillScenes.Block(3)));
-        AssertTheFieldAddsOnlyItsPart(TestSim.Data, with, tree: false);
+        GameData with = PreRosterData.DataWith(dir => dir.SetUnitField("teblor", Unfielded, "stillStealth", StillScenes.Block(3)));
+        AssertTheFieldAddsOnlyItsPart(PreRosterData.Data, with, tree: false);
     }
 
     [Fact]
     public void ASaveOnTheForestCopy_IsTheBytesMainWrites()
     {
-        GameData with = ForestScenes.DataWith(3, dir => dir.SetUnitField("teblor", Unfielded, "stillStealth", StillScenes.Block(3)));
-        Assert.Equal(ForestScenes.Data3.Units.Length, with.Units.Length);
+        GameData with = ForestScenes.DataWith(3, dir => dir.SetUnitField("teblor", Unfielded, "stillStealth", StillScenes.Block(3)), preRoster: true);
+        GameData without = ForestScenes.DataWith(3, preRoster: true);
+        Assert.Equal(without.Units.Length, with.Units.Length);
         // The forest copy writes its FRST part in both saves; only STIL differs.
-        AssertTheFieldAddsOnlyItsPart(ForestScenes.Data3, with, tree: true);
+        AssertTheFieldAddsOnlyItsPart(without, with, tree: true);
     }
 }

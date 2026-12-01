@@ -15,7 +15,9 @@ public class M6SH4ShadowCopyQaTests
 {
     private static readonly Lazy<GameData> s_copy = new(() =>
     {
-        using TestDataDir dir = TestDataDir.CopyOfShipped();
+        // M6-S18 (roster-ready, the sim track's re-statement): QA's copy is laid on the data before the roster
+        // (PreRosterData), so it counts what it adds whether or not the shipped data carries the Shadow roster.
+        using TestDataDir dir = PreRosterData.Copy();
         string from = dir.FullPath("factions/teblor"), to = dir.FullPath("factions/shade");
         Directory.CreateDirectory(to);
         foreach (string file in Directory.GetFiles(from))
@@ -52,8 +54,8 @@ public class M6SH4ShadowCopyQaTests
     public void QasCopy_Loads_WithTheShadeFaction()
     {
         GameData d = s_copy.Value;
-        Assert.Equal(4, d.Factions.Length);
-        Assert.Equal("shade", d.Factions[3].Key);
+        Assert.Equal(PreRosterData.Count + 1, d.Factions.Length); // M6-S18: the factions before the roster (three) and the one it adds
+        Assert.Equal("shade", d.Factions[PreRosterData.Count].Key);
         Assert.True(d.Units[d.FindUnit("shade_javelin_thrower")].HasStillStealth);
         Assert.Contains(d.Abilities[d.FindAbility("shade_slip")].Effects, e => e.Kind == AbilityEffectKind.Teleport);
     }
@@ -63,7 +65,7 @@ public class M6SH4ShadowCopyQaTests
     public void TeleportShapeCheck_OnQasCopy_FindsTheOneTeleport()
     {
         Assert.Equal(1, TeleportLoaderTests.AssertTeleportsWellFormed(s_copy.Value));
-        Assert.Equal(0, TeleportLoaderTests.AssertTeleportsWellFormed(TestSim.Data));
+        Assert.Equal(0, TeleportLoaderTests.AssertTeleportsWellFormed(PreRosterData.Data)); // M6-S18: the data before the roster has none
     }
 
     /// <summary>The stealth pin's shape check on QA's copy: exactly the one stand-still stealth unit, the ability source accepted.</summary>
@@ -71,7 +73,7 @@ public class M6SH4ShadowCopyQaTests
     public void StealthShapeCheck_OnQasCopy_FindsTheOneStandStillStealth()
     {
         Assert.Equal(1, StealthTests.AssertStealthSourcesWellFormed(s_copy.Value));
-        Assert.Equal(0, StealthTests.AssertStealthSourcesWellFormed(TestSim.Data));
+        Assert.Equal(0, StealthTests.AssertStealthSourcesWellFormed(PreRosterData.Data)); // M6-S18: the data before the roster has none
     }
 
     /// <summary>

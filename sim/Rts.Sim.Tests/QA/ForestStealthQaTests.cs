@@ -443,7 +443,8 @@ public class ForestStealthQaTests
         for (int at = good.AsSpan().IndexOf("FRST"u8); at >= 0 && part < 0;)
         {
             int bytes = 4 + (4 + 4 * cap) + (4 + cap);
-            if (at + bytes + 4 <= good.Length && good.AsSpan(at + bytes, 4).SequenceEqual("LEDR"u8)) part = at;
+            // M6-S18 (roster-ready): before the ledger, or before the stand-still part on data that also has one (the Shadow roster).
+            if (at + bytes + 4 <= good.Length && (good.AsSpan(at + bytes, 4).SequenceEqual("LEDR"u8) || good.AsSpan(at + bytes, 4).SequenceEqual("STIL"u8))) part = at;
             int next = good.AsSpan(at + 1).IndexOf("FRST"u8);
             at = next < 0 ? -1 : at + 1 + next;
         }
@@ -545,14 +546,16 @@ public class ForestStealthQaTests
     [Fact]
     public void ANullBlock_EitherLoadsAsAbsent_OrIsOneError()
     {
-        using TestDataDir dir = TestDataDir.CopyOfShipped();
+        // M6-S18 (roster-ready, the sim track's re-statement): on the data before the roster (PreRosterData), whose factions
+        // carry no block, so "absent" is the whole data's state.
+        using TestDataDir dir = PreRosterData.Copy();
         dir.EditJson("factions/malazan/faction.json", r => r["forestStealth"] = null);
         DataLoadResult r = DataLoader.LoadAll(dir.Path);
         _out.WriteLine(r.Data != null ? "null block loads (as absent)" : "refused: " + string.Join("; ", r.Errors));
         if (r.Data != null)
         {
             Assert.False(r.Data.AnyForestStealth());
-            Assert.Equal(TestSim.Data.ContentHash(), r.Data.ContentHash());
+            Assert.Equal(PreRosterData.Data.ContentHash(), r.Data.ContentHash());
         }
         else Assert.Single(r.Errors);
     }

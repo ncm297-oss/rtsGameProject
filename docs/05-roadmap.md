@@ -1056,7 +1056,13 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
 
 ## M8 — Shadow
 
-- [ ] Forest stealth and Shadow Archer stand-still stealth; stealth visuals for owner and enemies. (M8-1, 2026-11-14-1246:
+- [ ] Forest stealth and Shadow Archer stand-still stealth; stealth visuals for owner and enemies. **M8-V1,
+      2026-11-30-2120: the stealth visuals are built** (an own or allied hidden unit drawn dark and see-through, an
+      undetected enemy not at all and without a corpse, a detected one with the same look: `game/tests/StealthViewTest`,
+      `QaM8V1Test`; docs/04 "Ninth slice (M8-V1)"; BUG-2013, S3, open: a hidden figure's team colour is nearly gone).
+      **Not ticked:** the Shadow roster (D44) is finished and verified but held on its branch one session over four
+      stale Stress rows (BUG-2023), so no shipped faction carries either rule yet; tick when it lands. History:
+      (M8-1, 2026-11-14-1246:
       **forest stealth is built as a generic faction bonus, on test data only**: `faction.json`
       `forestStealth { status, delay, exceptSlots }`, `ForestStealthSystem` in phase 5 before the detection pass, the save
       part `FRST` written only when the data has the bonus (format 10 unchanged, the shipped hash unchanged); docs/03
@@ -1071,7 +1077,11 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       **M8-3, 2026-11-18-0926: the Archer's first shot from stealth (+50 %) is built as a generic attack field**
       (`units.json` `attack.fromStealthBonus`), on test data only; nothing stored, formats unchanged; docs/03
       "Implementation (M8-3)". Not ticked for the same reason.
-- [ ] Hounds (pack bonus, 7-alive limit), Aptorian Stalker, Shadow-step, Summon Wraiths. (M8-3, 2026-11-18-0926:
+- [ ] Hounds (pack bonus, 7-alive limit), Aptorian Stalker, Shadow-step, Summon Wraiths. **M8-V1,
+      2026-11-30-2120:** a limited unit's button shows its count ("5 / 7") and a locked spell is greyed
+      (`game/tests/CardLimitLockTest`, on test data). **Not ticked:** the roster that ships all four (D44; each proven
+      on its files by `Content/ShadowShippedPlayTests` on the branch) is held one session (BUG-2023). History:
+      (M8-3, 2026-11-18-0926:
       **the pack bonus is built as a generic passive, on test data only**: trigger `nearbyOwn { units, radius,
       damageBonus, maxStacks }`, counted through the spatial grid at each hit; docs/03 "Implementation (M8-3)". **Not
       ticked:** the 7-alive limit, teleport, the Wraith row and ability `requires` (Request 56 G4-G8) are not built, and
@@ -1093,6 +1103,9 @@ open S1 / S2. Retro below; open S3 / S4 listed there.)_
       teleported unit); docs/03 "Implementation (M8-6)". Request 56 G1-G8 are built. **Not ticked:** no Shadow
       roster is in `game/data/` yet (the data track's next two tasks).
 - [ ] Shadow AI with ambush behavior; models; balance pass (watch early-game stealth, see faction page).
+      (D44, 2026-11-30-2120, on its held branch: the Shadow computer player plays one simple plan on all three
+      difficulties and was measured for the first time: the wave at 18 army pop holds, Age II comes late on Normal,
+      BUG-2020. The ambush behaviour is Request 56 G9-G13; the models and the balance pass follow the roster.)
 
 ## M9 — Tiste Andii
 

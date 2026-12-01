@@ -95,9 +95,9 @@ public static class ProjectileSystem
     /// <summary>
     /// Unit <paramref name="i"/>'s shot at its live target, at the wind-up end: a projectile from the unit's position to the
     /// target's position now (a building: the footprint point nearest the unit), led for a slow enough walking unit
-    /// (<see cref="Lead"/>). Lost when the store is full.
+    /// (<see cref="Lead"/>). Lost when the store is full (M6-S18: false then, true when it left).
     /// </summary>
-    internal static void Fire(World world, int i)
+    internal static bool Fire(World world, int i)
     {
         UnitStore u = world.Units;
         int type = u.TypeId[i];
@@ -105,7 +105,7 @@ public static class ProjectileSystem
         Vector2 from = u.Position[i], to = CombatSystem.TargetPoint(world, i);
         if (!u.TargetIsBuilding[i] && pd.Kind == ProjectileKind.Aimed)
             to = Lead(from, to, u.Velocity[u.Target[i].Index], pd);
-        world.Projectiles.TrySpawn(from, to, pd.SpeedPerTick, pd.Id, u.Owner[i], type,
+        return world.Projectiles.TrySpawn(from, to, pd.SpeedPerTick, pd.Id, u.Owner[i], type,
             new EntityHandle(i, u.Generation[i]), u.Target[i], u.TargetIsBuilding[i], world.Fog.LevelAt(from));
     }
 

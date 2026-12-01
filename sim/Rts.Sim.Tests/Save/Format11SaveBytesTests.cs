@@ -106,12 +106,12 @@ public class Format11SaveBytesTests(ITestOutputHelper output)
         Assert.True(block.AsSpan(block.Length - tail.Length).SequenceEqual(tail), "the block does not end with the M6-S14 values");
     }
 
-    /// <summary>A save with no AI seat holds an empty <c>AIST</c> part, no <c>HUNT</c> or <c>CTRM</c>, and the current version (11): format 10's bytes but for the version (in-session: equal).</summary>
+    /// <summary>A save with no AI seat holds an empty <c>AIST</c> part, no <c>HUNT</c> or <c>CTRM</c>, and the current version (12 since M6-S18; 11 at M6-S14): format 10's AI layout (in-session: equal).</summary>
     [Fact]
     public void ASaveWithNoAiSeat_HasNoAiPart_AndTheCurrentVersion()
     {
         byte[] save = SaveBytes.Small();
-        Assert.Equal(11, SaveFormat.CurrentVersion);
+        Assert.Equal(12, SaveFormat.CurrentVersion);
         Assert.Equal(SaveFormat.CurrentVersion, BinaryPrimitives.ReadInt32LittleEndian(save.AsSpan(SaveFormat.MagicLength)));
         int aist = SaveBytes.AiSection(save);
         Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(save.AsSpan(aist + 4))); // the AIST tag with no seat in it

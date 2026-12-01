@@ -470,10 +470,13 @@ waits for its current trip only:** a worker walking out to its node with nothing
 working at its node or walking back loaded fills up as usual, delivers the load and then starts the queue instead of walking
 out again; with no finished drop-off of its own standing (a site does not count) it starts the queue at once and keeps
 what it carries. The last gather in
-a queue loops as usual. **A queued gather with more orders behind it** should make exactly one trip and then go on
-(Producer decision 2026-11-15 (c), owner may revisit); **today it does not yet:** it is skipped when the worker starts it
-out of reach of the node (the usual case) and makes one trip when it starts within reach (BUG-1490; the one-trip rule
-needs a saved flag, so it lands with the next save-format change).
+a queue loops as usual. **A queued gather with more orders behind it makes exactly one trip and then the queue goes on**,
+wherever the worker stands when it starts it (Producer decisions 2026-11-15 (c) and 2026-11-30 (b), owner may revisit;
+BUG-1490): it walks to the node, fills up, walks back and delivers, then starts its next order. If the node runs out before
+the load is full, it delivers what it carries and goes on (it is not sent to another node); if the node is gone when it
+gets there and it carries nothing, it goes on at once; with no finished drop-off of its own it waits with its load as any
+worker does, and the queue waits with it. A new order given without Shift, a stop, or the worker's death ends the trip.
+Two queued gathers in a row make one trip each.
 **Buildings:** with the build menu's ghost, the first Shift-placed building is queued behind what the worker is doing
 (walking, fighting, building, repairing, orders it already has queued, or gathering) and an idle worker starts it at
 once. Behind gathering it waits for the trip in hand only, as above: a worker walking out to its node with nothing

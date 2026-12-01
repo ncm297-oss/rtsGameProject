@@ -9,7 +9,8 @@ namespace Rts.Sim.Tests;
 /// <see cref="DataLimits.MaxUnitMaxAlive"/> loads; zero, a negative, a fraction, a string, <c>null</c>, a value above the
 /// bound or below <c>spawnCount</c> is one error at <c>units[i].maxAlive</c> naming the unit. Hashed only when present.
 /// Rule 58: every row strips the field from every shipped unit first, so it passes on data that already carries one (the
-/// Shadow roster's Hound, once it lands).
+/// Shadow roster's Hound, once it lands). M6-S18 (roster-ready): "no shipped unit" and the hash without the field are said of
+/// the data before the roster (<see cref="PreRosterData"/>).
 /// </summary>
 public class MaxAliveLoaderTests
 {
@@ -29,6 +30,7 @@ public class MaxAliveLoaderTests
     internal static void Strip(TestDataDir dir)
     {
         foreach (string f in TestSim.ShippedFactions)
+            if (Directory.Exists(dir.FullPath($"factions/{f}"))) // M6-S18: a pre-roster copy has fewer factions
             dir.EditJson($"factions/{f}/units.json", r =>
             {
                 foreach (JsonNode? u in r["units"]!.AsArray()) u!.AsObject().Remove("maxAlive");
@@ -61,7 +63,8 @@ public class MaxAliveLoaderTests
     [Fact]
     public void NoShippedUnit_HasALimit()
     {
-        Assert.All(TestSim.Data.Units, u => Assert.Equal(0, u.MaxAlive));
+        Assert.All(PreRosterData.Data.Units, u => Assert.Equal(0, u.MaxAlive));
+        Assert.All(TestSim.Data.Units, u => Assert.True(u.MaxAlive == 0 || u.Faction >= PreRosterData.Count, u.Key));
     }
 
     [Theory]
@@ -118,9 +121,11 @@ public class MaxAliveLoaderTests
         ulong shipped = TestSim.Data.ContentHash();
         string golden = File.ReadAllText(Path.Combine(TestDataDir.RepoRoot(), "sim", "Rts.Sim.Tests", "Replays", "cross_map_seed1.replay"));
         Assert.Contains("data-hash " + shipped.ToString("X16"), golden);
-        ulong stripped = AiScenes.DataWith(Strip).ContentHash();
+        // M6-S18: without the field is the pre-roster data (the shipped data's own hash until the roster lands).
+        shipped = PreRosterData.Data.ContentHash();
+        ulong stripped = PreRosterData.DataWith(Strip).ContentHash();
         Assert.Equal(shipped, stripped);
-        GameData With(string unit, string value) => AiScenes.DataWith(dir =>
+        GameData With(string unit, string value) => PreRosterData.DataWith(dir =>
         {
             Strip(dir);
             dir.SetUnitField("malazan", unit, "maxAlive", value);

@@ -49,13 +49,22 @@ public static class EconomySystem
     private static void Step(World world, int i, bool sites)
     {
         UnitStore u = world.Units;
-        // M6-S11: orders Shift-queued behind the loop start once the trip in hand is done (see EndsForQueue).
-        if (u.QueueCount[i] > 0 && EndsForQueue(world, i))
-        {
-            EndLoop(u, i);
-            return;
-        }
         bool full = u.Cargo[i] >= world.Data.CarryOf(u.TypeId[i]); // M7-7: the worker's own carry, else the rules'
+        if (u.QueueCount[i] > 0)
+        {
+            // M6-S18 (BUG-1490): a loop started from the queue with orders behind it makes exactly one trip wherever the
+            // worker stood: no early end, and its node gone ends the trip instead of moving it to another node.
+            if (u.QueuedGather[i])
+            {
+                if (!full && OneTripNodeGone(world, i)) return;
+            }
+            // M6-S11: orders Shift-queued behind the loop start once the trip in hand is done (see EndsForQueue).
+            else if (EndsForQueue(world, i))
+            {
+                EndLoop(u, i);
+                return;
+            }
+        }
         if (u.State[i] == UnitState.Moving)
         {
             // Walking a leg. A node gone while the worker walks to it is replaced now, not on arrival.
@@ -103,6 +112,35 @@ public static class EconomySystem
         if (u.Cargo[i] > 0) return false;
         EntityHandle node = u.GatherNode[i];
         return !world.Resources.IsAlive(node) || !InReachOfNode(world, i, node.Index);
+    }
+
+    /// <summary>
+    /// M6-S18 (BUG-1490; docs/02 "Queued orders (Shift)"): the trip of a loop started from the queue with orders behind it
+    /// (<see cref="UnitStore.QueuedGather"/>), not full, when its node is gone (walking: no longer alive; standing: also no
+    /// longer exposed). It is not moved to another node: with nothing carried the loop ends at once (the queue goes on);
+    /// carrying part of a load it takes that to the nearest finished drop-off (a walk already bound there goes on), delivers,
+    /// and <see cref="Deposit"/> ends the loop; with no finished drop-off it waits with the load as a full worker does
+    /// (M6-SH2). True when it handled the tick; false (node still there) to run the trip as usual.
+    /// </summary>
+    private static bool OneTripNodeGone(World world, int i)
+    {
+        UnitStore u = world.Units;
+        EntityHandle node = u.GatherNode[i];
+        bool walking = u.State[i] == UnitState.Moving;
+        if (world.Resources.IsAlive(node) && (walking || IsExposed(world, node.Index))) return false;
+        if (u.Cargo[i] == 0)
+        {
+            EndLoop(u, i);
+            return true;
+        }
+        if (walking)
+        {
+            if (!InReachOfDropOff(world, u.Owner[i], u.Goal[i])) StartReturn(world, i);
+        }
+        else if (InReachOfDropOff(world, i)) Deposit(world, i);
+        else if (u.State[i] == UnitState.Returning) Wait(world, i, UnitState.Returning);
+        else StartReturn(world, i);
+        return true;
     }
 
     /// <summary>One tick of work in reach: progress at the owner's rate (<see cref="World.GoldPerTickOf"/>); each whole unit is taken from the node into the cargo.</summary>
@@ -220,6 +258,7 @@ public static class EconomySystem
         u.GoalCell[i] = -1;
         u.WalkBack[i] = UnitStore.WalkBackNone;
         u.GatherNode[i] = default;
+        u.QueuedGather[i] = false; // M6-S18: the one trip, if it was one, is over
     }
 
     private static void WalkToNode(World world, int i)

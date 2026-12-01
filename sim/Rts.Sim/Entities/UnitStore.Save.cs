@@ -6,8 +6,9 @@ namespace Rts.Sim.Entities;
 
 // M6-S2: the unit store in a save, every array whole (docs/03 "Save/load and replays"): the hashed fields, the ones outside
 // the hash that decide later ticks (Flank, the counted population and live flags, the free list) and the render ones
-// (PrevPosition, PrevFacing), plus the statuses. M7-1 (format 10): then the regeneration part (REGN): the last damage tick and
-// the accumulator of every slot, and the statuses' derived regenerating counts.
+// (PrevPosition, PrevFacing), plus the statuses. M6-S18 (format 12): then the riders' part (RIDR): the queued-gather bit and
+// the last swing's end of every slot. M7-1 (format 10): then the regeneration part (REGN): the last damage tick and the
+// accumulator of every slot, and the statuses' derived regenerating counts.
 public sealed partial class UnitStore
 {
     /// <summary>Writes every slot's every field, the free list and the derived counters (M6-S2).</summary>
@@ -77,6 +78,15 @@ public sealed partial class UnitStore
         w.Write(BelowHpUnits);
         w.Write(SummonedUnits);
         Statuses.WriteTo(w);
+        // M6-S18 (format 12): the riders' part, between the statuses and REGN: the queued-gather bit (BUG-1490, hashed) and the
+        // last swing's end (Request 61, not hashed), a byte per slot each; written exactly when a slot holds either ("zero is
+        // free", as DRAW, FRST and STIL), so a save with neither is format 11's bytes but for the version.
+        if (HasRiders())
+        {
+            w.Tag(SaveFormat.TagRiders);
+            w.WriteArray(QueuedGather);
+            w.WriteArray(LastSwing);
+        }
         // M7-1 (format 10): regeneration, its own tagged part at the end of the store, after the statuses.
         w.Tag(SaveFormat.TagRegen);
         w.WriteArray(LastDamagedTick);
@@ -87,6 +97,14 @@ public sealed partial class UnitStore
         Forest?.WriteTo(w);
         // M8-2 (format 10 still): the stand-still stealth's part, written exactly when the data has a unit type with the field.
         Still?.WriteTo(w);
+    }
+
+    /// <summary>M6-S18: whether any slot holds a queued-gather bit or a swing's end (the riders' part is written exactly then).</summary>
+    private bool HasRiders()
+    {
+        for (int i = 0; i < Capacity; i++)
+            if (QueuedGather[i] || LastSwing[i] != Combat.SwingEnd.None) return true;
+        return false;
     }
 
     /// <summary>
@@ -163,6 +181,16 @@ public sealed partial class UnitStore
         BelowHpUnits = r.ReadInt32In(0, Capacity);
         SummonedUnits = r.ReadInt32In(0, Capacity);
         Statuses.ReadFrom(r, statuses);
+        // M6-S18 (format 12): the riders' part when the next word is its tag; a swing's end outside the enum is refused here, a
+        // part that holds nothing (never written) and a queued-gather bit on a unit not on a gather loop with an order behind
+        // it below.
+        if (r.Failed) return;
+        if (r.TryTag(SaveFormat.TagRiders))
+        {
+            r.ReadBools(QueuedGather);
+            r.ReadByteEnums(LastSwing, (byte)Combat.SwingEnd.Released);
+            if (r.Failed || !r.Check(HasRiders())) return;
+        }
         if (r.Failed || !r.Expect(SaveFormat.TagRegen)) return;
         r.ReadArray(LastDamagedTick);
         r.ReadArray(RegenAccum);
@@ -191,6 +219,8 @@ public sealed partial class UnitStore
                 // BUG-1165: freeing a slot clears both (UnitStore.Free), so a free slot carrying either is forged. BUG-1220:
                 // and its statuses (StatusStore.Clear), so a free slot holding an entry is forged too.
                 if (!r.Check(LastDamagedTick[i] == -1 && RegenAccum[i] == 0 && Statuses.Count[i] == 0)) return;
+                // M6-S18: and the riders.
+                if (!r.Check(!QueuedGather[i] && LastSwing[i] == Combat.SwingEnd.None)) return;
                 // M8-1: freeing clears the forest state too.
                 if (Forest != null && !r.Check(Forest.LastAttackTick[i] == -1 && Forest.Held[i] == 0)) return;
                 if (Still != null && !r.Check(!Still.HasState(i))) return; // M8-2: freeing clears it too
@@ -198,6 +228,8 @@ public sealed partial class UnitStore
             }
             live++;
             if (!r.Check((uint)Owner[i] < (uint)players && (uint)TypeId[i] < (uint)unitTypes)) return;
+            // M6-S18 (BUG-1490): the bit is set only on a gather loop with an order queued behind it, and cleared with either.
+            if (!r.Check(!QueuedGather[i] || (GatherNode[i].Generation != 0 && QueueCount[i] > 0))) return;
             // M7-1: a fraction of a hit point, and (BUG-1165) a tick that has been: none, or at most the save's own.
             if (!r.Check(RegenAccum[i] >= 0 && RegenAccum[i] < Combat.CombatConstants.RegenFixedOne && LastDamagedTick[i] >= -1 && LastDamagedTick[i] <= tick)) return;
             // M8-1: likewise the last landed attack; held is 0 or 1 (the world checks it against the faction and the entries).
