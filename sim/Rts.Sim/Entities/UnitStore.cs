@@ -76,6 +76,13 @@ public sealed partial class UnitStore
     public readonly bool[] Hold;
     /// <summary>Number of shift-queued orders waiting (0 to <see cref="OrderConstants.QueueCapacity"/>); slot i's queue is entries <c>i * QueueCapacity</c> on.</summary>
     public readonly int[] QueueCount;
+    /// <summary>
+    /// M6-S18 (BUG-1490, docs/01 2026-11-30 (b) (2)): the unit's gather loop was started from its order queue with at least one
+    /// order behind it, so it makes exactly one trip and then its queue goes on (<c>EconomySystem</c>). Set only on a unit on a
+    /// gather loop with a non-empty queue; cleared when the loop ends, by any order that replaces the queue (a Stop included)
+    /// and with the slot. Hashed (bit 24 of the unit's state word: a unit without it hashes as before) and saved.
+    /// </summary>
+    public readonly bool[] QueuedGather;
     /// <summary>Queued order kinds, <see cref="OrderConstants.QueueCapacity"/> per slot, head first; entries past <see cref="QueueCount"/> are always default.</summary>
     public readonly CommandKind[] QueueKind;
     /// <summary>
@@ -111,6 +118,12 @@ public sealed partial class UnitStore
     public readonly int[] CooldownTicks;
     /// <summary>Ticks left of the current swing's wind-up (M4-1); the hit lands on the tick it reaches 0. 0 between swings.</summary>
     public readonly int[] WindupTicks;
+    /// <summary>
+    /// M6-S18 (Request 61): how the unit's last swing ended (<see cref="Combat.SwingEnd"/>), written by the combat code on the
+    /// tick each case happens and overwritten by the next swing; <see cref="Combat.SwingEnd.None"/> for a fresh slot. For the
+    /// view (docs/03 "For the view track (M6-S18)"). Saved, not hashed: it changes no rule (docs/01 2026-11-30 (b) (2)).
+    /// </summary>
+    public readonly Combat.SwingEnd[] LastSwing;
     /// <summary>The last enemy unit that hit this one (M4-1): first in the target priority, cleared when it dies; default for none.</summary>
     public readonly EntityHandle[] LastAttacker;
     /// <summary>
@@ -292,6 +305,7 @@ public sealed partial class UnitStore
         Flank = new int[capacity];
         Hold = new bool[capacity];
         QueueCount = new int[capacity];
+        QueuedGather = new bool[capacity];
         QueueKind = new CommandKind[capacity * OrderConstants.QueueCapacity];
         QueuePosition = new Vector2[capacity * OrderConstants.QueueCapacity];
         QueueTypeId = new int[capacity * OrderConstants.QueueCapacity];
@@ -306,6 +320,7 @@ public sealed partial class UnitStore
         TargetIsBuilding = new bool[capacity];
         CooldownTicks = new int[capacity];
         WindupTicks = new int[capacity];
+        LastSwing = new Combat.SwingEnd[capacity];
         LastAttacker = new EntityHandle[capacity];
         AnchorPosition = new Vector2[capacity];
         Mode = new Combat.CombatMode[capacity];
@@ -560,6 +575,8 @@ public sealed partial class UnitStore
         Array.Clear(QueuePosition, start, OrderConstants.QueueCapacity);
         Array.Clear(QueueTypeId, start, OrderConstants.QueueCapacity);
         QueueCount[index] = 0;
+        // M6-S18: an order that replaces the queue (a Stop included) ends a queued gather's one-trip rule with it.
+        QueuedGather[index] = false;
     }
 
     /// <summary>Resets slot <paramref name="index"/>'s gather loop and cargo (M3-2) and build target (M3-3) to the empty state.</summary>
@@ -567,6 +584,7 @@ public sealed partial class UnitStore
     {
         BuildTarget[index] = default;
         GatherNode[index] = default;
+        QueuedGather[index] = false; // M6-S18
         GatherSite[index] = default;
         GatherProgress[index] = 0f;
         Cargo[index] = 0;
@@ -580,6 +598,7 @@ public sealed partial class UnitStore
         TargetIsBuilding[index] = false;
         CooldownTicks[index] = 0;
         WindupTicks[index] = 0;
+        LastSwing[index] = Combat.SwingEnd.None; // M6-S18: a reused slot starts with no swing
         LastAttacker[index] = default;
         AnchorPosition[index] = default;
         Mode[index] = Combat.CombatMode.None;

@@ -769,6 +769,107 @@ tools/
        reasons.
     4. **The ropes are drawn by a shear,** so a rope's cross-section leans with it (it is 4 cm thick). Recommendation: keep.
     5. **A swing and a hang in one entry are drawn, not refused** (one share drives both). Recommendation: keep; nothing ships it.
+- **Ninth slice (M8-V1): hidden units look hidden, a limited unit shows its count, a locked spell is greyed; BUG-1988 and
+  BUG-1971.** What the screen needs the day the Shadow lands (docs/02 "Stealth and detection"; shadow.md "Art notes": "a dark,
+  semi-transparent shimmer for their owner"). Built on forged data (the schema is on main); no sim, data or save change.
+  - **The hidden look.** A drawn unit that is Stealthed (`World.IsStealthed`) is drawn see-through and darker; it eases in and out
+    over a quarter second of game time. Which units are drawn is the fog's rule, so this is the local player's and its allies'
+    hidden units, and an enemy's hidden unit the local player (or an ally, shared vision) detects: "this one is hiding and you
+    have found it" reads the same at a glance. An undetected enemy's is not drawn at all (no body, bar, ring, mark, and nothing
+    under the cursor), and a Revealed one (it struck, so not Stealthed) is drawn as normal. Bars, rings, order lines, status
+    marks and the cargo marker are drawn as before. The look's numbers are view constants beside the other look constants
+    (not gameplay numbers; ask for another value and it is one constant):
+
+    | Constant (`UnitViews`) | Value | What it does |
+    | --- | --- | --- |
+    | `HiddenOpacity` | 0.3 | how solid the figure is at the full look (1 solid; drawn as `GeometryInstance3D.Transparency` 0.7) |
+    | `HiddenDarkness` | 0.7 | how much darker: its colour times 0.3 at the full look |
+    | `HiddenEaseSeconds` | 0.25 | the ease in and out, game time (a smoothstep) |
+    | `HiddenDarkLevels` | 16 | a capsule's darkening steps (one shared overlay material each) |
+
+  - **How it is drawn (the one-surface material kept).** A model's see-through half is its own instance's transparency (only that
+    instance goes to the transparent pass; the shared team material is untouched) and its darkening is the team shader's
+    per-instance `hidden_dark` (`team_colour.gdshader`, `instance uniform`, 0 everywhere else, so every seen figure is the bytes
+    it was); a rigid machine's moving parts the same. A capsule takes the same transparency and one of 16 shared black overlay
+    materials (the hit flash still comes first; a hidden worker capsule's state tint gives way to the darkening). Written only
+    when the look changes; nothing per frame allocates.
+  - **A function of the sim's state.** The view notes each unit's stealth on every tick the runner runs (its tick hook, as the
+    swing notes) and eases from that tick: the look is a function of the tick it changed and the clock (tick plus the frame's
+    place), so it takes the same game time at speeds 1, 2 and 4, stands still while paused, and a recording plays it back
+    exactly. A flip mid-ease turns back from where it stands (no jump). A unit new to the view (spawned, coming into sight, every
+    unit after a load) shows the sim's answer at once: after a load a unit whose stealth changed less than a quarter second
+    before the save shows its end look at once (Questions, 4).
+  - **The count (`maxAlive`).** A train button of a limited unit type shows "count / limit" at its top right (`World.UnitLimit`:
+    alive plus queued, as the rule counts), greyed or not, rewritten the frame the count changes (a death, a cancel, a Train
+    applying); digits and a slash, no word. A type without a limit shows nothing new. At the limit the button is greyed with
+    `ui.json`'s "Limit reached" as before. The texts for 0 to the limit are made once; playback shows the count too. The button
+    holds no queue number (the queue is the strip above the card), so the count's only neighbours are the hotkey (top left) and
+    the cost line (bottom): their text boxes are checked apart at 1152 x 648.
+  - **The locked spell (`requires`).** An ability the local player has not unlocked (`World.IsAbilityUnlocked`) is greyed (no
+    bottom line, no new text) and lit on the first frame after the tick its requirement is met; its press, its key and a Shift
+    press arm nothing and send nothing (`SelectionController.BeginAbility`, and the order paths ask again). Its tooltip names
+    what it needs as a unit's does ("Needs" from `ui.json`, the tech's or building's `displayName`).
+    Fix round 1 (BUG-2011): first 0.45 / 0.5, which at the default zoom (40) left a hidden figure a faint, browner smudge of
+    itself and a light team colour pale; now 0.3 / 0.7, so a hidden figure is a dark see-through silhouette without its team
+    colour at zoom 40 (an ally's hidden figure's pixels about (67, 57, 54) to (126, 117, 91) on sand of (193, 181, 142)) and a light colour goes
+    darker, not paler (the ally's orange capsule hidden from (133, 105, 63) shaded to (201, 171, 116) lit, against (242, 197,
+    95) seen). Fully zoomed out (60) the white stealth mark tells them apart.
+  - **Nothing of an undetected hidden unit's death (BUG-2010).** A unit the fog's hide rule hid at the unit views' last look (an
+    undetected Stealthed enemy, or one whose centre stands inside an enemy's vision-blocking zone) that dies where the local
+    player sees leaves no corpse disc and no wreck (`UnitViews.HidAtLastLook`, kept per slot by generation until the slot holds
+    another unit; `CombatViews` drops such deaths before they reach the marker pool and counts them in `UnseenDeaths`). A death
+    in the fog keeps M4-V4's hold-back (drawn once the point is seen). Every unit that was drawn keeps its marker: a detected or
+    Revealed enemy, an own or allied hidden unit (an own hidden machine leaves its wreck). `Match` syncs the unit views once
+    when it wires a match (a fresh start, a load or a replay), so the record holds the starting state before the runner's
+    first tick (BUG-2012: the runner is processed before the views, and a hidden enemy dying on a load's first frame left a corpse).
+  - **BUG-1988.** A building's handle can equal a unit's (two stores, both from generation 1), so `UnitViews.FiredThisTick` now
+    counts a shot as a unit's only when its attacker is not a building (`UnitViews.IsUnitsShot`); `NoShotArmTest`'s shot helpers
+    use the same rule.
+  - **BUG-1971.** A shot whose victim a teleport carried off (the sim marks the victim lost: the same slot, another generation)
+    is the same shot to `ProjectileViews`: it keeps its drawn end height and its flash's height, as a shot whose target died in
+    flight does (before: 1.8 m dropped to 1.2 m in the frame of the carry for a victim of scale 1.5).
+  - **Tests** (all in the scene loop): `StealthViewTest` (own and ally, capsule / figure / machine, in within 5 ticks and out
+    within 5 ticks of the sim's change (bound 6), at most 0.1 of the look a frame at 60 fps; the playback, a load, speeds 1 / 2 /
+    4, a pause; the enemy undetected, then detected by a unit, a tower and proximity, each the local player's and the ally's;
+    Revealed; (K) BUG-2010's death markers: killed by a Catapult's splash in a seen cell, an undetected Stealthed figure and
+    machine and an enemy a Sandstorm hides (centre inside, cell outside) leave nothing, a detected and a Revealed enemy and an
+    own hidden machine leave a corpse or wreck; 2,000 seeded random frames of 4-40 ms), `CardLimitLockTest` (0 / 3 / 5 / 7, the death and the cancel the tick
+    they apply, a type without a limit, the text boxes; the locked spell's press, key and Shift press, lit the sync after the
+    research, the tooltip, another faction's caster selected), `LostShotViewTest` (BUG-1971: red on the base), `NoShotArmTest`
+    (K) (BUG-1988: red on the base), `HiddenLookBenchTest` (the cost, below; 0 bytes a frame). Forged data: `M8TestData`
+    (the Malazan with the forest bonus and a half-second stand-still stealth on a capsule, two figures and the Catapult; the Heavy
+    limited to 7; a teleport locked behind a tech; a scaled Heavy with an instant teleport).
+  - **Pictures** (windowed, `-- --shots <dir>`): `stealth-own-ally-zoom40.png` / `-zoom60.png` (own and ally capsule, figure and
+    machine hidden, the own figure walking; the default zoom and fully out, BUG-2011), `stealth-colours-1-4.png` /
+    `stealth-colours-5-8.png` (every player colour at the default zoom: hidden back row, walking front row), `card-count-5.png`, `card-count-7.png` (greyed "Limit reached"), `card-locked.png`. On the rehearsal tree (the
+    Shadow-shaped copy over `game/data`, `ShadowShots -- --shots <dir>`): `m8v1-rehearsal-setup-four-factions.png`,
+    `m8v1-rehearsal-shadow-base.png` (boxes and capsules until the models), `m8v1-rehearsal-hidden-archers.png` (five own
+    Archers hidden at a forest edge, a Ram walking beside them), `m8v1-rehearsal-hound-count.png` (the Kennels' card: the
+    Hound's "4 / 7", greyed "Locked" by its own `requires` on the copy) and `m8v1-rehearsal-sorcerer-spells.png` (Shadow-step
+    live, Summon Wraiths greyed before Wraith-binding).
+  - **Cost** (rule 77; 2026-11-30 06:15-07:05, `HiddenLookBenchTest`, base (a copy of `891f6426` with the bench scene and
+    `M8TestData` added) against head, alternating head first; other tracks' `testhost` processes ran the whole time). The unit
+    views' frame (`UnitViews._Process`, 300 frames at 60 fps, the median), headless, three rounds: 400 figures none hidden head
+    1.192 / 1.215 / 1.271 ms, base 1.182 / 1.170 / 1.309 (+0.01 ms); 400 with 200 hidden head 1.220 / 1.188 / 1.224, base
+    1.204 / 1.189 / 1.154 (+0.03 ms); 1,000 with 500 hidden head 32.1 / 24.1 / 22.8, base 31.0 / 21.2 / 21.4 ms (the machine's
+    spread under the other tracks' load: the view's own work for a hidden figure is a stealth read and a smoothstep). Windowed
+    (1152 x 648, two rounds; the same frame and the root viewport's measured render time): none hidden, views 1.243 / 1.189 head
+    against 1.247 / 1.261 base, GPU 1.79 / 2.70 against 1.97 / 2.14 ms (no slower); 200 hidden, GPU 2.95 / 2.90 against 3.05 /
+    2.90 ms; **1,000 with 500 hidden, GPU 4.97 / 4.92 against 2.72 / 3.40 ms: about +1.9 ms, some 4 microseconds a hidden figure
+    on the GPU** (its transparent pass: drawn after the opaque ones, sorted, no depth prepass); the views' CPU 3.30 / 3.57 against
+    3.65 / 3.79 ms. Nothing allocates (0 bytes over 120 frames per crowd, through the ease).
+  - **Questions for the Producer (rule 67), each with a recommendation:**
+    1. **A hidden unit still casts its full shadow** (an instance's transparency keeps its shadow). Recommendation: keep (it
+       reads as "here, but hidden", and an enemy only sees it when detected); turning it off is one line.
+    2. **No "detected" marker** on a found enemy (docs/03 M4-V8 allowed one): it has the same hidden look as one's own.
+       Recommendation: keep; the look already says it, and a marker would be a new mark kind.
+    3. **The look's strength** (0.45 opaque, half as dark): at the default zoom a capsule reads plainly, a figure reads as a
+       ghost of itself, every team colour still shows. Recommendation: keep; owner taste, one constant each. Overridden in fix
+       round 1 by the BUG-2011 ruling: now 0.3 opaque, 0.7 darker (above).
+    4. **A load mid-ease shows the end look at once** (the ease's start tick is view memory, not saved). Recommendation: keep
+       (a quarter second, once).
+    5. **Many hidden figures cost the GPU** (about +1.9 ms for 500 hidden of 1,000: the transparent pass). Recommendation: keep;
+       a Shadow army is not all hidden at once in view, and a cheaper look (darkening alone, no see-through) is a constant.
 - The view: `UnitViews` draws a type whose file loads as its model, any other type as its capsule (docs/03 "Implementation
   (M6-V20)"); since M6-V33 a model with no skeleton rigid.
 

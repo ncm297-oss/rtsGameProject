@@ -145,6 +145,7 @@ public static class ConstructionSystem
         UnitStore u = world.Units;
         u.Hold[i] = false;
         u.GatherNode[i] = default;
+        u.QueuedGather[i] = false; // M6-S18: the loop ends with its one-trip rule
         u.WalkBack[i] = UnitStore.WalkBackNone;
         u.BuildTarget[i] = building;
         if (InReach(world, i, building.Index))

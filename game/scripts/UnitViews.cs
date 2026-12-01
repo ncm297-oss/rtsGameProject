@@ -69,6 +69,17 @@ namespace Rts.Game;
 /// with the stone kept in the bucket. A machine with a hang (the Ram's log) moves it and its ropes by the same share as a
 /// swing (<see cref="UnitModels.Parts.HangPose"/>): forward on its ropes over the windup, foremost on the tick the hit lands,
 /// back over the cooldown, level all the way.
+/// M8-V1 (docs/02 "Stealth and detection", docs/03 "For the view (M4-V8)"): a drawn unit that is Stealthed
+/// (<c>World.IsStealthed</c>) has the hidden look: see-through to <see cref="HiddenOpacity"/> and darker by
+/// <see cref="HiddenDarkness"/>, eased in and out over <see cref="HiddenEaseSeconds"/> of game time. Which units are drawn is
+/// the fog's rule, so this is the local player's and its allies' hidden units, and an enemy's that the local player detects
+/// (an enemy's it does not detect is not drawn at all; a Revealed one is not Stealthed, so it is drawn as normal). The ease
+/// starts on the tick the sim changed (noted by the runner's tick hook, <see cref="NoteHiddenLooks"/>) and is a function of
+/// that tick and the clock (<see cref="HiddenLook"/>), so it is the same at every game speed and frame rate, stands still
+/// while paused, and a unit new to the view (spawned, coming into sight, every unit after a load) shows the sim's answer at
+/// once. A model keeps its shared team material (the darkening is the team shader's per-instance <c>hidden_dark</c>); a
+/// capsule's darkening is one of <see cref="HiddenDarkLevels"/> shared overlay materials. Bars, rings, marks and order lines
+/// are other views' and unchanged.
 /// </remarks>
 public partial class UnitViews : Node3D
 {
@@ -134,7 +145,11 @@ public partial class UnitViews : Node3D
 
     public override void _ExitTree() => Runner = null;
 
-    private void OnTicked(Simulation sim) => NoteGivenUpSwings(sim.World);
+    private void OnTicked(Simulation sim)
+    {
+        NoteGivenUpSwings(sim.World);
+        NoteHiddenLooks(sim.World);
+    }
 
     /// <summary>The fog whose hide rule applies (M4-V4); null shows every live unit.</summary>
     public FogOfWar? Fog { get; set; }
@@ -150,6 +165,9 @@ public partial class UnitViews : Node3D
     private int[] _viewOwner = Array.Empty<int>();
     private StandardMaterial3D[] _playerMats = Array.Empty<StandardMaterial3D>();
     private bool[] _shown = Array.Empty<bool>();
+    // BUG-2010: per slot, the generation of the live unit the fog hid at the last sync (0: drawn, or none). Not cleared
+    // when the unit dies, so a death read after it still knows the player never saw the unit.
+    private int[] _hiddenAliveGen = Array.Empty<int>();
 
     // Worker feedback: overlay per UnitState (null for untinted states), marker mesh per ResourceKind.
     private StandardMaterial3D?[] _tints = Array.Empty<StandardMaterial3D?>();
@@ -219,6 +237,34 @@ public partial class UnitViews : Node3D
     // M6-V36: per type whether its swings are noted (NoteSwing): a model with a swing or a hang, or an attack clip that is a
     // one-shot throw (the Sapper's). By type, not by the slot's nodes, so a unit noted before its slot was first drawn counts.
     private bool[] _notedType = Array.Empty<bool>();
+    // M8-V1: the hidden look's ease per slot (drawing state only): whether the look eases toward hidden (the sim's
+    // World.IsStealthed as last noted), the clock (ticks, the tick plus the frame's place) its ease started at (-infinity:
+    // settled), the unit generation those belong to (0: none; a new unit, a fresh Bind after a load and a unit coming into
+    // view are settled on what the sim says), the look last drawn (-1: none) and a capsule's darkening overlay level drawn.
+    private bool[] _hiddenTo = Array.Empty<bool>();
+    private double[] _hiddenSince = Array.Empty<double>();
+    private int[] _hiddenGen = Array.Empty<int>();
+    private float[] _shownHidden = Array.Empty<float>();
+    private byte[] _shownDark = Array.Empty<byte>();
+    private StandardMaterial3D[] _darkMats = Array.Empty<StandardMaterial3D>();
+
+    /// <summary>
+    /// How opaque a hidden unit is drawn at the full hidden look (M8-V1, docs/02 "Stealth and detection", shadow.md "Art notes":
+    /// a dark, see-through figure): 1 is solid. A look constant, not a gameplay number (docs/04 "M8-V1").
+    /// </summary>
+    public const float HiddenOpacity = 0.3f;
+
+    /// <summary>How much darker a hidden unit is drawn at the full hidden look (M8-V1): its colour times <c>1 - HiddenDarkness</c>.</summary>
+    public const float HiddenDarkness = 0.7f;
+
+    /// <summary>How long the hidden look takes to come or go, seconds of game time (M8-V1: no pop; paused, it stands still).</summary>
+    public const float HiddenEaseSeconds = 0.25f;
+
+    /// <summary>The steps a capsule's darkening overlay takes over the ease (M8-V1): one shared material a step, so the crowd's materials are never copied per unit.</summary>
+    public const int HiddenDarkLevels = 16;
+
+    // The team shader's per-instance darkening (team_colour.gdshader `hidden_dark`), cached so a write allocates no StringName.
+    private static readonly StringName HiddenDarkParam = "hidden_dark";
 
     /// <summary>What the view noted of a unit's swing on the tick it saw it (M6-V35; M6-V36, BUG-1984: a release with no shot).</summary>
     public enum SwingNote : byte
@@ -278,6 +324,14 @@ public partial class UnitViews : Node3D
     /// <summary>True while slot <paramref name="slot"/>'s view is drawn (a live unit the fog doesn't hide).</summary>
     public bool IsShown(int slot) => (uint)slot < (uint)_shown.Length && _shown[slot];
 
+    /// <summary>
+    /// True when <paramref name="unit"/> was alive and hidden by the fog's hide rule (fog, an undetected Stealthed enemy, a
+    /// vision-blocking zone) at the last <see cref="Sync"/> that saw it alive (BUG-2010: its death leaves no marker). Kept
+    /// after the unit dies, until the slot holds another unit; false for a unit the views never looked at.
+    /// </summary>
+    public bool HidAtLastLook(EntityHandle unit) =>
+        (uint)unit.Index < (uint)_hiddenAliveGen.Length && unit.Generation != 0 && _hiddenAliveGen[unit.Index] == unit.Generation;
+
     /// <summary>True while slot <paramref name="slot"/>'s view shows the hit flash.</summary>
     public bool ShownLit(int slot) => (uint)slot < (uint)_shownLit.Length && _shownLit[slot];
 
@@ -331,6 +385,7 @@ public partial class UnitViews : Node3D
         _viewOwner = new int[unitCapacity];
         Array.Fill(_viewOwner, -1);
         _shown = new bool[unitCapacity];
+        _hiddenAliveGen = new int[unitCapacity];
 
         _tints = new StandardMaterial3D?[(int)UnitState.Building + 1];
         _tints[(int)UnitState.Gathering] = Tint(GatheringTint);
@@ -398,6 +453,14 @@ public partial class UnitViews : Node3D
         _hang = new Node3D?[unitCapacity];
         _ropes = new Node3D?[unitCapacity];
         _noteKind = new SwingNote[unitCapacity];
+        _hiddenTo = new bool[unitCapacity];
+        _hiddenSince = new double[unitCapacity];
+        _hiddenGen = new int[unitCapacity];
+        _shownHidden = new float[unitCapacity];
+        Array.Fill(_shownHidden, -1f);
+        _shownDark = new byte[unitCapacity];
+        _darkMats = new StandardMaterial3D[HiddenDarkLevels + 1];
+        for (int k = 1; k <= HiddenDarkLevels; k++) _darkMats[k] = Tint(new Color(0f, 0f, 0f, HiddenDarkness * k / HiddenDarkLevels));
         _notedType = new bool[data.Units.Length];
         for (int t = 0; t < _notedType.Length && _models != null; t++)
             _notedType[t] = _partsOf[t]?.Swing != null || _partsOf[t]?.Hang != null || _models.OneShotRelease(t, UnitModels.Clip.Attack) > 0f;
@@ -597,6 +660,8 @@ public partial class UnitViews : Node3D
         double clock = (world.TickNumber + Math.Clamp(float.IsNaN(alpha) ? 1f : alpha, 0f, 1f)) / (double)SimConstants.TicksPerSecond;
         float tiltTime = delta <= 0f ? -1f : double.IsNaN(_tiltClock) ? 0f : (float)Math.Max(0.0, clock - _tiltClock);
         _tiltClock = clock;
+        // M8-V1: the hidden look's clock, in ticks (the game's time: still while paused, the same game time at every speed).
+        double hiddenClock = world.TickNumber + Math.Clamp(float.IsNaN(alpha) ? 1f : alpha, 0f, 1f);
         for (int i = 0; i < n; i++)
         {
             MeshInstance3D? view = _views[i];
@@ -618,8 +683,10 @@ public partial class UnitViews : Node3D
             if (fog != null && !fog.ShowsUnit(i))
             {
                 if (_shown[i]) Hide(i, view);
+                _hiddenAliveGen[i] = u.Generation[i];
                 continue;
             }
+            _hiddenAliveGen[i] = 0;
             MeshInstance3D? model = _modelMesh[i];
             int owner = u.Owner[i];
             if (_viewOwner[i] != owner && model != null)
@@ -641,6 +708,8 @@ public partial class UnitViews : Node3D
                 view.Visible = true;
                 _shown[i] = true;
                 if (_anim[i] is AnimationPlayer resumed) resumed.Active = true;
+                // M8-V1: a unit coming into view shows the look the sim gives it now (no ease from what it was out of view).
+                _hiddenGen[i] = 0;
             }
             Vector3 ground = GroundPoint(world, i, alpha);
             float facing = BlendFacing(u.PrevFacing[i], u.Facing[i], alpha);
@@ -651,21 +720,29 @@ public partial class UnitViews : Node3D
             // M6-V35: the swing (the Catapult's arm) where the sim's swing is; M6-V36: the hang (the Ram's log) too.
             if (_swing[i] != null || _hang[i] != null) PoseParts(world, i, type, alpha);
 
+            // M8-V1: the hidden look, eased from the sim's stealth (noted on every tick by the runner's hook, else here).
+            NoteHidden(world, i, world.TickNumber);
+            float look = HiddenLook(_hiddenTo[i], _hiddenSince[i], hiddenClock);
+            if (look != _shownHidden[i]) DrawHidden(i, view, model, look);
+            byte dark = model == null ? DarkLevel(look) : (byte)0;
+
             UnitState tint = TintStateFor(u.State[i]);
             bool lit = Flash.IsLit(i);
-            if (tint != _shownTint[i] || lit != _shownLit[i])
+            if (tint != _shownTint[i] || lit != _shownLit[i] || dark != _shownDark[i])
             {
                 // On a model the overlay goes on its mesh (the slot's own node draws nothing then), and only the hit flash:
                 // a worker's state tint over the whole figure hid its outfit and team colour (M6-VH7, BUG-1320). Its
-                // clip and cargo marker say what it is doing. A capsule keeps its tint.
+                // clip and cargo marker say what it is doing. A capsule keeps its tint; M8-V1: a hidden capsule's darkening
+                // takes the tint's place (the flash still comes first).
                 if (model != null)
                 {
                     model.MaterialOverlay = lit ? _flashMat : null;
                     foreach (MeshInstance3D part in _partMeshes[i]) part.MaterialOverlay = lit ? _flashMat : null;
                 }
-                else view.MaterialOverlay = lit ? _flashMat : _tints[(int)tint];
+                else view.MaterialOverlay = lit ? _flashMat : dark > 0 ? _darkMats[dark] : _tints[(int)tint];
                 _shownTint[i] = tint;
                 _shownLit[i] = lit;
+                _shownDark[i] = dark;
             }
             if (_anim[i] is AnimationPlayer anim)
             {
@@ -849,6 +926,10 @@ public partial class UnitViews : Node3D
         if (_shotNode[slot] is Node3D shotShown) shotShown.Visible = true;
         view.MaterialOverride = null;
         view.MaterialOverlay = null;
+        // M8-V1: the hidden look is drawn again on the next lines of Sync (a kept model keeps its instance values till then).
+        view.Transparency = 0f;
+        _shownHidden[slot] = -1f;
+        _shownDark[slot] = 0;
         if (!model)
         {
             view.Mesh = _meshes[type];
@@ -1404,7 +1485,8 @@ public partial class UnitViews : Node3D
     }
 
     // Whether a shot unit `i` fired this tick is in the projectile store (BUG-1984): its attacker is this unit, and it has not
-    // moved yet. One pass over the store, on a ranged machine's release tick only; allocation-free.
+    // moved yet. One pass over the store, on a ranged machine's release tick only; allocation-free. BUG-1988: a building's
+    // handle can equal a unit's (the two stores both start every slot at generation 1), so a tower's shot is never this unit's.
     private static bool FiredThisTick(World world, int i)
     {
         ProjectileStore p = world.Projectiles;
@@ -1412,9 +1494,16 @@ public partial class UnitViews : Node3D
         ReadOnlySpan<System.Numerics.Vector2> at = p.Position, prev = p.PrevPosition;
         var self = new EntityHandle(i, world.Units.Generation[i]);
         for (int k = 0; k < alive.Length; k++)
-            if (alive[k] && at[k] == prev[k] && ShotEnds.Of(p, k).Attacker == self) return true;
+            if (alive[k] && at[k] == prev[k] && IsUnitsShot(ShotEnds.Of(p, k), self)) return true;
         return false;
     }
+
+    /// <summary>
+    /// Whether shot ends <paramref name="ends"/> were fired by the unit <paramref name="unit"/> (BUG-1988): its attacker is that
+    /// handle and not a building's (unit and building handles are separate stores whose slots both start at generation 1, so a
+    /// tower's handle can equal a unit's).
+    /// </summary>
+    public static bool IsUnitsShot(ShotEnds ends, EntityHandle unit) => ends.Live && !ends.AttackerIsBuilding && ends.Attacker == unit;
 
     /// <summary>
     /// What the view noted of slot <paramref name="slot"/>'s unit's swing in hand (M6-V35, M6-V36): <see cref="SwingNote.None"/>
@@ -1532,6 +1621,96 @@ public partial class UnitViews : Node3D
         point = model.GlobalTransform * parts.ShotInModel(1f);
         return true;
     }
+
+    // ---- M8-V1: the hidden look ----
+
+    /// <summary>The hidden look's ease in ticks (<see cref="HiddenEaseSeconds"/>).</summary>
+    public const double HiddenEaseTicks = HiddenEaseSeconds * SimConstants.TicksPerSecond;
+
+    /// <summary>
+    /// The hidden look (M8-V1) at clock <paramref name="clock"/> (ticks: the tick number plus the frame's place between ticks)
+    /// of a look easing toward hidden (<paramref name="toHidden"/>) or toward normal since clock <paramref name="since"/>
+    /// (negative infinity: settled): 0 normal, 1 the full hidden look, a smoothstep over <see cref="HiddenEaseTicks"/>.
+    /// A function of the two values and the clock alone; allocation-free.
+    /// </summary>
+    public static float HiddenLook(bool toHidden, double since, double clock)
+    {
+        float s = Smooth(HiddenProgress(since, clock));
+        return toHidden ? s : 1f - s;
+    }
+
+    private static float HiddenProgress(double since, double clock) =>
+        double.IsNegativeInfinity(since) ? 1f : (float)Math.Clamp((clock - since) / HiddenEaseTicks, 0.0, 1.0);
+
+    private static float Smooth(float p) => p * p * (3f - 2f * p);
+
+    /// <summary>A capsule's darkening overlay step for hidden look <paramref name="look"/> (0: none; <see cref="HiddenDarkLevels"/>: the full look).</summary>
+    public static byte DarkLevel(float look) => (byte)Math.Clamp((int)MathF.Round(look * HiddenDarkLevels), 0, HiddenDarkLevels);
+
+    /// <summary>
+    /// Notes every live unit's stealth (M8-V1, <c>World.IsStealthed</c>) on the tick the runner ran (<see cref="Runner"/>'s hook),
+    /// so the hidden look starts its ease on the tick the sim changed it, whatever the frame rate or game speed (live and in
+    /// playback alike); a test that ticks the sim itself may call it after each tick, else <see cref="Sync"/> notes what it sees.
+    /// Allocation-free.
+    /// </summary>
+    public void NoteHiddenLooks(World world)
+    {
+        UnitStore u = world.Units;
+        int n = Math.Min(u.Capacity, _hiddenGen.Length);
+        for (int i = 0; i < n; i++)
+            if (u.Alive[i]) NoteHidden(world, i, world.TickNumber);
+    }
+
+    // Slot i's stealth as of tick `at`: a unit new to the slot (or settled anew: shown again, a fresh Bind) takes the sim's
+    // answer at once; a change starts the ease from where the old one stands, so a flip mid-ease turns back without a jump
+    // (the smoothstep is symmetric: s(1 - p) = 1 - s(p)).
+    private void NoteHidden(World world, int i, double at)
+    {
+        bool hidden = world.IsStealthed(i);
+        int generation = world.Units.Generation[i];
+        if (_hiddenGen[i] != generation)
+        {
+            _hiddenGen[i] = generation;
+            _hiddenTo[i] = hidden;
+            _hiddenSince[i] = double.NegativeInfinity;
+            return;
+        }
+        if (hidden == _hiddenTo[i]) return;
+        float p = HiddenProgress(_hiddenSince[i], at);
+        _hiddenTo[i] = hidden;
+        _hiddenSince[i] = at - (1.0 - p) * HiddenEaseTicks;
+    }
+
+    // Draws slot i at hidden look `look`: the whole figure see-through (GeometryInstance3D.Transparency: the instance alone goes
+    // to the transparent pass, the shared material is untouched) and darker (a model: the team shader's per-instance
+    // `hidden_dark`; a capsule: the overlay step Sync picks). Only on a change of look.
+    private void DrawHidden(int i, MeshInstance3D view, MeshInstance3D? model, float look)
+    {
+        _shownHidden[i] = look;
+        float clear = look * (1f - HiddenOpacity);
+        if (model == null)
+        {
+            view.Transparency = clear;
+            return;
+        }
+        float dark = look * HiddenDarkness;
+        model.Transparency = clear;
+        model.SetInstanceShaderParameter(HiddenDarkParam, dark);
+        foreach (MeshInstance3D part in _partMeshes[i])
+        {
+            part.Transparency = clear;
+            part.SetInstanceShaderParameter(HiddenDarkParam, dark);
+        }
+    }
+
+    /// <summary>The hidden look slot <paramref name="slot"/> was last drawn with (M8-V1: 0 normal, 1 the full look), or -1 before it was drawn.</summary>
+    public float ShownHiddenLook(int slot) => (uint)slot < (uint)_shownHidden.Length ? _shownHidden[slot] : -1f;
+
+    /// <summary>The capsule darkening step slot <paramref name="slot"/> shows (M8-V1; 0 for none and for a model).</summary>
+    public int ShownDarkLevel(int slot) => (uint)slot < (uint)_shownDark.Length ? _shownDark[slot] : 0;
+
+    /// <summary>The overlay material of darkening step <paramref name="level"/> (1 to <see cref="HiddenDarkLevels"/>), or null.</summary>
+    public StandardMaterial3D? DarkMaterial(int level) => level > 0 && level < _darkMats.Length ? _darkMats[level] : null;
 
     /// <summary>Seconds of clip between neighbouring slots' start phases (M6-V20), so a crowd doesn't move in step; the cast clip has none (BUG-1530).</summary>
     public const float CrowdPhase = 0.37f;

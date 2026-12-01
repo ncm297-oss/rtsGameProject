@@ -352,12 +352,13 @@ public class GatherQueueTests
     }
 
     /// <summary>
-    /// The rule as written (docs/02): a popped Gather with more orders behind it is a loop with a queue, and walking out empty
-    /// it ends at once, so the next order starts the tick after the Gather did (BUG-1490: the Producer's call whether a queued
-    /// Gather followed by more orders should do one trip first, which needs state the save does not hold).
+    /// M6-S18 (BUG-1490, docs/01 2026-11-15 (c) item 2): a popped Gather with more orders behind it makes exactly one trip,
+    /// though it pops walking out empty and out of reach of its node: it does not end the tick after it starts (the rule
+    /// before M6-S18, this row's old name <c>APoppedGather_WithOrdersBehindIt_EndsWhileWalkingOutEmpty</c>), it delivers one
+    /// full load from node B and then the Move starts (<see cref="GatherQueueTripTests"/> has the edges).
     /// </summary>
     [Fact]
-    public void APoppedGather_WithOrdersBehindIt_EndsWhileWalkingOutEmpty()
+    public void APoppedGather_WithOrdersBehindIt_MakesOneTripThenStartsTheNext()
     {
         Scene s = Make(Laborer, wood: false);
         Reach(s, Phase.Working);
@@ -365,8 +366,12 @@ public class GatherQueueTests
         s.Sim.Enqueue(Command.Move(0, s.Worker, MoveTarget(s), queued: true));
         ApplyPending(s.Sim);
         AssertDeliversOnceThenStarts(s, Queued.GatherOther, 1, 2);
+        Assert.True(s.U.QueuedGather[s.I], "the popped Gather with a Move behind it does not carry the bit");
+        int bBefore = s.Sim.World.Resources.Remaining[s.NodeB.Index];
         s.Sim.Tick();
-        AssertStarted(s, Queued.Move, 0);
+        Assert.True(EconomySystem.OnLoop(s.U, s.I), "the loop ended the tick after the pop");
+        AssertDeliversOnceThenStarts(s, Queued.Move, 0, 1);
+        Assert.Equal(bBefore - s.Carry, s.Sim.World.Resources.Remaining[s.NodeB.Index]);
     }
 
     /// <summary>A worker with an empty queue goes on with its loop as before: it delivers and walks back out to the same node.</summary>

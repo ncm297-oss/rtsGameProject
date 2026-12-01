@@ -35,7 +35,8 @@ namespace Rts.Game;
 /// even when the shooter died the tick it fired, and the strike height its victim's type (<see cref="ShotEnds.VictimUnitType"/>:
 /// the live unit or its corpse; a building or an unknowable victim: <see cref="LaunchHeight"/>). Each end's height is kept per
 /// slot, and a landing's flash takes the victim height of the dead slot whose last aim point it is (none: <see cref="LaunchHeight"/>).
-/// The view queries no spatial hash.</para>
+/// The view queries no spatial hash. M8-V1 (BUG-1971): a shot whose victim a teleport carried off (the sim marks the victim lost:
+/// the same unit slot, another generation) is the same shot and keeps both heights, as a shot whose target died in flight does.</para>
 /// <para><b>From the bucket</b> (M6-V35): a shot whose shooter has a shot part (<see cref="UnitViews.ShotStart"/>: the Catapult's
 /// stone lying in its bucket) is drawn from that part's place with the arm at the stop beam, read the first frame the shot is
 /// drawn: the gap between that point and the shot's usual start is added to its drawn place and eases to nothing over the
@@ -302,8 +303,13 @@ public partial class ProjectileViews : Node3D
         {
             if (!alive[i]) continue;
             ShotEnds ends = ShotEnds.Of(s, i);
-            if (!_known[i] || launch[i] != _knownLaunch[i] || owner[i] != _knownOwner[i] || type[i] != _knownType[i]
-                || ends.Attacker != _knownAttacker[i] || ends.Victim != _knownVictim[i])
+            bool same = _known[i] && launch[i] == _knownLaunch[i] && owner[i] == _knownOwner[i] && type[i] == _knownType[i]
+                && ends.Attacker == _knownAttacker[i];
+            // M8-V1 (BUG-1971): a teleport that carries a shot's victim off marks the shot's victim lost (the same slot, another
+            // generation: M8-6's LoseMovedVictims). It is the same shot, now as one whose target died in flight: its drawn ends
+            // and its flash keep their heights.
+            if (same && ends.Victim != _knownVictim[i] && ends.Victim.Index == _knownVictim[i].Index) _knownVictim[i] = ends.Victim;
+            if (!same || ends.Victim != _knownVictim[i])
             {
                 _known[i] = true;
                 _knownLaunch[i] = launch[i];

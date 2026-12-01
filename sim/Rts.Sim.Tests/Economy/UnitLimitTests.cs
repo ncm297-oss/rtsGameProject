@@ -386,9 +386,9 @@ public class UnitLimitTests
         Assert.False(w.UnitLimit(0, d.Units.Length, out _, out _));
         Assert.False(w.UnitLimit(7, heavy, out count, out limit));
         Assert.Equal((0, 0), (count, limit));
-        // On shipped data nothing has a limit.
-        (Simulation shipped, int[,] _) = Base(TestSim.Data);
-        foreach (UnitDef u in TestSim.Data.Units) Assert.False(shipped.World.UnitLimit(0, u.Id, out _, out _));
+        // On the data before the roster nothing has a limit (M6-S18: the Shadow roster's Hound has one).
+        (Simulation shipped, int[,] _) = Base(PreRosterData.Data);
+        foreach (UnitDef u in PreRosterData.Data.Units) Assert.False(shipped.World.UnitLimit(0, u.Id, out _, out _));
     }
 
     /// <summary>Criterion 8: a building destroyed with items queued gives their places back (its queue goes with it).</summary>

@@ -420,6 +420,8 @@ public partial class SelectionController : Node
         if (_runner?.Simulation is not Simulation sim) return false;
         World world = sim.World;
         if ((uint)abilityId >= (uint)world.Data.Abilities.Length) return false;
+        // M8-V1: an ability whose requires the local player has not met arms nothing and casts nothing (its button is greyed).
+        if (!world.IsAbilityUnlocked(LocalPlayer, abilityId)) return false;
         Selection.Prune(world.Units.Alive, world.Units.Generation);
         if (SoonestReady(abilityId) != 0) return false;
         if (AbilityCaster.IsNoTarget(world.Data.Abilities[abilityId].Kind))
@@ -457,6 +459,7 @@ public partial class SelectionController : Node
     {
         if (!OrdersEnabled) return false;
         if (_runner?.Simulation is not Simulation sim) return false;
+        if (!sim.World.IsAbilityUnlocked(LocalPlayer, abilityId)) return false; // M8-V1: locked, sends nothing
         Selection.Prune(sim.World.Units.Alive, sim.World.Units.Generation);
         int caster = SelfCaster(abilityId, queued, out int index);
         if (caster < 0 || !RoomFor(sim, 1, "Ability")) return false;
@@ -531,6 +534,8 @@ public partial class SelectionController : Node
     {
         if (!OrdersEnabled) return false;
         if (_runner?.Simulation is not Simulation sim || !float.IsFinite(point.X) || !float.IsFinite(point.Y)) return false;
+        // M8-V1: locked again since the targeting was armed (a required building lost): the sim would refuse it; send nothing.
+        if (!sim.World.IsAbilityUnlocked(LocalPlayer, abilityId)) return false;
         Selection.Prune(sim.World.Units.Alive, sim.World.Units.Generation);
         int caster = PickCaster(abilityId, point, queued, out int index);
         if (caster < 0 || !RoomFor(sim, 1, "Ability")) return false;

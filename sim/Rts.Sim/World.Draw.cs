@@ -14,6 +14,9 @@ public sealed partial class World
     // saved only when not 0 (with _drawn), so a match that is never spent hashes and saves as before the rule.
     private int _drawClock;
     private bool _drawn;
+    // M6-S18 (Request 60): bit p set when seat p stood on the tick the match was drawn (had built, not defeated); 0 while not
+    // drawn. Saved with the DRAW part, not hashed: it changes no rule (docs/01 2026-11-30 (b) (2)). SaveFormat.MaxPlayers is 16.
+    private int _stoodAtDraw;
     // M6-SH3: per seat, the unit types "can still train" looks at (its faction's; every type for a seat with no faction, test
     // data) and whether one of them costs nothing (gold and wood 0: the seat always can). Derived from the data and the seats.
     private int[][] _drawUnits = System.Array.Empty<int[]>();
@@ -30,6 +33,15 @@ public sealed partial class World
     /// true with it, nobody was defeated by it, and both stay true for good. Hashed and saved.
     /// </summary>
     public bool MatchDrawn => _drawn;
+
+    /// <summary>
+    /// M6-S18 (Request 60, BUG-1790): whether seat <paramref name="player"/> stood on the tick the match was drawn: it had
+    /// built and was not defeated then. False for every seat while the match is not drawn, for a seat that first builds after
+    /// the draw, and for a player outside the match; a seat that stood keeps reading true after it falls. No seat can fall on
+    /// the draw tick itself (a defeat on a tick sets the draw clock back to 0, so that tick is never the draw's). Saved, not
+    /// hashed; the same live, after a load and in playback.
+    /// </summary>
+    public bool StoodAtDraw(int player) => (uint)player < (uint)_ledger.Defeated.Length && (_stoodAtDraw & (1 << player)) != 0;
 
     /// <summary>M6-S13: the ticks the match has been spent in a row (0 when it is not, or with no draw rule; <see cref="DrawWaitTicks"/> once drawn).</summary>
     public int DrawClock => _drawClock;
@@ -179,7 +191,15 @@ public sealed partial class World
         if (++_drawClock < DrawWaitTicks) return;
         _drawn = true;
         _matchOverLatched = true;
+        // M6-S18 (Request 60): the seats that stand at the draw, kept for good (a seat that falls later still stood).
+        int stood = 0;
+        for (int p = 0; p < _ledger.Defeated.Length; p++)
+            if (_ledger.EverBuilt[p] && !_ledger.Defeated[p]) stood |= 1 << p;
+        _stoodAtDraw = stood;
     }
+
+    /// <summary>Test seam (M6-S18, criterion 7): sets the stood-at-draw seats directly, to show the state hash does not read them.</summary>
+    internal void SetStoodAtDrawForTests(int mask) => _stoodAtDraw = mask;
 
     /// <summary>Rebuilds every count the draw check reads from the stores (a load; a test that wrote store arrays directly).</summary>
     internal void RecountDraw() => _ledger.RecountDraw(Units, Buildings);
@@ -191,6 +211,7 @@ public sealed partial class World
         w.Tag(SaveFormat.TagDraw);
         w.Write(_drawClock);
         w.Write(_drawn);
+        if (_drawn) w.Write(_stoodAtDraw); // M6-S18 (format 12): the seats that stood at the draw, a bit per seat
     }
 
     /// <summary>
@@ -203,15 +224,40 @@ public sealed partial class World
     {
         _drawClock = 0;
         _drawn = false;
+        _stoodAtDraw = 0;
         if (!r.TryTag(SaveFormat.TagDraw)) return;
         int wait = DrawWaitTicks;
         int clock = r.ReadInt32();
         bool drawn = r.ReadBool();
+        // M6-S18 (format 12): a drawn match's seats that stood: a bit at or beyond the player count, or none, is refused
+        // (CheckStoodAtDraw checks each against the ledger once it is read).
+        int stood = drawn ? r.ReadInt32() : 0;
+        if (!r.Check(!drawn || (stood != 0 && (stood & ~((1 << _ledger.Defeated.Length) - 1)) == 0))) return;
         if (!r.Check(wait > 0 && clock >= 0 && clock <= wait && (clock != 0 || drawn))) return;
         // M6-SH3 (BUG-1730): a running clock on a match already won (the result latched, not drawn) is refused too: the sim
         // never writes it (a won tick is not spent, so the clock is 0 between ticks).
         if (!r.Check(drawn ? clock == wait && _matchOverLatched : clock < wait && !_matchOverLatched)) return;
         _drawClock = clock;
         _drawn = drawn;
+        _stoodAtDraw = stood;
+    }
+
+    /// <summary>
+    /// M6-S18: after the ledger is read, every seat that stood at the draw had built (a seat that never built never stands),
+    /// and the seats that stood are at least two sides (the draw needs two standing sides). A forged part is refused.
+    /// </summary>
+    private bool CheckStoodAtDraw(SaveReader r)
+    {
+        if (r.Failed || !_drawn) return !r.Failed;
+        int first = -1;
+        bool twoSides = false;
+        for (int p = 0; p < _ledger.Defeated.Length; p++)
+        {
+            if ((_stoodAtDraw & (1 << p)) == 0) continue;
+            if (!r.Check(_ledger.EverBuilt[p])) return false;
+            if (first < 0) first = p;
+            else if (!AreAllied(first, p)) twoSides = true;
+        }
+        return r.Check(twoSides);
     }
 }

@@ -147,19 +147,28 @@ internal static class PreMapFixtures
     /// (<c>REGN</c>, its tag, the last damage ticks, the accumulators, the regenerating counts and their total, right before
     /// <c>LEDR</c>) taken out, a generated map's empty map id taken out of the header, and the version the old build chose
     /// (4 / 5 without an AI seat, 8 / 9 with one, on a generated / hand-made map) with the total length fixed; the checksum
-    /// left stale (<see cref="Normalize(byte[])"/> zeroes it, <c>SaveBytes.Rechecksum</c> recomputes it).
+    /// left stale (<see cref="Normalize(byte[])"/> zeroes it, <c>SaveBytes.Rechecksum</c> recomputes it). M6-S18: the parts that
+    /// build never wrote go too: the format-12 riders first (<see cref="Format12SaveBytesTests.WithoutRiders"/>), and the M8-1 /
+    /// M8-2 stealth parts (<c>FRST</c>, <c>STIL</c>) between <c>REGN</c> and <c>LEDR</c> on data that has them (the Shadow roster).
     /// </summary>
     internal static byte[] WithoutRegen(byte[] save)
     {
         Assert.Equal(Rts.Sim.Save.SaveFormat.CurrentVersion, Int32At(save, Rts.Sim.Save.SaveFormat.MagicLength));
+        save = Format12SaveBytesTests.WithoutRiders(save);
         Header h = ReadHeader(save);
-        int regenBytes = 4 + 2 * (4 + 4 * h.UnitCapacity) + (4 + h.UnitCapacity) + 4;
+        int c = h.UnitCapacity;
+        int regenBytes = 4 + 2 * (4 + 4 * c) + (4 + c) + 4;
+        int forestBytes = 4 + (4 + 4 * c) + (4 + c), stillBytes = 4 + (4 + 4 * c) + (4 + 8 * c) + 2 * (4 + 4 * c) + (4 + c);
         int regen = -1;
         for (int at = save.AsSpan().IndexOf("REGN"u8); at >= 0;)
         {
-            if (save.AsSpan(at + regenBytes, 4).SequenceEqual("LEDR"u8))
+            int end = at + regenBytes;
+            if (end + 4 <= save.Length && save.AsSpan(end, 4).SequenceEqual("FRST"u8)) end += forestBytes;
+            if (end + 4 <= save.Length && save.AsSpan(end, 4).SequenceEqual("STIL"u8)) end += stillBytes;
+            if (end + 4 <= save.Length && save.AsSpan(end, 4).SequenceEqual("LEDR"u8))
             {
                 regen = at;
+                regenBytes = end - at;
                 break;
             }
             int next = save.AsSpan(at + 1).IndexOf("REGN"u8);

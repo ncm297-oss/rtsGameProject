@@ -68,6 +68,10 @@ internal static class SaveTestRun
         Assert.True(a.Units.Flank.AsSpan().SequenceEqual(b.Units.Flank), $"{at}: UnitStore.Flank");
         Assert.True(a.Units.PrevPosition.AsSpan().SequenceEqual(b.Units.PrevPosition), $"{at}: PrevPosition");
         Assert.True(Bits(a.Units.PrevFacing).SequenceEqual(Bits(b.Units.PrevFacing)), $"{at}: PrevFacing");
+        // M6-S18: the swing ends and the seats that stood at a draw are saved, not hashed (docs/01 2026-11-30 (b) (2)).
+        Assert.True(a.Units.LastSwing.AsSpan().SequenceEqual(b.Units.LastSwing), $"{at}: UnitStore.LastSwing");
+        for (int p = 0; p < a.Config.PlayerCount; p++)
+            Assert.True(a.StoodAtDraw(p) == b.StoodAtDraw(p), $"{at}: player {p} stood at the draw");
 
         // The fog's memories: ghosts (Site included), node memory, the byte map.
         for (int p = 0; p < a.Config.PlayerCount; p++)

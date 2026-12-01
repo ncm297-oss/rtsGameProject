@@ -224,6 +224,10 @@ public partial class Match : Node3D
         units.Runner = _runner;
         units.Fog = fog;
         units.Camera = camera;
+        // M8-V1 (BUG-2012): one look before the first tick, so the hidden record (HidAtLastLook) holds the start, loaded or
+        // replayed state: the runner is processed before the views, and a hidden enemy dying on the first frame's ticks
+        // would otherwise leave a corpse.
+        units.Sync(sim.World, (float)_runner.Alpha);
 
         var buildings = GetNode<BuildingViews>("World3D/BuildingViews");
         buildings.Bind(data, sim.World.Buildings.Capacity, playerRgb);

@@ -19,7 +19,8 @@ internal static class ShadowShapedCopy
 
     private static readonly Lazy<GameData> s_data = new(() =>
     {
-        using TestDataDir dir = TestDataDir.CopyOfShipped();
+        // M6-S18 (roster-ready): built on the data before the roster, so it adds its shadow faction to data without one.
+        using TestDataDir dir = PreRosterData.Copy();
         Add(dir);
         DataLoadResult r = DataLoader.LoadAll(dir.Path);
         Assert.True(r.Ok, string.Join(Environment.NewLine, r.Errors));
