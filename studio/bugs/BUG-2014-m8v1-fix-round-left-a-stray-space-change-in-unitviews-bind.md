@@ -20,3 +20,7 @@ One line lost its space. Nothing else changes and the build is clean.
 
 ## Notes
 Restore the space next time the file is touched.
+
+## Fix (M8-V1 fix round 2)
+`game/scripts/UnitViews.cs` line 390 reads `_tints = new StandardMaterial3D?[(int)UnitState.Building + 1];` again, the same
+as the diff base `891f6426` (the line no longer appears in `git diff 891f6426 -- game/scripts/UnitViews.cs`).

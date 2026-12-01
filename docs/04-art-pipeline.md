@@ -819,7 +819,9 @@ tools/
     player sees leaves no corpse disc and no wreck (`UnitViews.HidAtLastLook`, kept per slot by generation until the slot holds
     another unit; `CombatViews` drops such deaths before they reach the marker pool and counts them in `UnseenDeaths`). A death
     in the fog keeps M4-V4's hold-back (drawn once the point is seen). Every unit that was drawn keeps its marker: a detected or
-    Revealed enemy, an own or allied hidden unit (an own hidden machine leaves its wreck).
+    Revealed enemy, an own or allied hidden unit (an own hidden machine leaves its wreck). `Match` syncs the unit views once
+    when it wires a match (a fresh start, a load or a replay), so the record holds the starting state before the runner's
+    first tick (BUG-2012: the runner is processed before the views, and a hidden enemy dying on a load's first frame left a corpse).
   - **BUG-1988.** A building's handle can equal a unit's (two stores, both from generation 1), so `UnitViews.FiredThisTick` now
     counts a shot as a unit's only when its attacker is not a building (`UnitViews.IsUnitsShot`); `NoShotArmTest`'s shot helpers
     use the same rule.

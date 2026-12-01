@@ -387,7 +387,7 @@ public partial class UnitViews : Node3D
         _shown = new bool[unitCapacity];
         _hiddenAliveGen = new int[unitCapacity];
 
-        _tints =new StandardMaterial3D?[(int)UnitState.Building + 1];
+        _tints = new StandardMaterial3D?[(int)UnitState.Building + 1];
         _tints[(int)UnitState.Gathering] = Tint(GatheringTint);
         _tints[(int)UnitState.Returning] = Tint(ReturningTint);
         _tints[(int)UnitState.Building] = Tint(BuildingTint);

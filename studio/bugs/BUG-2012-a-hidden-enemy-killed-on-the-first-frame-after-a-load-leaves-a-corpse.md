@@ -42,3 +42,10 @@ one frame of spawning, which no current stealth source does (both have a delay o
 A likely fix of a line or two: sync the unit views once at the end of `Match.Start` / `StartLoaded`, after the fog is bound
 (for example `units.Sync(sim.World, 0f)`), so the record holds the loaded state before the first tick. Keep row (G)'s
 control green.
+
+## Fix (M8-V1 fix round 2)
+`Match.Wire` (shared by `Start`, `StartLoaded` and `StartReplay`) calls `units.Sync(sim.World, _runner.Alpha)` once right
+after the unit views are bound and given the fog, runner and camera, so `_hiddenAliveGen` holds the started, loaded or
+replayed state before the runner's first tick. Regression: `QaM8V1Test` row (G), tree order, now prints `corpse shown 0,
+held back 0` and the scene prints `QA M8V1 TEST PASS` with `-- --strict` (it printed `corpse shown 1` before). The caveat of
+a unit spawned and Stealthed between two view syncs is unchanged (no current stealth source can do that).
