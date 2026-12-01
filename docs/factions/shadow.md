@@ -692,6 +692,28 @@ tries to flee" and the soft back line: enemy Ranged and enemy Caster. It needs g
 | Siege | Edur Warrior, Aptorian Stalker | Edur Warrior, Aptorian Stalker |
 | Unique | none | none |
 
+## Landing (D44-L)
+
+BUG-2023: with the Shadow in the shipped data, a content row that rebuilds an older tree's data and pins its hash must take
+the Shadow out first (`Content/ShadowShippedOff`). D44 moved the default-loop rows; D44-L moves the last three call sites, in
+`QA/Content/D33TeblorRowQaStressTests` and `QA/Content/D34OrderQaStressTests`. Every Stress or Soak class under
+`sim/Rts.Sim.Tests/Content/` and `QA/Content/` that asserts on or prints a `ContentHash()`, names `D33Hash` / `D34Hash` /
+`MainHash`, or builds data through `Draw.DrawScenes.*` (none does after the fix), one class a line:
+
+- `QA/Content/D33TeblorRowQaStressTests`: asserts a hash: run by name in Release, green.
+- `QA/Content/D34OrderQaStressTests`: asserts a hash: run by name in Release, green.
+- `Content/TeblorLandedShareReportTests`: asserts a hash (two copies' hashes differ): run by name in Release, green.
+- `Content/D36TeblorOrderSearchReportTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `Content/D37TeblorNormalOrderReportTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `Content/D38ShippedOrdersReportTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `Content/D42TeblorPlanSearchReportTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `Content/DH10TeblorSwitchReportTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `QA/Content/D36TeblorOrderQaStressTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `QA/Content/D37TeblorNormalOrderQaStressTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `QA/Content/D38ShippedOrdersQaStressTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `QA/Content/D42OffBarQaStressTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+- `QA/Content/DH10TeblorOrderQaStressTests`: prints a hash only / seats no Shadow and pins none: cannot move.
+
 ## Decisions (D-R38)
 
 The Producer's answers to the eleven open questions D-R38 returned (Q1-Q11, which lived only in that task's report), as

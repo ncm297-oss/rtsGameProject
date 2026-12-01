@@ -161,7 +161,8 @@ public class D34OrderQaStressTests(ITestOutputHelper output)
             // block out (S was TestSim.Data, which carries the block now).
             // D38 (data track, the hash move): the shipped Teblor opening is D37's three orders now, so S, D34's record, is the
             // D34 fixture on that copy (was DrawScenes.Off, the shipped files with the block out).
-            GameData d = name == "S" ? Draw.DrawScenes.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()) : name == "M" ? Draw.DrawScenes.TeblorOpeningBeforeDraw(o) : TeblorOpeningVariantsReportTests.DataWith(o);
+            // D44-L (BUG-2023): S and M also with the Shadow out (neither D33's nor D34's data had one).
+            GameData d = name == "S" ? ShadowShippedOff.TeblorOpeningBeforeDraw(TeblorOpeningFixtureTests.D34Fixture()) : name == "M" ? ShadowShippedOff.TeblorOpeningBeforeDraw(o) : TeblorOpeningVariantsReportTests.DataWith(o);
             if (name == "M") Assert.Equal(D33QaTests.D33Hash, d.ContentHash());
             if (name == "S") Assert.Equal(D34QaTests.D34Hash, d.ContentHash());
             foreach (AiDifficulty x in diffs)
