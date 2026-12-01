@@ -49,3 +49,17 @@ including its death. No corpse marker and no wreck for a unit that was not drawn
 the fog keep M4-V4's hold-back. Units hidden by vision-blocking zones take the same rule. `QaM8V1Test -- --strict` row
 (D) must be green. The re-check will also confirm that a unit the player did see keeps its marker: a detected hidden
 enemy, a Revealed one, and an own hidden unit.
+
+## Fix (M8-V1 fix round 1)
+`UnitViews` keeps, per slot, the generation of the live unit the fog's hide rule hid at its last sync (cleared when the
+unit is drawn, kept after it dies until the slot holds another unit): `UnitViews.HidAtLastLook(handle)`. Before the marker
+pool takes a tick's deaths, `CombatViews.CollectDeaths` drops a unit death whose unit that answer says was hidden and
+whose point the local player sees (`KeptDeaths`; counted in `CombatViews.UnseenDeaths`): no corpse, no wreck. The answer
+is by generation, so it does not depend on whether the views synced before or after the death was read. A death in the
+fog is kept and held back as M4-V4 has it; a unit that was drawn (detected, Revealed, own or allied hidden) keeps its
+marker. Units hidden by a vision-blocking zone take the same rule (the zone rule is in the fog's hide rule).
+Regression: `QaM8V1Test -- --strict` row (D) now `corpse marker shown 0, held back 0`, QA M8V1 TEST PASS (it printed
+KNOWN BUG-2010 and failed before). `StealthViewTest` row (K): an undetected Stealthed Heavy, an undetected Stealthed
+Catapult (no wreck) and an enemy Laborer a Sandstorm hides (centre inside the storm, cell outside) killed in seen cells
+leave nothing (`unseen deaths +1` each); a detected Stealthed Heavy, a Revealed Crossbowman and an own hidden Catapult
+leave their corpse / wreck (`+0`).

@@ -31,3 +31,8 @@ that did not recompile `RtsGame` would not print the warning again, which may be
 At `0955f94a` (implement + recovered work), `dotnet build RtsGame.sln --no-incremental` in the view worktree: the same
 CS0108 at `HiddenLookBenchTest.cs(29,23)`, 1 warning, 0 errors. Producer ruling for the fix round: S2 stands; rename the
 constant, the build must be 0 / 0.
+
+## Fix (M8-V1 fix round 1)
+`HiddenLookBenchTest`'s constant renamed `Owner` -> `BenchOwner` (its three uses with it). `dotnet build RtsGame.sln
+--no-incremental` in the view worktree: 0 Warning(s), 0 Error(s). Regression check: the clean build itself (the warning
+was the failing case).

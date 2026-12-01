@@ -33,6 +33,9 @@ namespace Rts.Game.Tests;
 /// <item>(E) an enemy's Stealthed unit the local player does not detect: not drawn, no bar, no status mark, not under the cursor;
 /// detected by a detector unit, a detector tower or a unit within the proximity distance, each the local player's and each the
 /// ally's (shared vision): drawn with the hidden look, its status mark drawn, under the cursor; Revealed (it struck): drawn normal.</item>
+/// <item>(K) death markers (BUG-2010): killed by a Catapult's splash in a cell the local player sees, an undetected Stealthed
+/// enemy figure and machine, and an enemy a Sandstorm hides (its centre inside the storm, its cell outside), leave no corpse
+/// or wreck; a detected Stealthed enemy, a Revealed one and an own hidden machine leave theirs.</item>
 /// <item>(F) a seeded random row: own units standing, walking and striking at random, 2,000 frames of 4 to 40 ms: no unit drawn
 /// fully normal while Stealthed longer than the ease, or hidden-looking while not.</item>
 /// </list>
@@ -79,6 +82,7 @@ public partial class StealthViewTest : MachineSceneBase
             SpeedRows();
             await PauseRow();
             await EnemyRows();
+            MarkerRows();
             FuzzRow();
             await EndTeamMatch();
             if (_shots != null && DisplayServer.GetName() != "headless") await ColourPicture();
@@ -541,6 +545,172 @@ public partial class StealthViewTest : MachineSceneBase
         return _sel.EnemyAt(px, out EntityHandle h, out bool b) && !b && h.Index == e;
     }
 
+    // ---- (K): death markers (BUG-2010) ----
+
+    private enum Victim { Undetected, UndetectedMachine, InStorm, Detected, Revealed, OwnHidden }
+
+    private void MarkerRows()
+    {
+        foreach (Victim v in Enum.GetValues<Victim>()) MarkerRow(v);
+    }
+
+    // One victim killed by the splash of an own Catapult aimed at a bait unit beside it (the victim itself when it can be
+    // targeted), its hp held at 1; then the markers at its death point: none for a unit the player never saw, its own for one
+    // the player saw (a machine's wreck for the own machine).
+    private void MarkerRow(Victim kind)
+    {
+        string label = $"(K) {kind}";
+        float range = Data.Units[_catapult].Attack.Range, minRange = Data.Units[_catapult].Attack.MinRange;
+        float proximity = Data.Rules.StealthProximity;
+        NVector2 spot = FarSpot(60f, 8);
+        Camera.SetFocus(spot.X, spot.Y);
+        NVector2 dir = new(1f, 0f), side = new(0f, 1f);
+        int victimType = kind switch
+        {
+            Victim.UndetectedMachine or Victim.OwnHidden => _catapult,
+            Victim.InStorm => _laborer,
+            Victim.Revealed => _crossbow,
+            _ => _heavy,
+        };
+        int victimOwner = kind == Victim.OwnHidden ? Own : Enemy;
+        NVector2 at = spot;
+        int storm = -1;
+        if (kind == Victim.InStorm && !StormSpot(spot, out at, out dir, out storm, label)) return;
+        if (kind == Victim.InStorm) side = new NVector2(-dir.Y, dir.X);
+        // The bait (an enemy Laborer, no stealth) on the far side, clear of the victim's body, within the splash.
+        float baitGap = Data.Units[victimType].Radius + Data.Units[_laborer].Radius + 0.6f;
+        NVector2 baitAt = at + dir * baitGap;
+        // The own watcher on the near side: past the proximity distance for an undetected one (inside the machine's minimum
+        // range, so the hidden Catapult has nobody to shoot), within it for the detected one.
+        float watch = kind switch
+        {
+            Victim.Detected => Math.Min(2.5f, proximity * 0.8f),
+            Victim.UndetectedMachine => (proximity + minRange) / 2f,
+            Victim.InStorm => 7f,
+            _ => 7f,
+        };
+        NVector2 watcherAt = kind == Victim.InStorm ? baitAt + dir * watch : at - dir * watch;
+        bool direct = kind == Victim.Revealed;
+        NVector2 aim = direct ? at : baitAt;
+        NVector2 shooterAt = kind == Victim.InStorm ? aim + dir * (range - 1.5f) + side * 3f : aim - dir * (range - 1.5f) + side * 3f;
+        var wanted = new List<(int, int, NVector2)> { (victimOwner, victimType, at), (Own, _laborer, watcherAt), (Own, _catapult, shooterAt) };
+        if (!direct) wanted.Add((Enemy, _laborer, baitAt));
+        if (kind == Victim.Revealed) wanted.Add((Own, _laborer, at + side * 9f)); // the Crossbowman's target
+        int[] s = SpawnAll(wanted.ToArray());
+        if (!Check(Array.IndexOf(s, -1) < 0, $"{label}: spawned {string.Join(",", s)}")) return;
+        int v = s[0], watcher = s[1], shooter = s[2], bait = direct ? v : s[3];
+        foreach (int k in s) Sim.Enqueue(Command.HoldPosition(U.Owner[k], Handle(k)));
+        var keep = new List<int> { watcher, shooter };
+        if (!direct) keep.Add(bait);
+        if (kind == Victim.Revealed) keep.Add(s[3]);
+        _keepAlive.AddRange(keep);
+        // Settle: hidden (Stealthed, or in the storm out of the player's sight), and for the Revealed one, striking.
+        for (int f = 0; f < 60 * 3 && !W.IsStealthed(v) && kind != Victim.InStorm; f++) Frame(1.0 / 60.0);
+        // Past the look's ease.
+        for (int f = 0; f < 30; f++) Frame(1.0 / 60.0);
+        bool wasStealthed = W.IsStealthed(v);
+        if (kind == Victim.Revealed)
+        {
+            Sim.Enqueue(Command.Attack(Enemy, Handle(v), Handle(s[3]), false));
+            for (int f = 0; f < 60 * 4 && !(!W.IsStealthed(v) && Units.IsShown(v)); f++) Frame(1.0 / 60.0);
+            for (int f = 0; f < 6; f++) Frame(1.0 / 60.0);
+        }
+        string before = State(v);
+        bool seenCell = W.Fog.IsVisible(Own, FogView.CellOf(W.Fog.Width, W.Fog.Height, U.Position[v]));
+        bool setUp = kind switch
+        {
+            Victim.Undetected or Victim.UndetectedMachine => W.IsStealthed(v) && !W.IsDetectedBy(Own, v) && !Units.IsShown(v),
+            Victim.InStorm => storm >= 0 && W.Zones.Alive[storm] && !Units.IsShown(v),
+            Victim.Detected => W.IsStealthed(v) && W.IsDetectedBy(Own, v) && Units.IsShown(v),
+            Victim.Revealed => wasStealthed && !W.IsStealthed(v) && Units.IsShown(v),
+            _ => W.IsStealthed(v) && Units.IsShown(v) && Units.ShownHiddenLook(v) >= 1f,
+        };
+        if (!Check(setUp && seenCell, $"{label}: not set up (seen cell {seenCell}): {before}")) return;
+        long unseenBefore = Combat.UnseenDeaths;
+        int wrecksBefore = Combat.WrecksShownOf(_catapult);
+        EntityHandle vh = Handle(v);
+        U.Hp[v] = 1;
+        Sim.Enqueue(Command.Attack(Own, Handle(shooter), Handle(bait), false));
+        int died = -1;
+        bool drawnAtDeath = false, stealthedAtDeath = false;
+        NVector2 last = U.Position[v];
+        for (int f = 0; f < 60 * 15 && died < 0; f++)
+        {
+            Frame(1.0 / 60.0);
+            if (U.IsAlive(vh))
+            {
+                U.Hp[v] = 1;
+                drawnAtDeath = Units.IsShown(v);
+                stealthedAtDeath = W.IsStealthed(v);
+                last = U.Position[v];
+            }
+            else died = W.TickNumber;
+        }
+        if (!Check(died >= 0, $"{label}: the victim never died ({State(v)})")) return;
+        for (int f = 0; f < 4; f++) Frame(1.0 / 60.0);
+        int shown = 0, pending = 0, wreck = 0;
+        DeathMarkers m = Combat.Markers;
+        for (int k = 0; k < m.Capacity; k++)
+        {
+            if (!m.Active[k] || m.IsBuilding[k] || m.Type[k] != victimType || m.Owner[k] != victimOwner || NVector2.Distance(m.Position[k], last) > 0.75f) continue;
+            if (Combat.MarkerPending(k)) pending++;
+            else if (Combat.MarkerShown(k) != 0) shown++;
+            if (Combat.MarkerShown(k) == 3) wreck++;
+        }
+        long unseen = Combat.UnseenDeaths - unseenBefore;
+        int wrecks = Combat.WrecksShownOf(_catapult) - wrecksBefore;
+        bool hiddenKind = kind is Victim.Undetected or Victim.UndetectedMachine or Victim.InStorm;
+        string msg = $"{label}: before the kill {before}; died on tick {died} (drawn the frame before {drawnAtDeath}, Stealthed {stealthedAtDeath}): markers shown {shown}, held back {pending}, wreck {wreck}, new wrecks {wrecks}, unseen deaths +{unseen}";
+        GD.Print(msg);
+        if (hiddenKind) Check(!drawnAtDeath && shown == 0 && pending == 0 && wrecks == 0 && unseen == 1, msg);
+        else
+        {
+            bool wantWreck = victimType == _catapult && Units.DrawsModel(_catapult);
+            Check(drawnAtDeath && shown == 1 && pending == 0 && unseen == 0 && (wreck == 1) == wantWreck, msg);
+            if (kind == Victim.OwnHidden) Check(stealthedAtDeath, $"{label}: the own machine was not Stealthed when it died: {msg}");
+        }
+        foreach (int k in keep) _keepAlive.Remove(k);
+        foreach (int k in s) if (U.Alive[k]) U.Free(Handle(k));
+        Frame(0.05);
+    }
+
+    // An enemy Priest's Sandstorm (blocks vision) at `spot`, and a point inside it whose cell centre is outside (so the cell
+    // stays seen while a unit there is hidden by its own centre, BUG-0360): `at`, the outward direction `dir`.
+    private bool StormSpot(NVector2 spot, out NVector2 at, out NVector2 dir, out int zone, string label)
+    {
+        at = spot;
+        dir = new NVector2(1f, 0f);
+        zone = -1;
+        int priest = Data.FindUnit("whirlwind_priest");
+        AbilityDef sandstorm = Data.Abilities[Data.FindAbility("sandstorm")];
+        float r = sandstorm.Radius, cell = Rts.Sim.Map.MapConstants.CellSize;
+        bool found = false;
+        for (int a = 0; a < 32 && !found; a++)
+        {
+            float ang = a * MathF.PI / 16f;
+            var d = new NVector2(MathF.Cos(ang), MathF.Sin(ang));
+            for (float t = r - 0.3f; t > r - 0.9f && !found; t -= 0.05f)
+            {
+                NVector2 q = spot + d * t;
+                NVector2 centre = new((MathF.Floor(q.X / cell) + 0.5f) * cell, (MathF.Floor(q.Y / cell) + 0.5f) * cell);
+                if (NVector2.Distance(centre, spot) > r + 0.3f) (at, dir, found) = (q, d, true);
+            }
+        }
+        if (!Check(found, $"{label}: no point inside the storm on a cell outside it")) return false;
+        int[] p = SpawnAll(new[] { (Enemy, priest, spot) });
+        if (!Check(p[0] >= 0, $"{label}: no priest")) return false;
+        _keepAlive.Add(p[0]);
+        Sim.Enqueue(Command.UseAbility(Enemy, Handle(p[0]), 0, spot));
+        for (int f = 0; f < 60 * 4 && zone < 0; f++)
+        {
+            Frame(1.0 / 60.0);
+            for (int k = 0; k < W.Zones.Capacity; k++)
+                if (W.Zones.Alive[k] && W.Zones.Owner[k] == Enemy && W.Zones.BlocksVision(k)) zone = k;
+        }
+        _keepAlive.Remove(p[0]);
+        return Check(zone >= 0, $"{label}: the Sandstorm never came up");
+    }
+
     // ---- (F) ----
 
     private void FuzzRow()
@@ -600,11 +770,15 @@ public partial class StealthViewTest : MachineSceneBase
         NVector2 mid = (U.Position[_ownWatched[0].Slot] + U.Position[_ownWatched[5].Slot]) / 2f;
         Sim.Enqueue(Command.Move(Own, Handle(walker.Slot), U.Position[walker.Slot] + new NVector2(0f, -4f)));
         for (int f = 0; f < 24; f++) Frame(1.0 / 60.0);
-        Camera.SetZoom(20f);
-        Camera.SetFocus(mid.X, mid.Y);
         var looks = new List<string>();
         foreach (Watch w in _ownWatched) looks.Add(string.Create(CultureInfo.InvariantCulture, $"{w.Label} {Units.ShownHiddenLook(w.Slot):F2}"));
-        await Save("stealth-own-ally", $"looks: {string.Join(", ", looks)}");
+        // BUG-2011: at the default zoom (40), and fully out (60).
+        foreach (float zoom in new[] { CameraLimits.DefaultZoom, CameraLimits.MaxZoom })
+        {
+            Camera.SetZoom(zoom);
+            Camera.SetFocus(mid.X, mid.Y);
+            await Save($"stealth-own-ally-zoom{zoom:0}", $"zoom {zoom:0}, looks: {string.Join(", ", looks)}");
+        }
         Sim.Enqueue(Command.HoldPosition(Own, Handle(walker.Slot)));
         for (int f = 0; f < 60; f++) Frame(1.0 / 60.0);
     }
@@ -636,7 +810,7 @@ public partial class StealthViewTest : MachineSceneBase
             for (int f = 0; f < 60; f++) Frame(1.0 / 60.0);
             for (int k = 1; k < s.Length; k += 2) if (s[k] >= 0) Sim.Enqueue(Command.Move(wanted[k].Item1, Handle(s[k]), U.Position[s[k]] + new NVector2(0f, 6f)));
             for (int f = 0; f < 30; f++) Frame(1.0 / 60.0);
-            Camera.SetZoom(18f);
+            Camera.SetZoom(CameraLimits.DefaultZoom); // BUG-2011: the default zoom, as the player sees them
             Camera.SetFocus(spot.X, spot.Y + 1f);
             int hidden = 0, seen = 0;
             for (int k = 0; k < s.Length; k++) if (s[k] >= 0) { if (Units.ShownHiddenLook(s[k]) >= 1f) hidden++; else if (Units.ShownHiddenLook(s[k]) <= 0f) seen++; }

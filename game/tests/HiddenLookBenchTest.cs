@@ -26,7 +26,7 @@ public partial class HiddenLookBenchTest : MachineSceneBase
 {
     private const string Tag = "HIDDEN LOOK BENCH TEST";
     // The crowd's owner: the second seat, whose faction (not the Malazan) has no forest bonus, so only the stand-still Heavies hide.
-    private const int Owner = 1;
+    private const int BenchOwner = 1;
 
     public override async void _Ready()
     {
@@ -70,7 +70,7 @@ public partial class HiddenLookBenchTest : MachineSceneBase
         for (int k = 0; k < cells.Count; k++)
         {
             // Every other unit hidden while there are hidden ones to place (the crowds here are half and half, or none hidden).
-            Sim.Enqueue(Command.SpawnUnit(Owner, k % 2 == 1 && k / 2 < hidden ? hiddenType : plainType, cells[k]));
+            Sim.Enqueue(Command.SpawnUnit(BenchOwner, k % 2 == 1 && k / 2 < hidden ? hiddenType : plainType, cells[k]));
             if (k % 50 == 49) Frame(1.0 / 20.0); // a tick a batch: the command queue takes a bounded number a tick
 
         }
@@ -78,7 +78,7 @@ public partial class HiddenLookBenchTest : MachineSceneBase
         for (int i = 0; i < U.Capacity; i++) if (U.Alive[i]) slots.Add(i);
         for (int k = 0; k < slots.Count; k++)
         {
-            Sim.Enqueue(Command.HoldPosition(Owner, Handle(slots[k])));
+            Sim.Enqueue(Command.HoldPosition(BenchOwner, Handle(slots[k])));
             if (k % 50 == 49) Frame(1.0 / 20.0);
         }
         Camera.SetFocus(centre.X, centre.Y);

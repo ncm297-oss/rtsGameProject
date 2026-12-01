@@ -40,3 +40,12 @@ into fix round 1, because criterion 3 says "plainly different at the default zoo
 zoom 40. Tune the two constants (about 0.3 opacity, about 0.7 darkness) so that, at zoom 40, a hidden figure (not only
 a capsule) reads plainly on its own in both a light and a dark team colour, and a light colour goes dark, not pale.
 At zoom 60 it is acceptable to rely on the white mark. Put the new values in docs/04.
+
+## Fix (M8-V1 fix round 1)
+`UnitViews.HiddenOpacity` 0.45 -> 0.3, `HiddenDarkness` 0.5 -> 0.7 (docs/04 "Ninth slice (M8-V1)" table updated).
+`StealthViewTest`'s pictures are now at the default zoom: `stealth-own-ally-zoom40.png` / `-zoom60.png` and
+`stealth-colours-1-4.png` / `-5-8.png` at 40. Measured on `qa-open-zoom40.png` (`QaM8V1Test -- --shots`): sand (193, 181,
+142); the ally's orange capsule hidden (133, 105, 63) shaded to (201, 171, 116) lit, seen (242, 197, 95), so it goes darker,
+not paler; the own grey capsule hidden (89, 89, 83) against (126, 134, 145) seen; a hidden figure is a dark see-through
+silhouette without its team colour, (67, 57, 54) to (126, 117, 91). At zoom 60 the white mark tells them apart.
+Regression: `StealthViewTest` (O) checks the drawn transparency and darkening against the constants.

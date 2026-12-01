@@ -165,6 +165,9 @@ public partial class UnitViews : Node3D
     private int[] _viewOwner = Array.Empty<int>();
     private StandardMaterial3D[] _playerMats = Array.Empty<StandardMaterial3D>();
     private bool[] _shown = Array.Empty<bool>();
+    // BUG-2010: per slot, the generation of the live unit the fog hid at the last sync (0: drawn, or none). Not cleared
+    // when the unit dies, so a death read after it still knows the player never saw the unit.
+    private int[] _hiddenAliveGen = Array.Empty<int>();
 
     // Worker feedback: overlay per UnitState (null for untinted states), marker mesh per ResourceKind.
     private StandardMaterial3D?[] _tints = Array.Empty<StandardMaterial3D?>();
@@ -249,10 +252,10 @@ public partial class UnitViews : Node3D
     /// How opaque a hidden unit is drawn at the full hidden look (M8-V1, docs/02 "Stealth and detection", shadow.md "Art notes":
     /// a dark, see-through figure): 1 is solid. A look constant, not a gameplay number (docs/04 "M8-V1").
     /// </summary>
-    public const float HiddenOpacity = 0.45f;
+    public const float HiddenOpacity = 0.3f;
 
     /// <summary>How much darker a hidden unit is drawn at the full hidden look (M8-V1): its colour times <c>1 - HiddenDarkness</c>.</summary>
-    public const float HiddenDarkness = 0.5f;
+    public const float HiddenDarkness = 0.7f;
 
     /// <summary>How long the hidden look takes to come or go, seconds of game time (M8-V1: no pop; paused, it stands still).</summary>
     public const float HiddenEaseSeconds = 0.25f;
@@ -321,6 +324,14 @@ public partial class UnitViews : Node3D
     /// <summary>True while slot <paramref name="slot"/>'s view is drawn (a live unit the fog doesn't hide).</summary>
     public bool IsShown(int slot) => (uint)slot < (uint)_shown.Length && _shown[slot];
 
+    /// <summary>
+    /// True when <paramref name="unit"/> was alive and hidden by the fog's hide rule (fog, an undetected Stealthed enemy, a
+    /// vision-blocking zone) at the last <see cref="Sync"/> that saw it alive (BUG-2010: its death leaves no marker). Kept
+    /// after the unit dies, until the slot holds another unit; false for a unit the views never looked at.
+    /// </summary>
+    public bool HidAtLastLook(EntityHandle unit) =>
+        (uint)unit.Index < (uint)_hiddenAliveGen.Length && unit.Generation != 0 && _hiddenAliveGen[unit.Index] == unit.Generation;
+
     /// <summary>True while slot <paramref name="slot"/>'s view shows the hit flash.</summary>
     public bool ShownLit(int slot) => (uint)slot < (uint)_shownLit.Length && _shownLit[slot];
 
@@ -374,8 +385,9 @@ public partial class UnitViews : Node3D
         _viewOwner = new int[unitCapacity];
         Array.Fill(_viewOwner, -1);
         _shown = new bool[unitCapacity];
+        _hiddenAliveGen = new int[unitCapacity];
 
-        _tints = new StandardMaterial3D?[(int)UnitState.Building + 1];
+        _tints =new StandardMaterial3D?[(int)UnitState.Building + 1];
         _tints[(int)UnitState.Gathering] = Tint(GatheringTint);
         _tints[(int)UnitState.Returning] = Tint(ReturningTint);
         _tints[(int)UnitState.Building] = Tint(BuildingTint);
@@ -671,8 +683,10 @@ public partial class UnitViews : Node3D
             if (fog != null && !fog.ShowsUnit(i))
             {
                 if (_shown[i]) Hide(i, view);
+                _hiddenAliveGen[i] = u.Generation[i];
                 continue;
             }
+            _hiddenAliveGen[i] = 0;
             MeshInstance3D? model = _modelMesh[i];
             int owner = u.Owner[i];
             if (_viewOwner[i] != owner && model != null)

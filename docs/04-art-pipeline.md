@@ -782,8 +782,8 @@ tools/
 
     | Constant (`UnitViews`) | Value | What it does |
     | --- | --- | --- |
-    | `HiddenOpacity` | 0.45 | how solid the figure is at the full look (1 solid; drawn as `GeometryInstance3D.Transparency` 0.55) |
-    | `HiddenDarkness` | 0.5 | how much darker: its colour times 0.5 at the full look |
+    | `HiddenOpacity` | 0.3 | how solid the figure is at the full look (1 solid; drawn as `GeometryInstance3D.Transparency` 0.7) |
+    | `HiddenDarkness` | 0.7 | how much darker: its colour times 0.3 at the full look |
     | `HiddenEaseSeconds` | 0.25 | the ease in and out, game time (a smoothstep) |
     | `HiddenDarkLevels` | 16 | a capsule's darkening steps (one shared overlay material each) |
 
@@ -809,6 +809,17 @@ tools/
     bottom line, no new text) and lit on the first frame after the tick its requirement is met; its press, its key and a Shift
     press arm nothing and send nothing (`SelectionController.BeginAbility`, and the order paths ask again). Its tooltip names
     what it needs as a unit's does ("Needs" from `ui.json`, the tech's or building's `displayName`).
+    Fix round 1 (BUG-2011): first 0.45 / 0.5, which at the default zoom (40) left a hidden figure a faint, browner smudge of
+    itself and a light team colour pale; now 0.3 / 0.7, so a hidden figure is a dark see-through silhouette without its team
+    colour at zoom 40 (an ally's hidden figure's pixels about (67, 57, 54) to (126, 117, 91) on sand of (193, 181, 142)) and a light colour goes
+    darker, not paler (the ally's orange capsule hidden from (133, 105, 63) shaded to (201, 171, 116) lit, against (242, 197,
+    95) seen). Fully zoomed out (60) the white stealth mark tells them apart.
+  - **Nothing of an undetected hidden unit's death (BUG-2010).** A unit the fog's hide rule hid at the unit views' last look (an
+    undetected Stealthed enemy, or one whose centre stands inside an enemy's vision-blocking zone) that dies where the local
+    player sees leaves no corpse disc and no wreck (`UnitViews.HidAtLastLook`, kept per slot by generation until the slot holds
+    another unit; `CombatViews` drops such deaths before they reach the marker pool and counts them in `UnseenDeaths`). A death
+    in the fog keeps M4-V4's hold-back (drawn once the point is seen). Every unit that was drawn keeps its marker: a detected or
+    Revealed enemy, an own or allied hidden unit (an own hidden machine leaves its wreck).
   - **BUG-1988.** A building's handle can equal a unit's (two stores, both from generation 1), so `UnitViews.FiredThisTick` now
     counts a shot as a unit's only when its attacker is not a building (`UnitViews.IsUnitsShot`); `NoShotArmTest`'s shot helpers
     use the same rule.
@@ -818,15 +829,17 @@ tools/
   - **Tests** (all in the scene loop): `StealthViewTest` (own and ally, capsule / figure / machine, in within 5 ticks and out
     within 5 ticks of the sim's change (bound 6), at most 0.1 of the look a frame at 60 fps; the playback, a load, speeds 1 / 2 /
     4, a pause; the enemy undetected, then detected by a unit, a tower and proximity, each the local player's and the ally's;
-    Revealed; 2,000 seeded random frames of 4-40 ms), `CardLimitLockTest` (0 / 3 / 5 / 7, the death and the cancel the tick
+    Revealed; (K) BUG-2010's death markers: killed by a Catapult's splash in a seen cell, an undetected Stealthed figure and
+    machine and an enemy a Sandstorm hides (centre inside, cell outside) leave nothing, a detected and a Revealed enemy and an
+    own hidden machine leave a corpse or wreck; 2,000 seeded random frames of 4-40 ms), `CardLimitLockTest` (0 / 3 / 5 / 7, the death and the cancel the tick
     they apply, a type without a limit, the text boxes; the locked spell's press, key and Shift press, lit the sync after the
     research, the tooltip, another faction's caster selected), `LostShotViewTest` (BUG-1971: red on the base), `NoShotArmTest`
     (K) (BUG-1988: red on the base), `HiddenLookBenchTest` (the cost, below; 0 bytes a frame). Forged data: `M8TestData`
     (the Malazan with the forest bonus and a half-second stand-still stealth on a capsule, two figures and the Catapult; the Heavy
     limited to 7; a teleport locked behind a tech; a scaled Heavy with an instant teleport).
-  - **Pictures** (windowed, `-- --shots <dir>`): `stealth-own-ally.png` (own and ally capsule, figure and machine hidden, the
-    own figure walking), `stealth-colours-1-4.png` / `stealth-colours-5-8.png` (every player colour: hidden back row, walking
-    front row), `card-count-5.png`, `card-count-7.png` (greyed "Limit reached"), `card-locked.png`. On the rehearsal tree (the
+  - **Pictures** (windowed, `-- --shots <dir>`): `stealth-own-ally-zoom40.png` / `-zoom60.png` (own and ally capsule, figure and
+    machine hidden, the own figure walking; the default zoom and fully out, BUG-2011), `stealth-colours-1-4.png` /
+    `stealth-colours-5-8.png` (every player colour at the default zoom: hidden back row, walking front row), `card-count-5.png`, `card-count-7.png` (greyed "Limit reached"), `card-locked.png`. On the rehearsal tree (the
     Shadow-shaped copy over `game/data`, `ShadowShots -- --shots <dir>`): `m8v1-rehearsal-setup-four-factions.png`,
     `m8v1-rehearsal-shadow-base.png` (boxes and capsules until the models), `m8v1-rehearsal-hidden-archers.png` (five own
     Archers hidden at a forest edge, a Ram walking beside them), `m8v1-rehearsal-hound-count.png` (the Kennels' card: the
@@ -849,7 +862,8 @@ tools/
     2. **No "detected" marker** on a found enemy (docs/03 M4-V8 allowed one): it has the same hidden look as one's own.
        Recommendation: keep; the look already says it, and a marker would be a new mark kind.
     3. **The look's strength** (0.45 opaque, half as dark): at the default zoom a capsule reads plainly, a figure reads as a
-       ghost of itself, every team colour still shows. Recommendation: keep; owner taste, one constant each.
+       ghost of itself, every team colour still shows. Recommendation: keep; owner taste, one constant each. Overridden in fix
+       round 1 by the BUG-2011 ruling: now 0.3 opaque, 0.7 darker (above).
     4. **A load mid-ease shows the end look at once** (the ease's start tick is view memory, not saved). Recommendation: keep
        (a quarter second, once).
     5. **Many hidden figures cost the GPU** (about +1.9 ms for 500 hidden of 1,000: the transparent pass). Recommendation: keep;

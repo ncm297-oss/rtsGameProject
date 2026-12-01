@@ -44,7 +44,10 @@ namespace Rts.Game;
 /// bar, and the corpse and rubble materials are the fog's: a marker on unexplored ground is not drawn, one on explored
 /// ground is darkened (the GPU reads the cell under each instance). M6-VH3 (BUG-0281 item 2): a marker added while its
 /// position is not visible to the local player (a death the player didn't see) is held back (<see cref="MarkerPending"/>)
-/// and drawn the first fog refresh its position is visible, so explored fog shows only markers the player has seen.</para>
+/// and drawn the first fog refresh its position is visible, so explored fog shows only markers the player has seen.
+/// M8-V1 (BUG-2010): a unit the fog's hide rule hid at the unit views' last look (<see cref="UnitViews.HidAtLastLook"/>: an
+/// undetected Stealthed enemy, or one a vision-blocking zone hides) that dies where the player sees leaves no marker at all
+/// (no corpse, no wreck; counted in <see cref="UnseenDeaths"/>): the player never saw it. A unit that was drawn keeps its marker.</para>
 /// Views hold no gameplay state: a bar is redrawn from the store each frame, a marker is a position and a timer.
 /// Everything is made in <see cref="Bind"/>, so a steady frame allocates nothing.
 /// </remarks>
@@ -140,6 +143,11 @@ public partial class CombatViews : Node3D
     private Color[] _wreckShownColor = Array.Empty<Color>();
     private Color[] _wreckColors = Array.Empty<Color>();
     private float _barScale = 1f;
+    // BUG-2010: the deaths that leave a marker when some of a tick's don't (grown on demand, so a steady tick allocates nothing).
+    private DeathEvent[] _kept = Array.Empty<DeathEvent>();
+
+    /// <summary>Unit deaths that left no marker because the player never saw the unit (BUG-2010: hidden by the fog's hide rule at the views' last look, died where the player sees).</summary>
+    public long UnseenDeaths { get; private set; }
 
     /// <summary>The marker pool (positions, kinds, expiry ticks).</summary>
     public DeathMarkers Markers { get; private set; } = null!;
@@ -331,8 +339,8 @@ public partial class CombatViews : Node3D
     /// <summary>Adds the markers for the deaths of the last tick run (once per tick; a later call for the same tick adds nothing).</summary>
     public void CollectDeaths(World world)
     {
-        if (Markers == null) return;
-        ReadOnlySpan<DeathEvent> deaths = world.Deaths;
+        if (Markers == null || Markers.LastCollectedTick == world.TickNumber) return;
+        ReadOnlySpan<DeathEvent> deaths = KeptDeaths(world);
         int n = Markers.Collect(deaths, world.TickNumber, _added);
         // M6-V35: each new marker's facing (a wreck faces as its machine did), in the order Collect added them.
         for (int d = 0, k = 0; d < deaths.Length && k < n && k < _added.Length; d++)
@@ -350,6 +358,36 @@ public partial class CombatViews : Node3D
         for (int slot = 0; slot < m.Capacity; slot++)
             if (m.Active[slot]) ShowMarker(world, slot);
     }
+
+    // BUG-2010: the last tick's deaths less those of units the player never saw die: a unit the fog's hide rule hid at the
+    // views' last look (an undetected Stealthed enemy, one a vision-blocking zone hides) that died where the player sees.
+    // Nothing of it was drawn, so its death leaves no corpse or wreck. A death in the fog is kept (M4-V4's hold-back draws
+    // it once the point is seen), and so is every unit that was drawn (a detected or Revealed enemy, an own hidden unit).
+    private ReadOnlySpan<DeathEvent> KeptDeaths(World world)
+    {
+        ReadOnlySpan<DeathEvent> deaths = world.Deaths;
+        if (Units == null || deaths.Length == 0) return deaths;
+        FogView? fog = Fog?.Refreshed(world);
+        int first = -1;
+        for (int d = 0; d < deaths.Length && first < 0; d++)
+            if (Unseen(world, fog, deaths[d])) first = d;
+        if (first < 0) return deaths;
+        if (_kept.Length < deaths.Length) _kept = new DeathEvent[Math.Max(deaths.Length, _kept.Length * 2)];
+        int k = 0;
+        for (int d = 0; d < deaths.Length; d++)
+        {
+            if (d >= first && Unseen(world, fog, deaths[d]))
+            {
+                UnseenDeaths++;
+                continue;
+            }
+            _kept[k++] = deaths[d];
+        }
+        return new ReadOnlySpan<DeathEvent>(_kept, 0, k);
+    }
+
+    private bool Unseen(World world, FogView? fog, in DeathEvent death) =>
+        !death.IsBuilding && !death.Expired && Units!.HidAtLastLook(death.Victim) && (fog == null || fog.ShowsPoint(world.Fog, death.Position));
 
     /// <summary>Adds markers for <paramref name="deaths"/> as if seen at tick <paramref name="tick"/> (test hook for death storms the sim can't stage in one tick); an expiry adds none.</summary>
     public void AddDeaths(World world, ReadOnlySpan<DeathEvent> deaths, long tick)
