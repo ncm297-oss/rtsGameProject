@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Severity | S2 (M8-V1 QA focus (2): "nothing of an undetected hidden enemy leaks (... a death marker when it dies unseen) ... A leak found with a fix of a few lines = FAIL, for one fix round"; BUG-2010's ruling: "no corpse marker or wreck for a unit that was not drawn when it died in a seen cell". The window is narrow, see Notes: the Producer may rule it S3) |
-| Status | open |
+| Status | fixed |
 | Found | 2026-11-30-2120, task M8-V1 (QA re-check, fix round 1) |
 | System | view: `game/scripts/UnitViews.cs` (`_hiddenAliveGen`, `HidAtLastLook`), `game/scripts/CombatViews.cs` (`KeptDeaths`), `game/scripts/Match.cs` (`Start` / `StartLoaded`: `UnitViews.Bind` with no first sync) |
-| Fixed by | |
+| Fixed by | M8-V1 fix round 2 (`5cbafa4d`), QA-checked 2026-11-30-2120 |
 
 ## Repro
 `game/tests/QaM8V1Test.tscn` row (G) (prints `KNOWN BUG-2012`; fails with `-- --strict`):
@@ -49,3 +49,12 @@ after the unit views are bound and given the fog, runner and camera, so `_hidden
 replayed state before the runner's first tick. Regression: `QaM8V1Test` row (G), tree order, now prints `corpse shown 0,
 held back 0` and the scene prints `QA M8V1 TEST PASS` with `-- --strict` (it printed `corpse shown 1` before). The caveat of
 a unit spawned and Stealthed between two view syncs is unchanged (no current stealth source can do that).
+
+## QA re-check (fix round 2, session 2026-11-30-2120)
+VERIFIED. `QaM8V1Test` (worktree, headless, no `--strict` flag): both (G) rows print "hidden and undetected on load True, died on
+the loaded sim's first tick True ... corpse shown 0, held back 0"; `QA M8V1 TEST PASS`. Row (G) is now a hard check on every
+run (the `--strict` flag is accepted and ignored). New check in both (G) rows: right after `Match.StartLoaded`, before any
+tick, the Wire-time look agrees with the loaded fog on every slot (no seen unit recorded as hidden, no hidden unit drawn, no
+dead slot shown) and the enemy's hidden record equals "hidden on load": 0 disagreeing slots. Wire-path scenes green:
+`SaveLoadTest`, `ReplayPlaybackTest`, `MatchOverViewTest`, `StealthViewTest`, `QaM6V14Test`, `QaM6V9Test`, `CombatViewTest`,
+`BuildingGroupsTest`, `SelectionTest`, `QaM8V1*`; smoke PASS.

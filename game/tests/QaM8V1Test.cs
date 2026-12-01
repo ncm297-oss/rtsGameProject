@@ -34,7 +34,7 @@ namespace Rts.Game.Tests;
 /// Laborer, then hidden again (the Laborer freed) before the kill: no corpse (BUG-2010's ruling: not drawn when it died).</item>
 /// <item>(G) the (D) set-up saved on the tick before the death and loaded into a fresh Match: the loaded match's first tick
 /// runs before its unit views' first sync (the tree's order), and the corpse must not show; a control syncs the views first.
-/// Known bug BUG-2012: printed as "KNOWN BUG-2012" and failed only with <c>-- --strict</c>.</item>
+/// BUG-2012 (fixed in M8-V1 fix round 2): checked always; the Wire-time look must also match the loaded fog on every slot.</item>
 /// <item>(L) a save with half a group hidden, loaded into a fresh Match through <c>Match.StartLoaded</c>: frame one draws
 /// each unit's look as the sim says.</item>
 /// </list>
@@ -44,7 +44,7 @@ public partial class QaM8V1Test : MachineSceneBase
     private const string Tag = "QA M8V1 TEST";
     private const int Own = 0, Ally = 1, Enemy = 2;
     private string? _shots;
-    private bool _placeholder, _strict;
+    private bool _placeholder;
     private int _lancer, _heavy, _crossbow, _catapult, _laborer;
     private readonly List<int> _keepAlive = new();
     private readonly Dictionary<int, (bool Stealthed, int Tick)> _flips = new();
@@ -55,7 +55,7 @@ public partial class QaM8V1Test : MachineSceneBase
         int at = Array.IndexOf(args, "--shots");
         if (at >= 0 && at + 1 < args.Length) _shots = args[at + 1];
         _placeholder = Array.IndexOf(args, "--placeholder") >= 0;
-        _strict = Array.IndexOf(args, "--strict") >= 0;
+        // "--strict" is accepted and ignored: every row is a hard check since BUG-2012 was fixed (M8-V1 fix round 2).
         UnitViews.UseModels = !_placeholder;
         UnitModels.ModelRoot = "res://assets/models/";
         try
@@ -502,6 +502,25 @@ public partial class QaM8V1Test : MachineSceneBase
         var views = other.GetNode<UnitViews>("World3D/UnitViews");
         var combat = other.GetNode<CombatViews>("World3D/CombatViews");
         bool hiddenOnLoad = loaded!.World.IsStealthed(e) && !loaded.World.IsDetectedBy(Own, e);
+        // Fix round 2 (session 2026-11-30-2120): Match.Wire syncs the unit views once before the first tick. That look must
+        // match the loaded fog for every live unit (no seen unit recorded as hidden, which would hold back its corpse; no
+        // hidden one drawn), and must have drawn nothing extra: one node per live slot, none for a dead one.
+        {
+            FogView? fv = other.GetNode<FogOfWar>("World3D/FogOfWar").Refreshed(loaded.World);
+            UnitStore lu = loaded.World.Units;
+            int bad = 0, alive = 0, shownOwn = 0, ownAlive = 0;
+            for (int i = 0; i < lu.Capacity; i++)
+            {
+                if (!lu.Alive[i]) { if (views.IsShown(i)) bad++; continue; }
+                alive++;
+                bool seen = fv == null || fv.ShowsUnit(i);
+                var hi = new EntityHandle(i, lu.Generation[i]);
+                if (views.HidAtLastLook(hi) == seen || views.IsShown(i) != seen) bad++;
+                if (lu.Owner[i] == Own) { ownAlive++; if (views.IsShown(i)) shownOwn++; }
+            }
+            Check(fv != null && alive > 0 && bad == 0 && views.HidAtLastLook(eh) == hiddenOnLoad,
+                $"{label}: the Wire-time look disagrees with the loaded fog on {bad} slot(s) (live {alive}, own shown {shownOwn}/{ownAlive}, enemy hidden record {views.HidAtLastLook(eh)})");
+        }
         if (syncFirst) views.Sync(loaded.World, 0f, 1f / 60f);
         runner.FixedFrameDelta = 0.05;
         runner._Process(0.05);
@@ -513,13 +532,8 @@ public partial class QaM8V1Test : MachineSceneBase
         GD.Print(msg);
         bool staged = Check(hiddenOnLoad && deadAfter, $"{label}: not staged: {msg}");
         if (!staged) { }
-        else if (syncFirst) Check(shown == 0 && pending == 0, msg);
-        else if (shown != 0 || pending != 0)
-        {
-            // Known: BUG-2012 (filed this session); failed only with --strict so the scene loop stays green until it is fixed.
-            GD.Print($"(G) KNOWN BUG-2012: {msg}");
-            if (_strict) Check(false, $"(G) BUG-2012: {msg}");
-        }
+        // BUG-2012 fixed in M8-V1 fix round 2 (session 2026-11-30-2120): checked always, not only under --strict.
+        else Check(shown == 0 && pending == 0, $"(G) BUG-2012: {msg}");
         RemoveChild(other);
         other.QueueFree();
         await Frames(1);
